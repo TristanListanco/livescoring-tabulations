@@ -1,6 +1,6 @@
 import { firstNames } from "./names";
 import { judgingOrder, showingBoard } from "./pageant";
-import { rankEntries } from "./scoring";
+import { rankEntries, type DisplayRules } from "./scoring";
 import type { Board, Entry, Judge, Round } from "./types";
 
 /** The green screen overlay is drawn on a fixed 1920×1080 stage and scaled to fit the screen. */
@@ -75,6 +75,14 @@ export function wallBoard(full: Board): { board: Board; round: Round | null } {
   const { board, round } = showingBoard(full);
   if (!round?.ledOutOfTen || board.activity.scoringMode !== "criteria") return { board, round };
   return { board: { ...board, activity: { ...board.activity, criteriaDisplay: "ten" } }, round };
+}
+
+/**
+ * A score or average as the wall prints it (from scoreText or averageText): scaled to 10, a perfect one is plain "10",
+ * however many decimal places the results keep ("10.000" elsewhere).
+ */
+export function wallText(text: string, rules: DisplayRules): string {
+  return rules.scoringMode === "criteria" && rules.criteriaDisplay === "ten" && Number(text) === 10 ? "10" : text;
 }
 
 /**

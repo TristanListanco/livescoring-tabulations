@@ -60,6 +60,12 @@ export type Round = {
   /** Who went through, best first, once the organizer confirmed the cut; null until then. */
   cutEntryIds: string[] | null;
   /**
+   * The chair of the board of judges' picks for each tie at this cut, which the organizer confirms it with; null until
+   * they've sent them. See chairPicks. Undefined on a database without migration 048, which can't keep them: there
+   * the organizer breaks the tie on the desk, as before.
+   */
+  cutTies: CutTie[] | null | undefined;
+  /**
    * A part of a sub-activity (e.g. the Q&A of a closed-door interview), or null for a sub-activity. A sub-activity
    * with parts is only their container: judges score each part, and its weight is shared among them by theirs.
    */
@@ -300,6 +306,9 @@ export type Board = {
 };
 
 /** A tie in the ranking the chair of the board of judges broke: the tied entries in their order, highest first, and why. */
+/** A tie at a cut, broken: the tied candidates (see tieKey), and the ones who go through (or all of them) in order. */
+export type CutTie = { key: string; picks: string[] };
+
 export type TieBreak = { tieKey: string; entryIds: string[]; reason: string; judgeId: string | null; createdAt: string };
 
 /** A score that's in, without its value (see Board.scored). */

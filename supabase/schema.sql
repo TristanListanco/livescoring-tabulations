@@ -358,6 +358,9 @@ alter table public.rounds add column if not exists led_out_of_ten boolean not nu
 -- A preliminary sub-activity in parts can be judged candidate by candidate: each candidate scored on every part before
 -- the next one is shown, with no timer (migration 045). Set on the sub-activity, never on its parts.
 alter table public.rounds add column if not exists candidate_order boolean not null default false;
+-- A cut with tied candidates: the chair of the board of judges' picks for each tie ([{ key, picks }], the key being the
+-- tied candidates' ids sorted and joined with commas), before the organizer confirms the cut (migration 048).
+alter table public.rounds add column if not exists cut_ties jsonb;
 -- The sub-activity being judged now.
 alter table public.activities add column if not exists current_round_id uuid references public.rounds (id) on delete set null;
 -- A pageant's segments as sessions of their own (migration 040): the session runs from the preliminary's start

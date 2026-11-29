@@ -17,6 +17,7 @@ import { clock } from "@/lib/pageant";
 import { reportProblem } from "@/lib/report-problem";
 import { SURVEY_URL } from "@/lib/survey";
 import { applyKey, criterionRules, formatBound, formatScore, overMax, overMaxMessage, parseBreakdown, parseScore, rangeLabel, scoreText, typedTotal, type Key } from "@/lib/scoring";
+import { wallText } from "@/lib/led";
 import { cleanSignature } from "@/lib/deliberation";
 import type { ActionResult, Activity, Criterion, Entry, Judge, JudgeSignature } from "@/lib/types";
 import { useDeviceSetting } from "@/lib/use-device-setting";
@@ -27,6 +28,7 @@ import { NotesBeside, NotesInline, useWideScreen, type NoteStore } from "./entry
 import { PrivacyScreen } from "./privacy-screen";
 import { useBarOnTap, useFullScreenOnBigScreen } from "./judge-bar";
 import { AssistButton, AssistStatus } from "./assist";
+import { ChairBreaksTie, type CutTieView } from "./cut-tie";
 import type { JudgeAssistance } from "@/lib/assistance";
 import { useMediaQuery } from "@/lib/use-media-query";
 
@@ -77,6 +79,8 @@ type Props = {
    * has scored them in. `round` is the part in hand. Null otherwise.
    */
   parts?: { list: { id: string; name: string; scored: boolean }[]; entryId: string } | null;
+  /** For the chair of the board of judges: a tie at a cut, theirs to break. */
+  cutTie?: CutTieView | null;
 };
 
 /** The parts of a sub-activity judged candidate by candidate: the one in hand, the ones scored, and a way back to each. */
@@ -306,12 +310,16 @@ export function ScoringPanel({
   assistance,
   ownBreakdowns,
   parts = null,
+  cutTie = null,
 }: Props) {
   const pageant = activity.kind === "pageant";
   // A sub-activity whose LED wall shows its criteria totals out of 10 (see wallBoard): what a total shows as there.
   const wall: WallText =
     round?.ledOutOfTen && activity.scoringMode === "criteria" && activity.criteriaDisplay !== "ten"
-      ? (total) => scoreText(total, { ...activity, criteriaDisplay: "ten" })
+      ? (total) => {
+          const ten = { ...activity, criteriaDisplay: "ten" as const };
+          return wallText(scoreText(total, ten), ten);
+        }
       : null;
   // Still over realtime once judging has ended: deliberating again, or reopening, brings the judges straight back.
   // Judges score at about the same moment, and each score is a change: at most one refresh every 1.5 seconds turns a
@@ -721,6 +729,8 @@ export function ScoringPanel({
                   <span className="truncate">Next: {nextUnscored.name}</span>
                 </button>
               )}
+              {/* Keyed by its ties: if they change (a corrected score), the chair starts again on the new ones. */}
+              {cutTie && <ChairBreaksTie key={`${cutTie.roundId}:${cutTie.ties.map((t) => t.key).join("|")}`} cut={cutTie} />}
               {ownPace && panel && (view.kind === "waiting" || view.kind === "scored") && <ChairStartsDeliberation ready={deliberationReady} />}
               {!ownPace && panel && (view.kind === "waiting" || view.kind === "scored") && !(pageant && !round) && (
                 <EntryControls
@@ -1621,8 +1631,8 @@ function ChairStartsDeliberation({ ready }: { ready: boolean }) {
 
 /**
  * The chair of the board of judges gets the organizer's Previous and Next entry controls on their own screen, right
- * under their score: how many have scored, the buttons, then who has. Shown once they've scored the entry on screen (or
- * before the first entry).
+ * under their score: how many have scored, the buttons, then who has. Next opens once every judge has scored the entry
+ * on screen (only the organizer moves on without them). Shown once they've scored it (or before the first entry).
  */
 function EntryControls({
   activity,
@@ -1646,7 +1656,8 @@ function EntryControls({
   const go = (entryId: string) =>
     startTransition(async () => {
       setError(null);
-      const result = await moveToEntry(entryId).catch(() => ({ ok: false as const, error: "That didn't go through. Check your connection and try again." }));
+      // From the entry on this screen: if judges were moved on meanwhile, the server says so rather than moving them back.
+      const result = await moveToEntry(entryId, activity.currentEntryId).catch(() => ({ ok: false as const, error: "That didn't go through. Check your connection and try again." }));
       if (!result.ok) setError(result.error);
     });
 
@@ -1687,24 +1698,13 @@ function EntryControls({
             Every entry is scored. Each judge reviews their scores and notes, corrects any that&apos;s wrong, then signs. The results show once every
             judge has signed.
           </ConfirmDialog>
-        ) : entry && next && waiting.length > 0 ? (
-          // As on the organizer's desk: moving on with judges still scoring asks first.
-          <ConfirmDialog
-            triggerLabel={<span className="line-clamp-2 text-balance">Next: {next.name}</span>}
-            triggerClassName="btn h-auto rounded-[1.75rem] min-h-14 min-w-0 border border-oxford py-2 text-lg leading-snug whitespace-normal text-mint hover:bg-oxford disabled:bg-oxford disabled:text-powder disabled:opacity-100"
-            triggerDisabled={pending}
-            title={`Move on to ${next.name}?`}
-            confirmLabel="Move on anyway"
-            onConfirm={() => moveToEntry(next.id).catch(() => ({ ok: false as const, error: "That didn't go through. Check your connection and try again." }))}
-          >
-            {listNames(waiting)} {waiting.length === 1 ? "hasn't" : "haven't"} scored {entry.name} yet. Their screen will move to {next.name}, and you can
-            come back to {entry.name} later.
-          </ConfirmDialog>
         ) : (
+          // Judges move on together: Next opens once every judge has scored the entry on screen.
           <button
             type="button"
             onClick={() => next && go(next.id)}
-            disabled={!next || pending}
+            disabled={!next || pending || (entry !== null && waiting.length > 0)}
+            aria-describedby={entry && next && waiting.length > 0 ? "next-waits" : undefined}
             className={`btn h-auto rounded-[1.75rem] min-h-14 min-w-0 py-2 text-lg leading-snug whitespace-normal ${
               allIn || !entry ? "bg-mint text-prussian hover:bg-white" : "border border-oxford text-mint hover:bg-oxford"
             } disabled:bg-oxford disabled:text-powder disabled:opacity-100`}
@@ -1715,6 +1715,11 @@ function EntryControls({
           </button>
         )}
       </div>
+      {entry && next && waiting.length > 0 && (
+        <p id="next-waits" className="mt-3 text-sm text-powder">
+          Next opens once every judge has scored {entry.name}. Only the organizer can move on without them.
+        </p>
+      )}
       {error && (
         <p role="alert" className={`mt-3 text-sm font-semibold ${ERROR_TEXT}`}>
           {error}

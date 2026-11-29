@@ -66,6 +66,7 @@ export function roundFixture(overrides: Partial<Round> & Pick<Round, "id" | "seg
     cutSize: null,
     cutBasis: [],
     cutEntryIds: null,
+    cutTies: null,
     parentId: null,
     liveScoring: true,
     independentScoring: false,
