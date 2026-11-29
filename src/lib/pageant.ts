@@ -1,7 +1,7 @@
 import { runningSegment, segmentPhase } from "./lifecycle";
 import { isWithdrawn } from "./scoring";
-import { ordinal } from "./ties";
-import { PRELIMINARY, type Activity, type Board, type Deduction, type Entry, type Judge, type Round, type Score } from "./types";
+import { ordinal, tieKey } from "./ties";
+import { PRELIMINARY, type Activity, type Board, type CutTie, type Deduction, type Entry, type Judge, type Round, type Score } from "./types";
 
 /**
  * Pageant mode. Candidates (the activity's entries) go through the preliminary segment's sub-activities, then
@@ -223,6 +223,18 @@ export function candidateMarks(board: Board, unit: Round): { entryId: string; ju
     counts.set(key, mark);
   }
   return [...counts.values()].filter((m) => m.n === parts.size).map(({ entryId, judgeId }) => ({ entryId, judgeId }));
+}
+
+/**
+ * The judges on the panel being shown who haven't scored the entry on screen yet: in a sub-activity judged candidate
+ * by candidate, on every part. None with nothing on screen. The chair moves judges on only once there are none.
+ */
+export function stillToScore(board: Board): Judge[] {
+  const entryId = board.activity.currentEntryId;
+  if (!entryId) return [];
+  const { board: showing, onScreen } = showingBoard(board);
+  const marks = onScreen && byCandidate(board.rounds, onScreen) ? candidateMarks(board, onScreen) : scoreMarks(showing);
+  return showing.judges.filter((j) => !marks.some((m) => m.judgeId === j.id && m.entryId === entryId));
 }
 
 /**
@@ -607,9 +619,9 @@ export function finalCutRound(rounds: Round[]): Round | null {
 }
 
 /**
- * Tied candidates the organizer has to order before a cut can be confirmed. `places`: how many of them the
- * organizer picks, in order. On the cut line only `places` of the group go through; in the final cut a tie
- * inside the top places decides who places higher, so the organizer orders all of it.
+ * Tied candidates the chair of the board of judges orders before a cut can be confirmed. `places`: how many of them
+ * the chair picks, in order. On the cut line only `places` of the group go through; in the final cut a tie inside the
+ * top places decides who places higher, so the chair orders all of it.
  */
 export type TieGroup = { rows: StandingRow[]; places: number; onTheLine: boolean };
 
@@ -627,7 +639,7 @@ export type CutPlan = {
   ties: TieGroup[];
 };
 
-/** A cut, ranked from the candidates judged in its sub-activity, with the ties the organizer has to break. */
+/** A cut, ranked from the candidates judged in its sub-activity, with the ties the chair has to break. */
 export function cutPlan(board: Board, round: Round): CutPlan {
   const pool = roundPool(board, round.id).entries;
   const { weights, rows, complete } = standings(board, pool, round.cutBasis);
@@ -654,8 +666,8 @@ export function cutPlan(board: Board, round: Round): CutPlan {
 }
 
 /**
- * Who goes through a cut, best first, with the organizer's picks for each tie: one list per tie group, in the
- * group's order, naming exactly `places` of its candidates. An error when the picks don't fit the plan.
+ * Who goes through a cut, best first, with the chair's picks for each tie: one list per tie group, in the group's
+ * order, naming exactly `places` of its candidates. An error when the picks don't fit the plan.
  */
 export function cutResult(plan: CutPlan, picks: string[][]): { ok: true; entryIds: string[] } | { ok: false; error: string } {
   if (plan.awaiting.length) return { ok: false, error: `Sign off the deliberation of ${plan.awaiting.map((r) => r.name).join(", ")} first: the cut counts it.` };
@@ -675,9 +687,12 @@ export function cutResult(plan: CutPlan, picks: string[][]): { ok: true; entryId
     if (chosen.length !== group.places || new Set(chosen).size !== chosen.length || chosen.some((id) => !ids.has(id))) {
       return {
         ok: false,
-        error: group.onTheLine
-          ? `Choose ${group.places} of the ${group.rows.length} tied candidates to go through.`
-          : `Put the ${group.rows.length} tied candidates in order.`,
+        // In the final cut the order of those who place is their placement, on the line too.
+        error: !group.onTheLine
+          ? `Put the ${group.rows.length} tied candidates in order.`
+          : plan.final
+            ? `Choose the ${group.places} of the ${group.rows.length} tied candidates who place, in the order they place.`
+            : `Choose ${group.places} of the ${group.rows.length} tied candidates to go through.`,
       };
     }
     order.push(...chosen);
@@ -685,6 +700,20 @@ export function cutResult(plan: CutPlan, picks: string[][]): { ok: true; entryId
   }
   return { ok: true, entryIds: order.slice(0, plan.size) };
 }
+
+/**
+ * The chair's picks for a cut's ties, in the plan's order, when they've broken every one of them as it stands: the same
+ * candidates tied, and `places` of them picked. Null otherwise, also when the ties changed since (a corrected score),
+ * so the chair is asked again, and on a database that can't keep them (undefined, before migration 048).
+ */
+export function chairPicks(plan: Pick<CutPlan, "ties">, cutTies: readonly CutTie[] | null | undefined): string[][] | null {
+  if (!plan.ties.length) return [];
+  const picks = plan.ties.map((tie) => cutTies?.find((t) => t.key === tieKey(tie.rows.map((r) => r.entry.id)))?.picks);
+  return picks.every((p, i) => p?.length === plan.ties[i].places) ? (picks as string[][]) : null;
+}
+
+/** The chair of the board of judges who breaks a cut's ties: the one on its board (pageant proper's). */
+export const cutChair = (board: Pick<Board, "judges">, round: Round): Judge | null => board.judges.find((j) => j.isChair && onPanel(j, round)) ?? null;
 
 // Scoring timer -------------------------------------------------------------------------
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { KEY_GREEN, ledScene, wallBoard, type LedScene, type TileState } from "@/lib/led";
+import { KEY_GREEN, ledScene, wallBoard, wallText, type LedScene, type TileState } from "@/lib/led";
 import { ledStyle } from "@/lib/led-style";
 import { averageText, scoreText } from "@/lib/scoring";
 import type { Activity, Board, Judge } from "@/lib/types";
@@ -76,7 +76,7 @@ function TileValue({
   }
   return (
     <FitText key={`${judge.id}-shown`} className="led-fade tabular leading-none font-bold" align={align}>
-      {scoreText(value ?? 0, activity)}
+      {wallText(scoreText(value ?? 0, activity), activity)}
     </FitText>
   );
 }
@@ -223,12 +223,12 @@ function PhotoBar({ board, scene, subtitle }: { board: Board; scene: LedScene; s
           </p>
         ) : final ? (
           <FitText key="final" className="led-fade tabular mt-1 w-full text-[76px] leading-[0.95] font-bold text-powder" align="center">
-            {averageText(scene.average.value, activity)}
+            {wallText(averageText(scene.average.value, activity), activity)}
           </FitText>
         ) : (
           <>
             <FitText key="running" className="tabular mt-1.5 w-full text-[44px] leading-[0.95] font-bold text-mint/80" align="center">
-              {averageText(scene.average.value, activity)}
+              {wallText(averageText(scene.average.value, activity), activity)}
             </FitText>
             <span className="tabular mt-1 text-[16px] leading-none font-semibold tracking-[0.06em] text-mint/70 uppercase">
               {scene.average.count} of {scene.average.total} judges
@@ -325,7 +325,7 @@ function FullScreen({ board, scene, heading }: { board: Board; scene: LedScene; 
           ) : (
             <>
               <FitText className="tabular w-full text-[length:min(32cqi,20cqh)] leading-none font-bold" align="center">
-                {averageText(scene.average.value, activity)}
+                {wallText(averageText(scene.average.value, activity), activity)}
               </FitText>
               {/* Still waiting on judges: it can move, so it says how many are in. */}
               {!final && (

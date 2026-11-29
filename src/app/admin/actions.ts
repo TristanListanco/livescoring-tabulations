@@ -58,6 +58,8 @@ import { toLedFinish, toLedFont, toLedTheme, type LedFinish, type LedFont, type 
 import {
   awaitingSignoff,
   byCandidate,
+  chairPicks,
+  cutChair,
   cutPlan,
   cutResult,
   deductionsOpen,
@@ -810,11 +812,13 @@ export const extendScoring = traced("extendScoring", async function extendScorin
 });
 
 /**
- * Confirm a cut once every score in its basis is in. `picks` breaks the ties the plan lists, in order (see
- * cutResult). The candidates who go through are the only ones judged from the next sub-activity on, and the
- * final cut's order is the final placement.
+ * Confirm a cut once every score in its basis is in, and any tie at it is broken by the chair of the board of judges
+ * (see breakCutTie): in their order. The candidates who go through are the only ones judged from the next sub-activity
+ * on, and the final cut's order is the final placement. `shown`: the picks the desk showed, one list per tie (see
+ * cutResult). They must still be the chair's, so a change the desk hadn't shown yet isn't confirmed unseen; on a
+ * database without migration 048, which can't keep the chair's, they're the organizer's own, as before.
  */
-export const confirmCut = traced("confirmCut", async function confirmCut(activityId: string, roundId: string, picks: string[][]): Promise<ActionResult> {
+export const confirmCut = traced("confirmCut", async function confirmCut(activityId: string, roundId: string, shown?: string[][]): Promise<ActionResult> {
   const found = await managedPageant(activityId);
   if (!found) return PAGEANT_NOT_FOUND;
   const { board } = found;
@@ -823,8 +827,10 @@ export const confirmCut = traced("confirmCut", async function confirmCut(activit
   const round = board.rounds.find((r) => r.id === roundId);
   if (!round || round.cutSize === null) return err("That cut isn't part of this pageant.");
   const plan = cutPlan(board, round);
-  const cleanPicks = Array.isArray(picks) ? picks.map((p) => (Array.isArray(p) ? p.map(String) : [])) : [];
-  const result = cutResult(plan, cleanPicks);
+  const shownPicks = Array.isArray(shown) ? shown.map((p) => (Array.isArray(p) ? p.map(String) : [])) : null;
+  const organizerBreaks = round.cutTies === undefined;
+  const picks = organizerBreaks ? shownPicks : chairPicks(plan, round.cutTies);
+  const result = cutResult(plan, picks ?? []);
   const next = programOrder(board.rounds)[programOrder(board.rounds).findIndex((r) => r.id === roundId) + 1];
   const done = (ids: string[]) =>
     ok(plan.final ? "Final results confirmed." : `Top ${ids.length} confirmed.${next ? ` ${next.name} judges these ${ids.length} candidates.` : ""}`);
@@ -835,7 +841,12 @@ export const confirmCut = traced("confirmCut", async function confirmCut(activit
   if ((await getCorrections(activityId))?.some((c) => c.status === "open")) {
     return err("A score correction is still waiting. Settle it before confirming the cut.");
   }
-  if (!result.ok) return err(result.error);
+  const chair = cutChair(board, round);
+  const who = chair ? `${chair.name}, the chair of the board of judges,` : "The chair of the board of judges";
+  if (!result.ok) return err(organizerBreaks || picks !== null || !plan.ready ? result.error : `${who} hasn't broken the tie yet.`);
+  if (!organizerBreaks && shownPicks && JSON.stringify(shownPicks) !== JSON.stringify(picks)) {
+    return err(`${who} changed the picks just now. Check them, and confirm again.`);
+  }
   const { error, count } = await db().from("rounds").update({ cut_entry_ids: result.entryIds }, { count: "exact" }).eq("id", roundId).is("cut_entry_ids", null);
   if (error) return dbErr(error);
   changed();
@@ -2457,7 +2468,12 @@ export const resetScores = traced("resetScores", async function resetScores(acti
   await signOutJudgeDevices(activityId);
   // A pageant also reopens its cuts, takes back its deductions and goes back to no sub-activity on screen.
   if (activity.kind === "pageant") {
-    await db().from("rounds").update({ cut_entry_ids: null }).eq("activity_id", activityId);
+    // The chair's tie breaks go with the cuts, so a tie judged again is broken again: alongside, as its own write, since
+    // it fails harmlessly before migration 048.
+    await Promise.all([
+      db().from("rounds").update({ cut_entry_ids: null }).eq("activity_id", activityId),
+      db().from("rounds").update({ cut_ties: null }).eq("activity_id", activityId),
+    ]);
     // Fails harmlessly on databases without migration 015, which have no deductions.
     await db().from("deductions").delete().eq("activity_id", activityId);
     await db().from("activities").update({ current_round_id: null }).eq("id", activityId);
@@ -2519,10 +2535,14 @@ async function resetSegment(activity: Activity, segment: "preliminary" | "proper
   }
   if (segment === "preliminary") {
     // Every cut so far (one can count the preliminary alone), and the deductions, which come off its score.
-    await db().from("rounds").update({ cut_entry_ids: null }).eq("activity_id", activity.id);
+    // With the chair's tie breaks at them, alongside (that write fails harmlessly before migration 048).
+    await Promise.all([
+      db().from("rounds").update({ cut_entry_ids: null }).eq("activity_id", activity.id),
+      db().from("rounds").update({ cut_ties: null }).eq("activity_id", activity.id),
+    ]);
     await db().from("deductions").delete().eq("activity_id", activity.id);
   } else if (ids.length) {
-    await db().from("rounds").update({ cut_entry_ids: null }).in("id", ids);
+    await Promise.all([db().from("rounds").update({ cut_entry_ids: null }).in("id", ids), db().from("rounds").update({ cut_ties: null }).in("id", ids)]);
   }
   changed(activity.publicId);
   return ok(

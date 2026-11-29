@@ -63,6 +63,7 @@ function previewWeights(draft: PageantDraft, basis: string[]): { key: string; na
       cutSize: null,
       cutBasis: [],
       cutEntryIds: null,
+      cutTies: null,
       parentId: null,
       liveScoring: true,
       independentScoring: false,

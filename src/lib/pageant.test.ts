@@ -3,6 +3,9 @@ import {
   basisWeights,
   byCandidate,
   candidateMarks,
+  chairPicks,
+  cutChair,
+  stillToScore,
   nextUp,
   partFor,
   screenOrder,
@@ -148,7 +151,7 @@ describe("cuts", () => {
     expect(cutResult(plan, []).ok).toBe(false);
   });
 
-  it("asks the organizer to choose who goes through a tie on the line", () => {
+  it("asks the chair to choose who goes through a tie on the line", () => {
     const only = roundFixture({ id: "only", segment: "proper", cutSize: 2, cutBasis: ["only"] });
     const later = roundFixture({ id: "later", segment: "proper", position: 1, cutSize: 1, cutBasis: ["later"] });
     const board = pageant([interview, only, later], both("only", { A: 9, B: 9, C: 9, D: 5, E: 4 }));
@@ -162,7 +165,7 @@ describe("cuts", () => {
     expect(cutResult(plan, [["C", "D"]]).ok).toBe(false);
   });
 
-  it("in the final cut, asks the organizer to order a tie for a placement", () => {
+  it("in the final cut, asks the chair to order a tie for a placement", () => {
     const final = roundFixture({ id: "final", segment: "proper", cutSize: 3, cutBasis: ["final"] });
     const board = pageant([interview, final], both("final", { A: 9, B: 9, C: 8, D: 5, E: 4 }));
     const plan = cutPlan(board, final);
@@ -171,6 +174,48 @@ describe("cuts", () => {
     expect(plan.ties[0]).toMatchObject({ places: 2, onTheLine: false });
     expect(cutResult(plan, [["B", "A"]])).toEqual({ ok: true, entryIds: ["B", "A", "C"] });
     expect(cutResult(plan, [["B"]])).toEqual({ ok: false, error: "Put the 2 tied candidates in order." });
+  });
+
+  it("in the final cut, a tie on the line places those chosen in the order chosen", () => {
+    const final = roundFixture({ id: "final", segment: "proper", cutSize: 3, cutBasis: ["final"] });
+    const plan = cutPlan(pageant([interview, final], both("final", { A: 10, B: 9, C: 9, D: 9, E: 4 })), final);
+    expect(plan.ties[0]).toMatchObject({ places: 2, onTheLine: true });
+    // C then B: C is 1st runner-up, B 2nd, D doesn't place.
+    expect(cutResult(plan, [["C", "B"]])).toEqual({ ok: true, entryIds: ["A", "C", "B"] });
+    expect(cutResult(plan, [["C"]])).toEqual({ ok: false, error: "Choose the 2 of the 3 tied candidates who place, in the order they place." });
+  });
+
+  it("confirms in the chair's picks while they fit the ties as they stand", () => {
+    const only = roundFixture({ id: "only", segment: "proper", cutSize: 2, cutBasis: ["only"] });
+    const later = roundFixture({ id: "later", segment: "proper", position: 1, cutSize: 1, cutBasis: ["later"] });
+    const plan = cutPlan(pageant([interview, only, later], both("only", { A: 9, B: 9, C: 9, D: 5, E: 4 })), only);
+    expect(chairPicks(plan, null)).toBeNull();
+    expect(chairPicks(plan, [{ key: "A,B,C", picks: ["C", "A"] }])).toEqual([["C", "A"]]);
+    // Picked for a tie that's changed since (a corrected score), or too few: the chair is asked again.
+    expect(chairPicks(plan, [{ key: "A,B", picks: ["B", "A"] }])).toBeNull();
+    expect(chairPicks(plan, [{ key: "A,B,C", picks: ["C"] }])).toBeNull();
+    // No tie: nothing to pick.
+    expect(chairPicks({ ties: [] }, null)).toEqual([]);
+    // A database without migration 048 keeps no picks: the organizer breaks the tie instead.
+    expect(chairPicks(plan, undefined)).toBeNull();
+    // The chair who picks is pageant proper's.
+    const chairs = [{ ...judge("p"), isChair: true, panel: "preliminary" as const }, { ...judge("q"), isChair: true, panel: "proper" as const }];
+    expect(cutChair({ judges: chairs }, only)?.id).toBe("q");
+  });
+});
+
+describe("moving judges on", () => {
+  it("waits for every judge on the panel to score the entry on screen", () => {
+    const board = pageant([interview, swim], [{ entryId: "A", judgeId: "j1", value: 8, roundId: "swim" }], "swim");
+    expect(stillToScore(board).map((j) => j.id)).toEqual(["j2"]);
+    expect(stillToScore({ ...board, scores: both("swim", { A: 8 }) })).toEqual([]);
+    // A score for the candidate in another sub-activity doesn't count.
+    expect(stillToScore({ ...board, scores: both("interview", { A: 8 }) }).map((j) => j.id)).toEqual(["j1", "j2"]);
+    // Nothing on screen: nobody to wait for.
+    expect(stillToScore({ ...board, activity: { ...board.activity, currentEntryId: null } })).toEqual([]);
+    // An event: every judge.
+    const event = { ...board, activity: activityFixture({ currentEntryId: "A" }), rounds: [], scores: [{ entryId: "A", judgeId: "j2", value: 8 }] };
+    expect(stillToScore(event).map((j) => j.id)).toEqual(["j1"]);
   });
 });
 
@@ -580,6 +625,8 @@ describe("a sub-activity judged candidate by candidate", () => {
 
   it("counts a candidate scored by a judge once they've scored every part", () => {
     expect(candidateMarks(board([one("perf", "j1"), one("dress", "j1"), one("perf", "j2")]), talent)).toEqual([{ entryId: "A", judgeId: "j1" }]);
+    // The chair moves on once every judge has.
+    expect(stillToScore(board([one("perf", "j1"), one("dress", "j1"), one("perf", "j2")])).map((j) => j.id)).toEqual(["j2"]);
   });
 
   it("is one step on the desk, then each part's deliberation in turn", () => {

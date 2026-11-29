@@ -11,11 +11,11 @@ import { beginDeliberation, DELIBERATION_HINT } from "@/lib/deliberation-server"
 import { isUuid } from "@/lib/codes";
 import { signInJudgeDevice, touchJudge } from "@/lib/devices";
 import { asShown, atOwnPace, chairMovesEntries, eventTimer, pageantScoreRound, scoreWindowOpen, showColumns } from "@/lib/judging";
-import { byCandidate, onPanel, roundAtOwnPace, roundPool, segmentClosed, SUBMIT_GRACE_MS, unitOf, withRoundRules } from "@/lib/pageant";
+import { byCandidate, cutChair, cutPlan, cutResult, onPanel, roundAtOwnPace, roundPool, segmentClosed, showingBoard, stillToScore, SUBMIT_GRACE_MS, unitOf, withRoundRules } from "@/lib/pageant";
 import { cleanNote } from "@/lib/notes";
-import { formatScore, parseBreakdown, parseScore, rankEntries } from "@/lib/scoring";
+import { formatScore, isWithdrawn, parseBreakdown, parseScore, rankEntries } from "@/lib/scoring";
 import { listNames } from "@/lib/names";
-import { ordinal, tieBrokenBy, tieStep, tiesIn, unbrokenTies, type BrokenTie } from "@/lib/ties";
+import { ordinal, tieBrokenBy, tieKey, tieStep, tiesIn, unbrokenTies, type BrokenTie } from "@/lib/ties";
 import { endJudgeSession, judgeSession } from "@/lib/session";
 import { clientAddress, LIMITS, recordFailure, TOO_MANY, tooManyFailures } from "@/lib/sign-in-limits";
 import { db } from "@/lib/supabase/server";
@@ -124,9 +124,10 @@ export const requestApproval = traced("requestApproval", async function requestA
 
 /**
  * The chair of the board of judges shows judges the previous or next entry, as the organizer can from the
- * Session tab. The LED wall follows.
+ * Session tab. The LED wall follows. `fromEntryId`: the entry the chair's screen showed (null for none), so a tap from a
+ * screen that hadn't caught up can't take judges back from where the organizer has moved them.
  */
-export const moveToEntry = traced("moveToEntry", async function moveToEntry(entryId: string): Promise<ActionResult> {
+export const moveToEntry = traced("moveToEntry", async function moveToEntry(entryId: string, fromEntryId?: string | null): Promise<ActionResult> {
   const context = await seat();
   if ("error" in context) return context;
   if (!context.judge.isChair) return { ok: false, error: "Only the organizer and the chair of the board of judges can move entries." };
@@ -136,9 +137,23 @@ export const moveToEntry = traced("moveToEntry", async function moveToEntry(entr
   if (!board || board.activity.sessionState !== "live") return { ok: false, error: "Judging isn't open right now." };
   if (!chairMovesEntries(board.activity)) return { ok: false, error: "With live scoring, only the organizer moves between entries." };
   if (!board.entries.some((e) => e.id === entryId)) return { ok: false, error: "That entry isn't part of this activity." };
+  if (fromEntryId !== undefined && board.activity.currentEntryId !== (fromEntryId ?? null)) {
+    // Tapped twice: the first already showed it.
+    if (board.activity.currentEntryId === entryId) return { ok: true };
+    return { ok: false, error: "The organizer moved judges on meanwhile. Check who's on screen now." };
+  }
   // In a pageant, only a chair on the panel of the sub-activity being judged moves it.
   const round = board.rounds.find((r) => r.id === board.activity.currentRoundId);
   if (round && !onPanel(context.judge, round)) return { ok: false, error: "You aren't judging this part of the pageant." };
+  // Judges move on together: the chair shows a later entry only once every judge has scored the one on screen. (The
+  // organizer can move on without them, from the desk.)
+  const order = showingBoard(board).board.entries.filter((e) => !isWithdrawn(e)).map((e) => e.id);
+  const here = order.indexOf(board.activity.currentEntryId ?? "");
+  const waiting = here >= 0 && order.indexOf(entryId) > here ? stillToScore(board) : [];
+  if (waiting.length) {
+    const entry = board.entries.find((e) => e.id === board.activity.currentEntryId);
+    return { ok: false, error: `${listNames(waiting)} ${waiting.length === 1 ? "hasn't" : "haven't"} scored ${entry?.name ?? "this entry"} yet. Next opens once every judge has.` };
+  }
   // In a pageant, only candidates in the sub-activity being judged; showing one starts its timer.
   const show = showColumns(board, entryId, Date.now());
   if ("error" in show) return { ok: false, error: show.error };
@@ -532,6 +547,46 @@ export const voteOnCorrection = traced("voteOnCorrection", async function voteOn
   if (fresh?.status === "open") await settleCorrection(board, fresh);
   changed(context.activity.publicId);
   return { ok: true };
+});
+
+const NOT_A_CUT = { ok: false as const, error: "That cut isn't part of this pageant." };
+const CUT_CONFIRMED = { ok: false as const, error: "The organizer has confirmed this cut already." };
+const CUT_TIES_HINT = "Breaking the tie needs a database update. Ask the organizer to run supabase/migrations/048_cut_ties.sql.";
+
+/**
+ * The chair of the board of judges breaks the ties at a pageant's cut from their own screen, once every score it counts
+ * is in and signed off: who goes through, or in the final cut the order they place (see cutResult). The organizer then
+ * confirms the cut in that order. Sent again, it replaces the first, until the cut is confirmed.
+ */
+export const breakCutTie = traced("breakCutTie", async function breakCutTie(roundId: string, picks: string[][]): Promise<ActionResult> {
+  const context = await seat();
+  if ("error" in context) return context;
+  if (!isUuid(roundId)) return NOT_A_CUT;
+  const board = await getBoard(context.activityId);
+  const round = board?.rounds.find((r) => r.id === roundId);
+  if (!board || board.activity.kind !== "pageant" || !round || round.cutSize === null) return NOT_A_CUT;
+  if (cutChair(board, round)?.id !== context.judge.id) return { ok: false, error: "Only the chair of the board of judges breaks a tie at a cut." };
+  if (board.activity.sessionState !== "live") return { ok: false, error: "Judging isn't open right now." };
+  if (round.cutEntryIds !== null) return CUT_CONFIRMED;
+  const plan = cutPlan(board, round);
+  if (!plan.ready) return { ok: false, error: "Every score this cut counts has to be in, and signed off, first." };
+  if (!plan.ties.length) return { ok: false, error: "There's no tie at this cut any more." };
+  // A correction still open could change who's tied: it's settled first, as before the organizer confirms the cut.
+  if ((await getCorrections(context.activityId))?.some((c) => c.status === "open")) {
+    return { ok: false, error: "A score correction is still waiting. Break the tie once it's settled." };
+  }
+  const clean = Array.isArray(picks) ? picks.map((p) => (Array.isArray(p) ? p.map(String) : [])) : [];
+  const result = cutResult(plan, clean);
+  if (!result.ok) return result;
+  const cutTies = plan.ties.map((tie, i) => ({ key: tieKey(tie.rows.map((r) => r.entry.id)), picks: clean[i] }));
+  const { error, count } = await db().from("rounds").update({ cut_ties: cutTies }, { count: "exact" }).eq("id", roundId).is("cut_entry_ids", null);
+  if (error) {
+    log("error", "cut_tie_not_saved", { code: error.code, error: error.message });
+    return { ok: false, error: /cut_ties/.test(error.message) ? CUT_TIES_HINT : "That didn't go through. Check your connection and try again." };
+  }
+  if (!count) return CUT_CONFIRMED;
+  changed(context.activity.publicId);
+  return { ok: true, message: "Sent. The organizer confirms the cut." };
 });
 
 /** The chair of the board of judges opens the deliberation from their own screen, as the organizer can from the desk. */

@@ -500,8 +500,10 @@ export type StandingsSheet = {
   weights: { round: Round; weight: number }[];
   rows: StandingRow[];
   placed: string[] | null;
-  /** Candidates whose tie the organizer broke, marked on the sheet. */
+  /** Candidates whose tie was broken, marked on the sheet. */
   tieBroken: string[];
+  /** Who broke it: "Ana Cruz, the chair of the board of judges,". Unset for a cut whose tie the organizer broke (before the chair did). */
+  tieDecidedBy?: string;
   /** The deductions the totals take off (the preliminary's), listed under the table with their reasons. */
   deductions: Deduction[];
 };
@@ -512,7 +514,7 @@ function StandingsDocument({ board, info, sheet }: { board: Board; info: ReportI
   const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${v.toFixed(places)}%`);
   const placed = sheet.placed ?? [];
   const placeOf = new Map(placed.map((id, i) => [id, i + 1]));
-  // Placed candidates first in their confirmed order (ties broken by the organizer), then the rest as ranked.
+  // Placed candidates first in their confirmed order (ties broken by the chair), then the rest as ranked.
   const rows = sheet.placed ? [...sheet.rows].sort((a, b) => (placeOf.get(a.entry.id) ?? Infinity) - (placeOf.get(b.entry.id) ?? Infinity)) : sheet.rows;
   const tieBroken = new Set(sheet.placed ? sheet.tieBroken : []);
   const status = (id: string) => {
@@ -534,7 +536,7 @@ function StandingsDocument({ board, info, sheet }: { board: Board; info: ReportI
   // Each column is rounded for the sheet; the total adds up the exact values and is rounded once, half up.
   const roundingNote =
     sheet.weights.length > 1 || deducting ? "Totals are worked out from unrounded averages, so a row's columns may not add up to its total in the last decimal place." : "";
-  const meta = [deductionNote, roundingNote, tieBroken.size ? "Candidates marked * were tied; the organizer decided their order." : ""].filter(Boolean).join(" ");
+  const meta = [deductionNote, roundingNote, tieBroken.size ? `Candidates marked * were tied; ${sheet.tieDecidedBy ?? "the organizer"} decided their order.` : ""].filter(Boolean).join(" ");
 
   return (
     <Document title={`${activity.name}, ${sheet.title}`} author="Tabulous" creator="Tabulous">

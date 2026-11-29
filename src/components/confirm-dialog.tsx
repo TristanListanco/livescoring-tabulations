@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import type { ActionResult } from "@/lib/types";
+import { Spinner } from "./spinner";
 
 type Props = {
   /** Text and style of the button that opens the dialog. */
@@ -179,7 +180,15 @@ export function ConfirmDialog({
             onClick={confirm}
             disabled={blocked || pending}
           >
-            {pending ? "Working…" : confirmLabel}
+            {/* Until the server answers, it says so, turning: moving judges on can take a moment on venue Wi-Fi. */}
+            {pending ? (
+              <>
+                <Spinner />
+                Working…
+              </>
+            ) : (
+              confirmLabel
+            )}
           </button>
         </div>
       </dialog>

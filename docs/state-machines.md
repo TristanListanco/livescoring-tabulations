@@ -131,12 +131,13 @@ Pass the segment (`editable(activity, part, "proper")`) for a pageant's pageant 
 
 ## 8. Pageant rounds and cuts
 
-**Lives in:** `current_round_id`, `rounds.cut_entry_ids` (null means the cut isn't confirmed).
+**Lives in:** `current_round_id`, `rounds.cut_entry_ids` (null means the cut isn't confirmed), `rounds.cut_ties` (the chair's picks for its ties, migration 048).
 
 **Moves:**
 - `setCurrentRound`: only a sub-activity of the segment running now (`segmentClosed`), any of them, a judged one again too; not while another is being deliberated; written only while the segments and the sub-activity on screen stand as read (pressed twice, it's done);
-- showing a candidate (`setCurrentEntry`, the chair's `moveToEntry`): written only over the sub-activity and candidate on screen as read (`asShown`), so a desk or chair that hasn't caught up can't show one in a sub-activity judges were moved on from;
-- `confirmCut`, which writes only while unconfirmed, not while a correction is open, and not before every deliberated sub-activity it counts is signed off (`CutPlan.awaiting`); confirmed already with the same candidates (pressed twice, sent again), it's done;
+- showing a candidate (`setCurrentEntry`, the chair's `moveToEntry`): written only over the sub-activity and candidate on screen as read (`asShown`), so a desk or chair that hasn't caught up can't show one in a sub-activity judges were moved on from. The chair's, to a later candidate (or an event's entry), only once every judge on the panel has scored the one on screen (`stillToScore`); the desk can move on without them. The chair's comes with the entry their screen showed, and is refused once judges are on another (the organizer moved them meanwhile), so a screen that hasn't caught up can't take them back;
+- the chair's `breakCutTie`: only the chair of the cut's board (`cutChair`), while the cut is unconfirmed, once it's ready (every score in, every deliberated sub-activity it counts signed off) and has ties, not while a correction is open; sent again, it replaces the first;
+- `confirmCut`, which writes only while unconfirmed, not while a correction is open, not before every deliberated sub-activity it counts is signed off (`CutPlan.awaiting`), and with ties only in the chair's picks, while they still fit them (`chairPicks`: a corrected score that changes the tie asks the chair again) and are still the ones the desk showed (changed just then, it's refused, to be checked again); on a database without migration 048, which can't keep the chair's picks, the organizer breaks the tie on the desk, as before; confirmed already with the same candidates (pressed twice, sent again), it's done;
 - `undoCut`: only while nobody has scored after it; a later sub-activity on screen goes back to waiting first, then that's checked again.
 
 Neither cut changes once the pageant has ended: reopen it first.
@@ -243,7 +244,7 @@ The forms read **"gone"** from the result's `code: "draft-gone"`, not from its w
 | Cuts, the preliminary's end and the pageant's end wait for its sign-off | **S** `awaitingSignoff` |
 | Its results PDF waits for its sign-off and prints its judges' signatures | **S** `exports.ts` |
 
-**Gap:** no tie-break step: a cut has the organizer break ties at the line.
+**Gap:** no tie-break step in the deliberation itself: a tie at a cut is broken afterwards by the board's chair (`breakCutTie`, see §8).
 
 ## 16. Withdrawn entry
 

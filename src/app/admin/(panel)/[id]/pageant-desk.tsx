@@ -5,6 +5,8 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { TimerBar, useScoringTimer } from "@/components/scoring-timer";
 import {
   awaitingSignoff,
+  chairPicks,
+  cutChair,
   cutPlan,
   deductionsOpen,
   deliberatingRound,
@@ -25,6 +27,7 @@ import {
   type TieGroup,
 } from "@/lib/pageant";
 import { Avatar } from "@/components/avatar";
+import { Spinner } from "@/components/spinner";
 import { SignaturePad } from "@/components/signature-pad";
 import { cleanSignature } from "@/lib/deliberation";
 import { runningSegment } from "@/lib/lifecycle";
@@ -107,10 +110,12 @@ export function JudgeRoundButton({
   );
 }
 
+/** A button that does its thing at once: turning while the server switches judges' screens. */
 function InstantButton({ label, className, onClick }: { label: React.ReactNode; className: string; onClick: () => Promise<ActionResult> }) {
   const [pending, start] = useTransition();
   return (
-    <button type="button" className={className} disabled={pending} onClick={() => start(async () => void (await onClick()))}>
+    <button type="button" className={className} disabled={pending} aria-busy={pending} onClick={() => start(async () => void (await onClick()))}>
+      {pending && <Spinner />}
       {label}
     </button>
   );
@@ -279,6 +284,8 @@ export function ProgramPanel({ board, live, compact = false, onReviewCut }: { bo
               {rounds.map((round) => {
                 const parts = partsOf(board.rounds, round.id);
                 const plan = round.cutSize !== null ? cutPlan(board, round) : null;
+                // A tie is the chair's to break (before migration 048, the organizer's, as the cut is reviewed).
+                const waitsForChair = !!plan && plan.ready && round.cutTies !== undefined && !chairPicks(plan, round.cutTies);
                 return (
                   <li key={round.id}>
                     {parts.length === 0 ? (
@@ -322,7 +329,9 @@ export function ProgramPanel({ board, live, compact = false, onReviewCut }: { bo
                               {round.cutEntryIds
                                 ? "Confirmed"
                                 : plan.ready
-                                  ? "Ready to confirm"
+                                  ? waitsForChair
+                                    ? "Waiting for the chair"
+                                    : "Ready to confirm"
                                   : plan.rows.every((r) => r.complete) && plan.awaiting.length
                                     ? "Waiting for sign-off"
                                     : "Waiting for scores"}
@@ -598,20 +607,68 @@ export function FinalPlacements({ board, className = "" }: { board: Board; class
   );
 }
 
-/** One tie the organizer breaks: tap the tied candidates in the order they place (or the ones who go through). */
-function TieBreaker({ group, picks, onChange, size }: { group: TieGroup; picks: string[]; onChange: (picks: string[]) => void; size: number }) {
-  const total = group.rows[0].total ?? 0;
+/**
+ * Who's tied at a cut, for the desk: on the line (in the final cut the last placings, whose order is their placement)
+ * or for a place.
+ */
+function tiedText(group: TieGroup, size: number, final: boolean): string {
+  const total = percent(group.rows[0].total ?? 0);
   const rank = group.rows[0].rank ?? 0;
-  const prompt = group.onTheLine
-    ? `${group.rows.length} candidates are tied at ${percent(total)} on the Top ${size} line. Choose the ${group.places === 1 ? "one" : group.places} who go${group.places === 1 ? "es" : ""} through.`
-    : `${group.rows.length} candidates are tied for ${ordinal(rank)} at ${percent(total)}. Tap them in the order they place.`;
+  if (!group.onTheLine) return `${group.rows.length} candidates are tied for ${ordinal(rank)} at ${total}.`;
+  if (final) return `${group.rows.length} candidates are tied for ${ordinal(rank)} at ${total}: ${group.places === 1 ? "one places" : `${group.places} place`}.`;
+  return `${group.rows.length} candidates are tied at ${total} on the Top ${size} line: ${group.places === 1 ? "one goes" : `${group.places} go`} through.`;
+}
+
+/**
+ * One tie at a cut, which the chair of the board of judges breaks on their screen: who's tied, then the chair's picks,
+ * or that the desk is waiting for them (and what to do if they can't). `chair`: their name.
+ */
+function CutTie({ group, size, final, picks, chair }: { group: TieGroup; size: number; final: boolean; picks: string[] | null; chair: string | null }) {
+  const who = chair ? `${chair}, the chair of the board of judges,` : "The chair of the board of judges";
+  const name = (id: string) => {
+    const row = group.rows.find((r) => r.entry.id === id);
+    return row ? `No. ${row.number} ${row.entry.name}` : "a candidate";
+  };
+  const inOrder = picks?.map(name).join(", then ");
+  return (
+    <div className="rounded-xl border border-caution bg-caution/15 p-4">
+      <p className="font-semibold">{tiedText(group, size, final)}</p>
+      {/* Said as it changes: the chair's picks arrive while the organizer has this open. */}
+      <p role="status" className="mt-1">
+        {picks === null
+          ? `Waiting for ${chair ? `${chair}, the chair of the board of judges,` : "the chair of the board of judges"} to break the tie on their screen. If they can't, pair a device for them from the Judges tab.`
+          : !group.onTheLine
+            ? `${who} put them in order: ${inOrder}.`
+            : final
+              ? `${who} put the ${picks.length === 1 ? "one who places" : `${picks.length} who place in order`}: ${inOrder}.`
+              : `${who} chose ${listNames(picks.map((id) => ({ name: name(id) })))} to go through.`}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * One tie the organizer breaks, on a database without migration 048 (which can't keep the chair's picks): tap the tied
+ * candidates in the order they place, or the ones who go through.
+ */
+function TieBreaker({ group, picks, onChange, size, final }: { group: TieGroup; picks: string[]; onChange: (picks: string[]) => void; size: number; final: boolean }) {
+  const rank = group.rows[0].rank ?? 0;
+  // In the final cut the order of those who place is their placement, on the line too.
+  const ordered = !group.onTheLine || final;
+  const prompt = `${tiedText(group, size, final)} ${
+    !group.onTheLine
+      ? "Tap them in the order they place."
+      : final
+        ? `Choose the ${group.places === 1 ? "one who places" : `${group.places} who place, in the order they place`}.`
+        : `Choose the ${group.places === 1 ? "one" : group.places} who go${group.places === 1 ? "es" : ""} through.`
+  }`;
   const toggle = (id: string) => {
     if (picks.includes(id)) onChange(picks.filter((p) => p !== id));
     else if (picks.length < group.places) onChange([...picks, id]);
   };
   return (
     <fieldset className="rounded-xl border border-caution bg-caution/15 p-4">
-      <legend className="sr-only">Break the tie at {percent(total)}</legend>
+      <legend className="sr-only">Break the tie at {percent(group.rows[0].total ?? 0)}</legend>
       <p className="font-semibold">{prompt}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {group.rows.map((row) => {
@@ -624,7 +681,7 @@ function TieBreaker({ group, picks, onChange, size }: { group: TieGroup; picks: 
               onClick={() => toggle(row.entry.id)}
               className={`btn btn-sm gap-2 border ${at >= 0 ? "border-regal bg-regal text-mint" : "border-field bg-white text-prussian hover:bg-wash"}`}
             >
-              {at >= 0 && <span className="tabular text-xs font-bold">{group.onTheLine ? "Through" : ordinal(rank + at)}</span>}
+              {at >= 0 && <span className="tabular text-xs font-bold">{ordered ? ordinal(rank + at) : "Through"}</span>}
               No. {row.number} {row.entry.name}
             </button>
           );
@@ -756,14 +813,13 @@ export function RoundDeliberationDesk({ board, round, signatures }: { board: Boa
 }
 
 /**
- * Reviewing a cut: the candidates ranked by its basis, the line, and any tie the organizer has to break. Confirming
- * decides who is judged from the next sub-activity on (for the final cut, the placements). Render it keyed by the
- * cut's round id, so each review starts with no picks.
+ * Reviewing a cut: the candidates ranked by its basis, the line, and any tie, which the chair of the board of judges
+ * breaks on their screen. Confirming, in the chair's order, decides who is judged from the next sub-activity on (for
+ * the final cut, the placements). Render it keyed by the cut's round id.
  */
 export function CutDialog({ board, roundId, onClose }: { board: Board; roundId: string | null; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const round = board.rounds.find((r) => r.id === roundId) ?? null;
-  const [picks, setPicks] = useState<string[][]>([]);
   const [result, setResult] = useState<ActionResult | null>(null);
   const [pending, start] = useTransition();
   const { activity } = board;
@@ -781,7 +837,13 @@ export function CutDialog({ board, roundId, onClose }: { board: Board; roundId: 
   const incomplete = plan ? plan.rows.filter((r) => !r.complete).length : 0;
   // Deductions come off the preliminary score, so a cut that counts it shows what they took off.
   const deducting = plan ? plan.rows.some((r) => r.hasDeduction) : false;
-  const picksReady = plan ? plan.ties.every((t, i) => (picks[i] ?? []).length === t.places) : false;
+  // Ties are the chair's to break: confirming waits for their picks, and sends them as shown. On a database without
+  // migration 048, which can't keep them, the organizer breaks them here, as before.
+  const organizerBreaks = round !== null && round.cutTies === undefined;
+  const [mine, setMine] = useState<string[][]>([]);
+  const mineReady = !!plan && plan.ties.every((t, i) => (mine[i] ?? []).length === t.places);
+  const picks = !plan || !round ? null : organizerBreaks ? (mineReady ? plan.ties.map((_, i) => mine[i] ?? []) : null) : chairPicks(plan, round.cutTies);
+  const chair = round ? (cutChair(board, round)?.name ?? null) : null;
   const order = programOrder(board.rounds);
   const nextUnit = round ? order[order.findIndex((r) => r.id === round.id) + 1] : undefined;
   // The next sub-activity is judged from its first part, if it has parts.
@@ -796,7 +858,7 @@ export function CutDialog({ board, roundId, onClose }: { board: Board; roundId: 
   const confirm = () =>
     start(async () => {
       if (!round) return;
-      const r = await reach(() => confirmCut(activity.id, round.id, plan?.ties.map((_, i) => picks[i] ?? []) ?? []));
+      const r = await reach(() => confirmCut(activity.id, round.id, picks ?? []));
       setResult(r);
     });
 
@@ -900,15 +962,20 @@ export function CutDialog({ board, roundId, onClose }: { board: Board; roundId: 
 
             {!confirmed &&
               plan.ready &&
-              plan.ties.map((group, i) => (
-                <TieBreaker
-                  key={group.rows[0].entry.id}
-                  group={group}
-                  size={plan.size}
-                  picks={picks[i] ?? []}
-                  onChange={(p) => setPicks((all) => plan.ties.map((_, k) => (k === i ? p : (all[k] ?? []))))}
-                />
-              ))}
+              plan.ties.map((group, i) =>
+                organizerBreaks ? (
+                  <TieBreaker
+                    key={group.rows[0].entry.id}
+                    group={group}
+                    size={plan.size}
+                    final={plan.final}
+                    picks={mine[i] ?? []}
+                    onChange={(p) => setMine((all) => plan.ties.map((_, k) => (k === i ? p : (all[k] ?? []))))}
+                  />
+                ) : (
+                  <CutTie key={group.rows[0].entry.id} group={group} size={plan.size} final={plan.final} picks={picks?.[i] ?? null} chair={chair} />
+                ),
+              )}
 
             <FormMessage state={result} />
           </div>
@@ -945,8 +1012,17 @@ export function CutDialog({ board, roundId, onClose }: { board: Board; roundId: 
               Close
             </button>
             {!confirmed && (
-              <button type="button" className="btn btn-primary" onClick={confirm} disabled={!plan.ready || !picksReady || pending}>
-                {pending ? "Confirming…" : plan.final ? "Confirm the final results" : `Confirm the Top ${plan.size}`}
+              <button type="button" className="btn btn-primary" onClick={confirm} disabled={!plan.ready || !picks || pending}>
+                {pending ? (
+                  <>
+                    <Spinner />
+                    Confirming…
+                  </>
+                ) : plan.final ? (
+                  "Confirm the final results"
+                ) : (
+                  `Confirm the Top ${plan.size}`
+                )}
               </button>
             )}
             {confirmed && next && activity.sessionState === "live" && activity.currentRoundId !== next.id && (

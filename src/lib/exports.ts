@@ -3,7 +3,7 @@ import { correctionView, type Correction, type CorrectionView } from "./correcti
 import { getActivityNotes, getActivitySignatories, getAdmin, getCorrections, getEntryDetails, getRoundSignatures, getSignatures, withBreakdowns } from "./data";
 import { siteOrigin } from "./origin";
 import { reportId } from "./report";
-import { awaitingSignoff, cutPlan, finalCutRound, judgesForRounds, partsOf, partWeights, programOrder, roundBoard, roundLabel, roundPool, roundProgress, roundReleased, standings, standingsBy, type StandingRow } from "./pageant";
+import { awaitingSignoff, cutChair, cutPlan, finalCutRound, judgesForRounds, partsOf, partWeights, programOrder, roundBoard, roundLabel, roundPool, roundProgress, roundReleased, standings, standingsBy, type StandingRow } from "./pageant";
 // Drawn on a worker thread, so a big PDF doesn't hold up other requests to this server (see pdf.ts).
 import { pdfDrawnOn, renderJudgeSheetsPdf, renderNotesPdf, renderResultsPdf, renderStandingsPdf } from "./pdf";
 import type { ReportOrganizer, StandingsSheet } from "./results-pdf";
@@ -203,6 +203,7 @@ function pageantSheet(board: Board, search: URLSearchParams, corrections: Correc
       deductions: countedDeductions(board, plan.rows),
     };
     const title = plan.final ? "Final results" : `Top ${round.cutEntryIds.length} after ${round.name}`;
+    const chair = cutChair(board, round);
     const sheet: StandingsSheet = {
       kind: plan.final ? "final" : "cut",
       title,
@@ -210,6 +211,8 @@ function pageantSheet(board: Board, search: URLSearchParams, corrections: Correc
       rows: plan.rows,
       placed: round.cutEntryIds,
       tieBroken: plan.ties.flatMap((t) => t.rows.map((r) => r.entry.id)),
+      // The chair breaks a cut's ties (cut_ties); one confirmed before that had the organizer break them.
+      ...(round.cutTies && { tieDecidedBy: chair ? `${chair.name}, the chair of the board of judges,` : "the chair of the board of judges" }),
       deductions: scope.deductions ?? [],
     };
     const id = reportId(scope, `cut:${round.id}:${round.cutEntryIds.join(",")}`);

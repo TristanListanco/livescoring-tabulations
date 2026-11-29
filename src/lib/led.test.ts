@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ledScene, sampleRound, wallBoard } from "./led";
-import { scoreText } from "./scoring";
+import { ledScene, sampleRound, wallBoard, wallText } from "./led";
+import { averageText, scoreText } from "./scoring";
 import { activityFixture, roundFixture } from "./test-fixtures";
 import type { Board } from "./types";
 
@@ -134,6 +134,18 @@ describe("a pageant sub-activity shown out of 10 on the wall", () => {
     if (scene.kind !== "entry") throw new Error("expected an entry");
     expect(scene.tiles.map((t) => scoreText(t.value!, wall.activity))).toEqual(["87.50%", "90.00%"]);
     expect(scene.average.value).toBe(88.75);
+  });
+
+  it("prints a perfect score as 10, whatever the decimal places", () => {
+    const ten = activityFixture({ scoringMode: "criteria", criteriaDisplay: "ten", resultDecimals: 3 });
+    expect(wallText(scoreText(100, ten), ten)).toBe("10");
+    expect(wallText(averageText(10, ten), ten)).toBe("10");
+    expect(wallText(scoreText(98.75, ten), ten)).toBe("9.875");
+    // As a percentage, or scored simply, it stays as it is.
+    const percent = { ...ten, criteriaDisplay: "percent" as const };
+    expect(wallText(scoreText(100, percent), percent)).toBe("100.000%");
+    const simple = activityFixture({ max: 10, decimals: 2 });
+    expect(wallText(scoreText(10, simple), simple)).toBe("10.00");
   });
 });
 

@@ -88,6 +88,8 @@ type RoundRow = {
   cut_size: number | null;
   cut_basis: unknown;
   cut_entry_ids: unknown;
+  /** Migration 048. */
+  cut_ties?: unknown;
   parent_id?: string | null;
   /** Migration 040. */
   live_scoring?: boolean;
@@ -223,6 +225,13 @@ function toRound(row: RoundRow): Round {
     cutSize: row.cut_size ?? null,
     cutBasis: toIds(row.cut_basis),
     cutEntryIds: Array.isArray(row.cut_entry_ids) ? toIds(row.cut_entry_ids) : null,
+    // Undefined without migration 048: no column to read.
+    cutTies:
+      row.cut_ties === undefined
+        ? undefined
+        : Array.isArray(row.cut_ties)
+          ? row.cut_ties.flatMap((t) => (t && typeof t === "object" && typeof t.key === "string" ? [{ key: t.key, picks: toIds(t.picks) }] : []))
+          : null,
     // Null on databases without migration 012, where sub-activities have no parts.
     parentId: row.parent_id ?? null,
     liveScoring: row.live_scoring ?? true,

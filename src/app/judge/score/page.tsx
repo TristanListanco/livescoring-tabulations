@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { correctionView, correctionVoters, withoutValues } from "@/lib/corrections";
 import { getBoard, getCorrections, getJudgeNotes, getJudgeSeat, getOwnBreakdown, getOwnBreakdowns, getRoundSignatures, getSignatures } from "@/lib/data";
 import { deliberationGap } from "@/lib/deliberation";
-import { byCandidate, candidateMarks, onPanel, partsOf, roundBoard, roundDeliberating, showingBoard } from "@/lib/pageant";
+import { byCandidate, chairPicks, cutChair, cutPlan, onPanel, partsOf, programOrder, roundBoard, roundDeliberating, showingBoard, stillToScore } from "@/lib/pageant";
 import { runningSegment, segmentPhase } from "@/lib/lifecycle";
 import { atOwnPace, chairMovesEntries } from "@/lib/judging";
 import { judgeSession } from "@/lib/session";
@@ -198,8 +198,8 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
         }
       : null;
 
-  // A pageant sub-activity's deliberation: the same review, on its board, without ties (a cut has the organizer break
-  // them). With the organizer's say-so, where each candidate stands in it, as an event's ranking.
+  // A pageant sub-activity's deliberation: the same review, on its board, without ties (a cut has the chair break them
+  // afterwards, see cutTie). With the organizer's say-so, where each candidate stands in it, as an event's ranking.
   const reviewed = underReview && activity.judgesSeeRanking ? roundBoard(board, underReview) : null;
   const reviewing = underReview
     ? {
@@ -229,7 +229,6 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
   // The chair can open the deliberation once every judge has scored every entry (an event without live scoring).
   const deliberationReady = gate.status === "approved" && context.judge.isChair && deliberationGap(board) === null;
 
-  const chairMarks = wholeUnit ? candidateMarks(board, wholeUnit) : [];
   // Candidate by candidate, with a candidate shown: the parts, and which this judge has scored them in.
   const parts =
     wholeUnit && onScreen && gate.status === "approved" && !offPanel
@@ -243,21 +242,40 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
         }
       : null;
 
-  // The chair of the board of judges sees who has scored the entry on screen (never the scores themselves), to know when to move on.
-  // With live scoring only the organizer moves on, so the chair judges as the others do.
-  const panel =
+  // The chair of the board of judges sees who has scored the entry on screen (never the scores themselves): they move on
+  // once everyone has. With live scoring only the organizer moves on, so the chair judges as the others do.
+  const waitingOn =
     // Not at a sub-activity's own pace: nothing is shown to move between, and the organizer starts its deliberation.
     gate.status === "approved" && context.judge.isChair && !offPanel && chairMovesEntries(activity) && !(round && ownPace)
-      ? showing.judges.map((j) => ({
-          id: j.id,
-          name: j.name,
-          photoUrl: j.photoUrl,
-          // Candidate by candidate, scored on every part.
-          scored: wholeUnit
-            ? chairMarks.some((m) => m.judgeId === j.id && m.entryId === showing.activity.currentEntryId)
-            : showing.scores.some((s) => s.judgeId === j.id && s.entryId === showing.activity.currentEntryId),
-        }))
+      ? new Set(stillToScore(board).map((j) => j.id))
       : null;
+  const panel = waitingOn && showing.judges.map((j) => ({ id: j.id, name: j.name, photoUrl: j.photoUrl, scored: !waitingOn.has(j.id) }));
+
+  // A tie at a cut is the chair's to break, here, once every score it counts is in and signed off: the first such cut on
+  // their board not confirmed yet. Who's tied, and the chair's picks so far: never anyone's scores or totals.
+  const tiedCut =
+    activity.kind === "pageant" && activity.sessionState === "live" && gate.status === "approved" && context.judge.isChair
+      ? programOrder(board.rounds)
+          // Not on a database without migration 048, where the organizer breaks it on the desk.
+          .filter((r) => r.cutSize !== null && r.cutEntryIds === null && r.cutTies !== undefined && cutChair(board, r)?.id === context.judge.id)
+          .map((r) => ({ round: r, plan: cutPlan(board, r) }))
+          .find(({ plan }) => plan.ready && plan.ties.length > 0)
+      : undefined;
+  const cutTie = tiedCut
+    ? {
+        roundId: tiedCut.round.id,
+        size: tiedCut.plan.size,
+        final: tiedCut.plan.final,
+        ties: tiedCut.plan.ties.map((t) => ({
+          key: t.rows.map((r) => r.entry.id).join(","),
+          place: t.rows[0].rank ?? 0,
+          places: t.places,
+          onTheLine: t.onTheLine,
+          candidates: t.rows.map((r) => ({ id: r.entry.id, name: r.entry.name, number: r.number })),
+        })),
+        sent: chairPicks(tiedCut.plan, tiedCut.round.cutTies),
+      }
+    : null;
 
   // Once judging has started, leaving the screen asks first: not before the device is approved, nor for a preliminary
   // judge whose part is done.
@@ -291,6 +309,7 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
         assistance={assistance}
         ownBreakdowns={ownPace ? ((round ? roundBreakdowns : breakdowns) ?? {}) : null}
         parts={parts}
+        cutTie={cutTie}
         // The timer counts down on the server's clock. A Server Component renders once per request, so this is the request time.
         // eslint-disable-next-line react-hooks/purity
         serverNow={Date.now()}

@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { devices, expect, test, type Page } from "@playwright/test";
-import { expectAccessible, openJudgeLink, signInAsSuperAdmin, snap, supabaseAdmin } from "./helpers";
+import { expectAccessible, openJudgeLink, signInAsSuperAdmin, snap, submitScore, supabaseAdmin } from "./helpers";
 
 // The chair of the board of judges is chosen when the activity is created, and another judge can take over on the
 // Judges tab until the session starts: from the chair of the same segments, so each board keeps exactly one. Then it's
@@ -62,7 +62,10 @@ test.describe.serial("the chair", () => {
       person(board.hal, pageant.id, "Hal", "Uy", 4),
     ]);
     await restOk("judge_access", { judge_id: judge.ben, code: BEN_CODE });
-    await restOk("entries", { activity_id: event.id, name: "Agila", position: 0 });
+    await restOk("entries", [
+      { activity_id: event.id, name: "Agila", position: 0 },
+      { activity_id: event.id, name: "Bagwis", position: 1 },
+    ]);
   });
 
   test.afterAll(async () => {
@@ -122,6 +125,15 @@ test.describe.serial("the chair", () => {
     await restOk(`activities?id=eq.${event.id}`, { session_state: "live" }, "PATCH");
     // The chair shows the first entry themselves.
     await expect(phone.getByRole("heading", { level: 1 })).toHaveText("Ready for the first entry", { timeout: 20_000 });
+    await phone.getByRole("button", { name: "Show first entry: Agila" }).click();
+    await submitScore(phone, "Agila", "8", "8.00");
+    // Ana and Cora haven't scored Agila, so his Next waits for them: only the organizer moves on without them.
+    const controls = phone.getByRole("region", { name: "Chair of the board of judges" });
+    await expect(controls.getByRole("status")).toHaveText("1 of 3 judges have scored.");
+    await expect(controls.getByRole("button", { name: "Next: Bagwis" })).toBeDisabled();
+    await expect(controls).toContainText("Next opens once every judge has scored Agila.");
+    await expect(controls.getByRole("list", { name: "Who has scored Agila" })).toContainText("Still scoring");
+    await snap(phone, "chair waiting for every judge to score");
     await context.close();
 
     await signInAsSuperAdmin(page);

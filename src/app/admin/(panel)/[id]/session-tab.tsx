@@ -7,6 +7,7 @@ import { Avatar } from "@/components/avatar";
 import { CopyButton } from "@/components/copy-button";
 import { LiveStatusBadge } from "@/components/live-status";
 import { QrDialog } from "@/components/qr-dialog";
+import { Spinner } from "@/components/spinner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import type { CorrectionView } from "@/lib/corrections";
 import { atOwnPace, entryNeighbors, eventTimer, signInGap } from "@/lib/judging";
@@ -288,6 +289,8 @@ export function SessionTab({
   const [cutOpen, setCutOpen] = useState<string | null>(null);
   const cutDialog = pageant && <CutDialog key={cutOpen ?? "none"} board={board} roundId={cutOpen} onClose={() => setCutOpen(null)} />;
   const [current, setCurrent] = useOptimistic(activity.currentEntryId);
+  // The entry judges are being moved to, while the request is on its way: the action bar says so, turning.
+  const [moving, setMoving] = useOptimistic<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<ActionResult | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
@@ -442,8 +445,10 @@ export function SessionTab({
 
   // Moving between entries and changing the session go through reach(): a request lost on venue Wi-Fi
   // comes back as a message beside the button instead of taking the desk down.
-  const move = async (entryId: string | null): Promise<ActionResult> => {
-    setCurrent(entryId);
+  // From a warning's dialog the desk stays put until it's done: moving it on at once would rewrite the open dialog.
+  const move = async (entryId: string | null, fromDialog = false): Promise<ActionResult> => {
+    if (!fromDialog) setCurrent(entryId);
+    setMoving(entries.find((e) => e.id === entryId)?.name ?? null);
     const r = await reach(() => setCurrentEntry(activity.id, entryId));
     setMoveError(r.ok ? null : r.error);
     // "Show the first entry when you're ready" and the like are stale once an entry is up.
@@ -703,7 +708,7 @@ export function SessionTab({
         triggerKeyShortcuts={keyShortcuts}
         title={title}
         confirmLabel={confirmLabel}
-        onConfirm={() => move(target.id)}
+        onConfirm={() => move(target.id, true)}
       >
         {warnings.map((w) => (
           <span key={w} className="mt-2 block first:mt-0">
@@ -1110,6 +1115,8 @@ export function SessionTab({
                   {/* Only who's still missing: the pairing step shows when they're all in. */}
                   <p role="status" className="min-w-48 flex-1 leading-snug font-semibold">
                     {properGap}
+                    {/* A judge of both segments can't be taken off the panel now: the way on is a device paired for them. */}
+                    {properGap && <span className="mt-0.5 block font-normal text-powder">Pair a device for them from the Judges tab if they can&apos;t.</span>}
                   </p>
                   <div className="ml-auto flex min-w-0 max-w-full items-center gap-3 max-sm:w-full max-sm:flex-col">
                     {reopenPreliminary("btn border border-oxford text-mint hover:bg-oxford max-sm:order-2 max-sm:w-full")}
@@ -1182,14 +1189,21 @@ export function SessionTab({
                 <div role="group" aria-label="Show controls" className="flex shrink-0 flex-wrap items-center gap-3 border-t border-oxford px-6 py-3">
                   {/* Wraps rather than losing its end: it names at most three judges (the tiles show the rest). */}
                   <p role="status" className="min-w-48 flex-1 leading-snug font-semibold">
-                    {entry &&
+                    {moving ? (
+                      <span className="inline-flex items-center gap-2">
+                        <Spinner />
+                        Showing {moving} on judges&apos; screens…
+                      </span>
+                    ) : (
+                      entry &&
                       (allIn
                         ? next
                           ? `Every judge has scored ${entry.name}.`
                           : `Every judge has scored ${entry.name}. That was the last entry.`
                         : `${scoredBy.size} of ${judges.length} ${judges.length === 1 ? "judge has" : "judges have"} scored. Waiting on ${
                             stillScoring.length <= 3 ? listNames(stillScoring) : `${stillScoring.length} judges`
-                          }.`)}
+                          }.`)
+                    )}
                   </p>
                   {/*
                     Previous and Next stay together on the right: when the status needs the room they move under it as a

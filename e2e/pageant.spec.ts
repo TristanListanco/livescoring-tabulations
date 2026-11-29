@@ -6,7 +6,8 @@ import { ADMIN_PASSWORD, deleteActivityNamed, expectAccessible, exportFile, judg
 // Three candidates and separate boards of judges: Dina judges the preliminary, and Ana (chair), Ben and Cara judge
 // pageant proper. The preliminary (an interview, scored in two parts: its questions 60% and
 // the advocacy 40%) counts for 40%, pageant proper for 60%: evening wear, then a Top 2 cut, then a timed Q&A
-// ending in the final cut. Bea and Cora tie on the Top 2 line (74% each), so the organizer chooses who goes through.
+// ending in the final cut. Bea and Cora tie on the Top 2 line (74% each), so Ana, pageant proper's chair, chooses who
+// goes through, on her screen, and the organizer confirms the cut.
 // The preliminary and pageant proper run as sessions of their own: Dina is done once the preliminary ends, and
 // pageant proper's board waits for it to start.
 const RUN = Date.now().toString(36);
@@ -470,7 +471,7 @@ test.describe.serial("a pageant", () => {
     await expect(page.getByRole("heading", { name: /^Evening wear · / })).toBeVisible(REALTIME);
   });
 
-  test("a tie on the cut line is broken by the organizer", async ({ page }) => {
+  test("a tie on the cut line is broken by the chair of the board of judges", async ({ page }) => {
     await openDesk(page);
     await judgeCandidate(page, properBoard(), "Show first candidate", "Ayla", "9", "9.00");
     await judgeCandidate(page, properBoard(), "Next: Bea", "Bea", "7", "7.00");
@@ -479,15 +480,31 @@ test.describe.serial("a pageant", () => {
     await page.getByRole("button", { name: "Review the Top 2", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Cut: Top 2" });
     await expect(dialog).toContainText("Ranked by Interview 40%, Evening wear 60%.");
-    // Ayla 90%, then Bea and Cora both at 74%: one place left, two candidates.
+    // Ayla 90%, then Bea and Cora both at 74%: one place left, two candidates. Ana, the chair, breaks the tie.
     await expect(dialog.getByRole("row", { name: /Ayla/ })).toContainText("90.00%");
-    await expect(dialog).toContainText("2 candidates are tied at 74% on the Top 2 line. Choose the one who goes through.");
+    await expect(dialog).toContainText("2 candidates are tied at 74% on the Top 2 line: one goes through.");
+    await expect(dialog).toContainText("Waiting for Ana Cruz, the chair of the board of judges, to break the tie on their screen.");
     const confirm = dialog.getByRole("button", { name: "Confirm the Top 2" });
     await expect(confirm).toBeDisabled();
     await snap(page, "cut with a tie on the line");
 
-    await dialog.getByRole("button", { name: /No\. 3 Cora$/ }).click();
-    await expect(dialog.getByRole("button", { name: /No\. 3 Cora$/ })).toHaveAttribute("aria-pressed", "true");
+    // On her screen alone: who's tied, never their totals.
+    const tie = ana.getByRole("region", { name: "Break the tie at the Top 2" });
+    await expect(tie).toContainText("Bea and Cora are tied on the Top 2 line. Choose the one who goes through.", REALTIME);
+    await expect(tie).not.toContainText("74");
+    await expect(ben.getByRole("region", { name: /^Break the tie/ })).toHaveCount(0);
+    await tie.getByRole("button", { name: /No\. 3 Cora$/ }).click();
+    await expect(tie.getByRole("button", { name: /No\. 3 Cora$/ })).toHaveAttribute("aria-pressed", "true");
+    await snap(ana, "chair breaking a tie at a cut");
+    await expectAccessible(ana);
+    await tie.getByRole("button", { name: "Send to the organizer" }).click();
+    const send = ana.getByRole("dialog", { name: "Break the tie this way?" });
+    await expect(send).toContainText("Through: No. 3 Cora.");
+    await send.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(tie.getByRole("status")).toHaveText("Sent. The organizer confirms the cut.", REALTIME);
+
+    // The desk has her pick, and the organizer confirms the cut with it.
+    await expect(dialog).toContainText("Ana Cruz, the chair of the board of judges, chose No. 3 Cora to go through.", REALTIME);
     await confirm.click();
     await expect(dialog.getByRole("status").filter({ hasText: "Top 2 confirmed." })).toHaveText("Top 2 confirmed. Q&A judges these 2 candidates.");
     await expect(dialog).toContainText("Confirmed. These 2 candidates go through to Q&A.");
