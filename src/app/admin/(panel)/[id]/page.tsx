@@ -223,6 +223,8 @@ export default async function ActivityPage({ params, searchParams }: PageProps<"
               pageant={pageant}
               // Once the preliminary has ended, its own judges are done: greyed, their sign-in put away.
               preliminaryDone={pageant && segmentPhase(activity, "preliminary") === "ended"}
+              // Before the preliminary starts (or once reset), pageant proper's own judges wait to sign in: greyed too.
+              properLater={pageant && activity.sessionState === "draft"}
             />
           )}
           {tab === "session" && (

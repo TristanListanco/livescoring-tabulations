@@ -791,14 +791,14 @@ html:has(.share-ledger) {
     object-position: 50% 40%;
   }
   /*
-   * Beside the keypad (from 1024px), no taller than 5:4 of its column: a screen taller than the photo needs keeps the
-   * photo and the name together, centred, rather than the name falling to the bottom. The column is half of the keypad
-   * layout (max 80rem, 3rem apart: a pageant judge's screen has no notes, so the candidate and the keypad take it all)
-   * inside .judge-main's 2rem padding; cqw here is .judge-main's.
+   * Beside the keypad (from 1024px), no taller than its column is wide, nor than about half the screen's height: a
+   * screen taller than the photo needs keeps the photo and the name together, centred, rather than the name falling to
+   * the bottom. The column is half of the keypad layout (max 80rem, 3rem apart: a pageant judge's screen has no notes,
+   * so the candidate and the keypad take it all) inside .judge-main's 2rem padding; cqw and cqh here are .judge-main's.
    */
   @media (min-width: 64rem) {
     .entry-stage {
-      max-height: calc((min(100cqw - 4rem, 80rem) - 3rem) / 2 * 1.25);
+      max-height: min(calc((min(100cqw - 4rem, 80rem) - 3rem) / 2), 55cqh);
     }
   }
   /*
@@ -1140,16 +1140,6 @@ dialog::backdrop {
   animation: led-dot 1.2s ease-in-out infinite;
 }
 
-/* A judge's submitted score waiting out its undo window: the bar drains over the window (its length set inline). */
-@keyframes undo-drain {
-  to {
-    transform: scaleX(0);
-  }
-}
-.undo-drain {
-  transform-origin: left;
-  animation: undo-drain linear forwards;
-}
 /* A score on its way that the network is holding up: a stripe that keeps moving, rather than a bar with an end. */
 @keyframes send-sweep {
   from {
@@ -1189,10 +1179,6 @@ dialog::backdrop {
   .led-dot {
     animation: none;
     opacity: 0.7;
-  }
-  /* The countdown's seconds still show; the bar stays full rather than moving. */
-  .undo-drain {
-    animation: none;
   }
 }
 

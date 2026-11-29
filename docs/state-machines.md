@@ -28,7 +28,7 @@ Guard columns below: **S** server action, **D** database trigger or constraint, 
 
 | Move | From | Triggered by | Guards |
 |------|------|--------------|--------|
-| start | setup, setup-after-reset | `setSessionState(…, "live")` | **S** needs judges, entries, a chair without live scoring, and for a pageant the preliminary's board (judges and chair). A pageant's start is its preliminary's. **U** |
+| start | setup, setup-after-reset | `setSessionState(…, "live")` | **S** needs judges, entries, a chair without live scoring, and for a pageant the preliminary's board (judges and chair); every judge whose screen opens signed in (`signInGap`). A pageant's start is its preliminary's. **U** offered once they are |
 | deliberate | live | `beginDeliberation` (desk, or the chair's `startDeliberation`) | **S** `deliberationGap`. **D** `check_deliberation` (every score in), `check_entry_added` |
 | end | live, deliberation | `setSessionState(…, "ended")`, and `endWhenEveryScoreIsIn` with live scoring | **S** needs the password; a deliberation also needs every signature, no unbroken tie and the organizer's signature; a pageant needs pageant proper running and its deliberated sub-activities signed off. **D** `check_deliberation` (signatures and sign-off) |
 | reopen | ended | `setSessionState(…, "live")` | **S** not when signed off, and not with live scoring once every score is in. **D** `clear_signatures_on_reopen` |
@@ -66,7 +66,7 @@ Pass the segment (`editable(activity, part, "proper")`) for a pageant's pageant 
 
 **Helpers:** `scoresGoOutLive` (also "has an LED wall" and the "Live" status), `resultsReleased` (in `data.ts`), `atOwnPace` and `chairMovesEntries` (in `judging.ts`), `roundAtOwnPace` (in `pageant.ts`; `showingBoard` narrows the shown board to it, so `atOwnPace` reads it for the sub-activity on screens; a pageant's own row never sets `independent_scoring`).
 
-**Starting:** `startReady` (in `judging.ts`) says when every judge a start opens screens for has an approved device: an event's session, a pageant's preliminary (its own board), or pageant proper in the break. The activity's other tabs then show "All N judges are in" (`JudgesIn`), whose button opens the Session tab with that start asked (`?start=1`, `?start=proper`).
+**Starting:** every judge a start opens screens for (`startBoard`, in `judging.ts`: an event's every judge, a pageant's preliminary board, or pageant proper's in the break) signs in first, with an approved device: `signInGap` says who's still out, on the desk under its start and from the server if it's asked for anyway. `startReady` says when they all have. The activity's other tabs then show "All N judges are in" (`JudgesIn`), whose button opens the Session tab with that start asked (`?start=1`, `?start=proper`).
 
 ## 4. Deliberation
 
@@ -125,7 +125,7 @@ Pass the segment (`editable(activity, part, "proper")`) for a pageant's pageant 
 
 **Guards:**
 - **S** `submitScore` with `scoreWindowOpen`, `SUBMIT_GRACE_MS`; at a sub-activity's own pace, any candidate in its pool (`roundPool`), and no one else.
-- A pageant's score goes in the sub-activity the judge's screen sent (`pageantScoreRound`): the candidate on screen in the one on screen, or the one moved on from (for `LATE_SCORE_MS`) in the one it was given in, never one judges were moved to meanwhile. A screen switching sub-activity sends a score still in its undo window rather than dropping it.
+- A pageant's score goes in the sub-activity the judge's screen sent (`pageantScoreRound`): the candidate on screen in the one on screen, or the one moved on from (for `LATE_SCORE_MS`) in the one it was given in, never one judges were moved to meanwhile. A score still on its way as the screen switches sub-activity goes all the same, to the one it was given in.
 - **D** `check_score` (only while live).
 - A score sent again after it was saved counts as saved even if the window has closed since, in a pageant too.
 
@@ -150,11 +150,11 @@ Neither cut changes once the pageant has ended: reopen it first.
 **Layers:**
 - the device gate;
 - not started, waiting, scoring, scored, deliberation, ended;
-- the undo window, then sending, then saved or failed;
+- a confirmed score sending, then saved or failed;
 - the timer phase;
 - the privacy screen.
 
-The undo window exists only on the screen, and only where scores don't go out as they come in (not an event with live scoring, nor a pageant sub-activity whose results are live). The server allows for it with `SUBMIT_GRACE_MS`.
+A confirmed score goes at once, with no undo. The server allows for one still on its way as scoring closes with `SUBMIT_GRACE_MS`, and as judges are moved on with `LATE_SCORE_MS`.
 
 ## 10. Judges' calls for help
 
@@ -215,7 +215,7 @@ The forms read **"gone"** from the result's `code: "draft-gone"`, not from its w
 | start preliminary | setup | the session's start | as start, above |
 | end preliminary | preliminary live | `moveSegment(…, "endPreliminary")` | **S** the password, every preliminary score in, its deliberated sub-activities signed off; writes only while the segments stand as read. **D** `check_score` refuses new preliminary scores after it |
 | reopen preliminary | between the two, not paused | `moveSegment(…, "reopenPreliminary")` | **S** only until pageant proper starts |
-| start pageant proper | between the two, not paused | `moveSegment(…, "startProper")` | **S** pageant proper's board (three judges, a chair). **D** `check_score` refuses pageant proper scores before it |
+| start pageant proper | between the two, not paused | `moveSegment(…, "startProper")` | **S** pageant proper's board (three judges, a chair), every one of them signed in (`signInGap`). **D** `check_score` refuses pageant proper scores before it. **U** offered once they're signed in |
 | pause | between the two, not paused | `moveSegment(…, "pause")` | **S** the password; writes `paused_at` only while the segments stand as read and it isn't paused; then signs every judge's device out (`signOutJudgeDevices`). Paused, the organizer can sign out (`activityInUse` lets go of it, though deleting the organizer still waits), judges can't sign in (`signInJudgeDevice`), and nothing moves: no reopening, starting pageant proper, deductions or one segment's reset |
 | resume | paused | `moveSegment(…, "resume")` | **S** the password; clears `paused_at` only if it's still the one read. Back to the break |
 | end pageant proper | pageant proper live | the session's end | as end, above |

@@ -91,10 +91,10 @@ export async function tapScore(page: Page, score: string) {
   }
 }
 
-/** A submitted score can wait out the judge's 5-second undo window before it's saved: allow for that and the network. */
+/** A submitted score goes at once: allow for the network, and a resend. */
 export const SAVED = { timeout: 15_000 };
 
-/** Type a score, confirm it in the dialog, and wait for the saved message (after the undo window, where there is one). */
+/** Type a score, confirm it in the dialog, and wait for the saved message. */
 export async function submitScore(page: Page, entry: string, score: string, shown = score) {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(entry);
   await tapScore(page, score);

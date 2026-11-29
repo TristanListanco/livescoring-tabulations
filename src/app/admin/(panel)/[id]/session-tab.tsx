@@ -9,7 +9,7 @@ import { LiveStatusBadge } from "@/components/live-status";
 import { QrDialog } from "@/components/qr-dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import type { CorrectionView } from "@/lib/corrections";
-import { atOwnPace, entryNeighbors, eventTimer } from "@/lib/judging";
+import { atOwnPace, entryNeighbors, eventTimer, signInGap } from "@/lib/judging";
 import { listNames } from "@/lib/names";
 import { byCandidate, candidateMarks, finalCutRound, judgesFor, nextUp, placeTitle, preliminaryEndGap, roundDeliberating, roundLabel, roundProgress, showingBoard, unitOf } from "@/lib/pageant";
 import { reach } from "@/lib/reach";
@@ -25,7 +25,7 @@ import { FormMessage } from "../form-message";
 import { toast } from "../toaster";
 import { CorrectionsPanel } from "./corrections-panel";
 import { FinalSignOff } from "./final-signoff";
-import { ReviewDevicesButton } from "./judge-devices";
+import { DeviceUpdating, ReviewDevicesButton, useDeviceUpdating } from "./judge-devices";
 import { ExportMenu, HeldLink, PdfHold, sheetOptions } from "./export-menu";
 import { PageantScoring } from "./pageant-scoring";
 import { CutDialog, DeductionsButton, DeskTimer, FinalPlacements, JudgeRoundButton, PdfLink, ProgramPanel, RoundDeliberationDesk, StartRoundDeliberation } from "./pageant-desk";
@@ -142,9 +142,13 @@ function JudgeTile({
   const approved = devices.some((d) => d.status === "approved");
   const requests = devices.filter((d) => d.status === "pending");
   const waiting = scored === false && approved;
+  // Approved or turned away in the panel's dialog, and the page doesn't have the answer yet.
+  const updating = useDeviceUpdating(judge.id, devices);
 
   let state: React.ReactNode;
-  if (scored) {
+  if (updating) {
+    state = <DeviceUpdating className="text-sm font-semibold text-powder" />;
+  } else if (scored) {
     state = (
       <span className="flex items-center gap-1.5 text-sm font-semibold text-powder">
         {check}
@@ -168,7 +172,7 @@ function JudgeTile({
   }
   // Devices asking for approval (the judge's first, or a replacement for the approved one): approved in the panel's
   // dialog, which Review brings back.
-  const asking = requests.length > 0 && (
+  const asking = requests.length > 0 && !updating && (
     <span className={`flex flex-wrap items-center gap-1.5 ${stacked ? "" : "justify-end"}`}>
       <span className="text-xs font-semibold text-mint">{approved ? "New device waiting" : "Waiting for approval"}</span>
       <ReviewDevicesButton judge={judge} className="btn btn-sm bg-mint text-prussian hover:bg-white" />
@@ -491,6 +495,8 @@ export function SessionTab({
   // Who the start opens screens for: a pageant's preliminary judges, or everyone.
   const startBoard = pageant ? judges.filter((j) => j.panel !== "proper") : judges;
   const startUnpaired = pageant ? unpaired.filter((j) => j.panel !== "proper") : unpaired;
+  // Every one of them signs in before the start (the server holds to it too).
+  const startGap = signInGap(judges, devices, pageant ? "preliminary" : "session");
   // A pageant with separate boards, before the start: its judges by board, in the order they judge. Pageant proper's own
   // judges come later, so the desk shows them stepping back.
   const boardGroups =
@@ -501,7 +507,7 @@ export function SessionTab({
           {
             key: "proper",
             title: "Pageant proper",
-            note: "Judges once pageant proper starts, after the preliminary. They can pair now or then.",
+            note: "Judges once pageant proper starts, after the preliminary. They sign in once the preliminary starts.",
             later: true,
             judges: judges.filter((j) => j.panel === "proper"),
           },
@@ -774,6 +780,8 @@ export function SessionTab({
   const properJudges = judges.filter((j) => j.panel !== "preliminary");
   const pairedProper = properJudges.length - unpairedProper.length;
   const breakJudges = judges.filter((j) => j.panel !== "preliminary" || devicesOf(j.id).some((d) => d.status === "pending"));
+  // Every one of pageant proper's judges signs in before it starts (the server holds to it too).
+  const properGap = signInGap(judges, devices, "proper");
   const deductionCount = board.deductions?.length ?? 0;
   const startProper = (triggerClassName: string) => (
     <ConfirmDialog
@@ -781,17 +789,13 @@ export function SessionTab({
       triggerClassName={triggerClassName}
       title="Start pageant proper?"
       confirmLabel="Start pageant proper"
-      openOnMount={askedToStartProper}
+      openOnMount={askedToStartProper && !properGap}
+      triggerDisabled={!!properGap}
       onConfirm={() => changeSegment("startProper")}
     >
       Pageant proper&apos;s judges&apos; screens open, and its judges and sub-activities lock.
       {activity.violations !== null && ` Deductions close: ${board.deductions?.length ?? 0} given, none after this.`} Choose its first sub-activity when
       you&apos;re ready.
-      {unpairedProper.length > 0 && (
-        <span className="mt-3 block font-semibold text-prussian">
-          {listNames(unpairedProper)} {unpairedProper.length === 1 ? "doesn't" : "don't"} have an approved device yet. They can still pair after you start.
-        </span>
-      )}
     </ConfirmDialog>
   );
   const pausePageant = (triggerClassName: string) => (
@@ -1105,7 +1109,7 @@ export function SessionTab({
                 <div role="group" aria-label="Pageant proper's start" className="flex shrink-0 flex-wrap items-center gap-3 border-t border-oxford px-6 py-3">
                   {/* Only who's still missing: the pairing step shows when they're all in. */}
                   <p role="status" className="min-w-48 flex-1 leading-snug font-semibold">
-                    {unpairedProper.length > 0 && `${listNames(unpairedProper)} ${unpairedProper.length === 1 ? "doesn't" : "don't"} have an approved device yet.`}
+                    {properGap}
                   </p>
                   <div className="ml-auto flex min-w-0 max-w-full items-center gap-3 max-sm:w-full max-sm:flex-col">
                     {reopenPreliminary("btn border border-oxford text-mint hover:bg-oxford max-sm:order-2 max-sm:w-full")}
@@ -1358,10 +1362,12 @@ export function SessionTab({
                     </>
                   )}
                   {!pageant && !activity.liveScoring && " Live scoring is off, so the judges deliberate and sign before the results show."}
+                  {startGap && <span className="mt-1 block font-semibold text-mint">{startGap}</span>}
                 </p>
                 <ConfirmDialog
                   triggerLabel={pageant ? "Start preliminary" : "Start session"}
-                  openOnMount={askedToStart}
+                  openOnMount={askedToStart && !startGap}
+                  triggerDisabled={!!startGap}
                   triggerClassName="btn shrink-0 bg-mint text-prussian hover:bg-white"
                   title={pageant ? "Start the preliminary?" : "Start judging?"}
                   confirmLabel={pageant ? "Start preliminary" : "Start session"}
@@ -1370,12 +1376,6 @@ export function SessionTab({
                   {pageant
                     ? "The preliminary's judges' screens open, and its judges, its sub-activities and the running order lock. Pageant proper's judges and sub-activities can still change until it starts. Choose the first sub-activity to judge when you're ready."
                     : "Judges' screens open, and the judges and running order lock. You can still add and rename entries. Show the first entry when you're ready."}
-                  {judges.length > 0 && startUnpaired.length > 0 && (
-                    <span className="mt-3 block font-semibold text-prussian">
-                      {listNames(startUnpaired)} {startUnpaired.length === 1 ? "doesn't" : "don't"} have an approved device yet. They can still pair after you
-                      start.
-                    </span>
-                  )}
                 </ConfirmDialog>
               </div>
             </section>

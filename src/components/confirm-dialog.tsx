@@ -28,6 +28,9 @@ type Props = {
   onConfirm: (password: string) => Promise<ActionResult | void>;
 };
 
+/** A dialog's answer: grows with its words (sharing a phone's row, wrapping if need be) rather than cutting them off. */
+const DIALOG_BUTTON = "h-auto min-h-12 flex-auto py-2 text-center leading-snug whitespace-normal sm:min-h-11 sm:flex-none";
+
 export function ConfirmDialog({
   triggerLabel,
   triggerClassName,
@@ -162,14 +165,17 @@ export function ConfirmDialog({
             </p>
           )}
         </div>
-        {/* The answer last, on the right; on a phone the two share the width, in the same order. */}
-        <div className="mt-6 grid grid-cols-2 gap-2 px-6 pb-6 sm:flex sm:justify-end sm:gap-3 sm:px-7 sm:pb-7">
-          <button type="button" className="btn btn-quiet max-sm:h-12" onClick={() => ref.current?.close()} disabled={pending}>
+        {/*
+          The answer last, on the right; on a phone the two share the width, in the same order. Each is as wide as its
+          words: a long answer takes a row of its own, and one longer than the dialog wraps.
+        */}
+        <div className="mt-6 flex flex-wrap justify-end gap-2 px-6 pb-6 sm:gap-3 sm:px-7 sm:pb-7">
+          <button type="button" className={`btn btn-quiet ${DIALOG_BUTTON}`} onClick={() => ref.current?.close()} disabled={pending}>
             Cancel
           </button>
           <button
             type="button"
-            className={`btn max-sm:h-12 ${tone === "danger" ? "btn-danger" : "btn-primary"}`}
+            className={`btn ${DIALOG_BUTTON} ${tone === "danger" ? "btn-danger" : "btn-primary"}`}
             onClick={confirm}
             disabled={blocked || pending}
           >

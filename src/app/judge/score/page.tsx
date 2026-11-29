@@ -4,12 +4,13 @@ import { correctionView, correctionVoters, withoutValues } from "@/lib/correctio
 import { getBoard, getCorrections, getJudgeNotes, getJudgeSeat, getOwnBreakdown, getOwnBreakdowns, getRoundSignatures, getSignatures } from "@/lib/data";
 import { deliberationGap } from "@/lib/deliberation";
 import { byCandidate, candidateMarks, onPanel, partsOf, roundBoard, roundDeliberating, showingBoard } from "@/lib/pageant";
-import { runningSegment } from "@/lib/lifecycle";
+import { runningSegment, segmentPhase } from "@/lib/lifecycle";
 import { atOwnPace, chairMovesEntries } from "@/lib/judging";
 import { judgeSession } from "@/lib/session";
 import { getJudgeAssistance } from "@/lib/assistance";
 import { averageText, formatScore, isWithdrawn, rankEntries } from "@/lib/scoring";
 import { applyTieBreaks, breakFor, tieStep, tiesIn } from "@/lib/ties";
+import { LeaveJudging } from "./leave-judging";
 import { ScoringPanel, ToastKeeper, type CorrectionDecider, type DeviceGate } from "./scoring-panel";
 
 export const metadata: Metadata = { title: "Scoring", description: "A judge's screen: the entry on stage, and the keypad to score it." };
@@ -258,9 +259,15 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
         }))
       : null;
 
+  // Once judging has started, leaving the screen asks first: not before the device is approved, nor for a preliminary
+  // judge whose part is done.
+  const partDone = board.activity.kind === "pageant" && context.judge.panel === "preliminary" && segmentPhase(board.activity, "preliminary") === "ended";
+  const judging = gate.status === "approved" && (board.activity.sessionState === "live" || board.activity.sessionState === "deliberation") && !partDone;
+
   // The panel's short message is kept outside it, so it outlives the panel's fresh start (see ToastKeeper).
   return (
     <ToastKeeper>
+      <LeaveJudging active={judging} judgeName={context.judge.name} />
       <ScoringPanel
         // A fresh panel for each pageant sub-activity: the scores it remembers saving (until the refreshed page
         // has them) belong to the sub-activity they were given in, and must not mark a candidate scored in the next one.

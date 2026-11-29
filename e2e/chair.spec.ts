@@ -141,9 +141,15 @@ test.describe.serial("the chair", () => {
     // A separate event, so the others' chairs stay as they are.
     const id = randomUUID();
     await restOk("activities", { id, name: `E2E Chair live ${RUN}`, public_id: randomBytes(5).toString("hex"), min_score: 1, max_score: 10, decimals: 2, kind: "event", live_scoring: false });
+    const [ivy, jo] = [randomUUID(), randomUUID()];
     await restOk("judges", [
-      { id: randomUUID(), activity_id: id, name: "Ivy Go", first_name: "Ivy", last_name: "Go", position: 0, is_chair: true },
-      { id: randomUUID(), activity_id: id, name: "Jo Lee", first_name: "Jo", last_name: "Lee", position: 1, is_chair: false },
+      { id: ivy, activity_id: id, name: "Ivy Go", first_name: "Ivy", last_name: "Go", position: 0, is_chair: true },
+      { id: jo, activity_id: id, name: "Jo Lee", first_name: "Jo", last_name: "Lee", position: 1, is_chair: false },
+    ]);
+    // Both signed in, as every judge is before a start: what stops this one is the chair.
+    await restOk("judge_devices", [
+      { judge_id: ivy, pairing_code: "IVY1", label: "Android phone · Chrome", status: "approved" },
+      { judge_id: jo, pairing_code: "JOL1", label: "Android phone · Chrome", status: "approved" },
     ]);
     await restOk("entries", { activity_id: id, name: "Agila", position: 0 });
     try {

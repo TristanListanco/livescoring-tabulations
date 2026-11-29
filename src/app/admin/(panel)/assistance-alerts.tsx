@@ -78,6 +78,11 @@ const notificationsOffered = () => typeof window !== "undefined" && "Notificatio
 
 /** Brings the waiting devices' dialog back after Later (see ReviewDevicesButton). */
 export const REVIEW_DEVICES = "tabulous:review-devices";
+/**
+ * A judge's device being approved or turned away here (`detail`: the judge, and `done` if it didn't go through): their
+ * status on the Judges tab and the desk says it's updating until the page has the answer (see useDeviceUpdating).
+ */
+export const DEVICE_UPDATING = "tabulous:device-updating";
 
 /**
  * Judges' calls for help, and their devices waiting for approval, on every page of the admin panel.
@@ -254,8 +259,11 @@ export function AssistanceAlerts() {
   }, [devicesOpen]);
 
   const decide = async (device: WaitingDevice, approve: boolean) => {
+    const updating = (done: boolean) => window.dispatchEvent(new CustomEvent(DEVICE_UPDATING, { detail: { judgeId: device.judgeId, done } }));
+    updating(false);
     const result = await reach(() => (approve ? approveDevice(device.id) : revokeDevice(device.id)));
     if (!result.ok) {
+      updating(true);
       setDeviceErrors((all) => ({ ...all, [device.id]: result.error }));
       return;
     }

@@ -1,14 +1,57 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { Spinner } from "@/components/spinner";
 import { reach } from "@/lib/reach";
 import { browserClient } from "@/lib/supabase/browser";
 import type { Judge, JudgeDevice } from "@/lib/types";
 import { JUDGING_OVER, useLiveRefresh } from "@/lib/use-live-refresh";
 import { revokeDevice } from "../../actions";
-import { REVIEW_DEVICES } from "../assistance-alerts";
+import { DEVICE_UPDATING, REVIEW_DEVICES } from "../assistance-alerts";
+
+/** How long a judge's status says it's updating at most, if the page never hears the answer (offline, say). */
+const UPDATING_MAX_MS = 15_000;
+
+/**
+ * Whether this judge's device is being approved or turned away in the panel's dialog, and the page doesn't have the
+ * answer yet: until their devices here change, the request fails, or UPDATING_MAX_MS passes.
+ */
+export function useDeviceUpdating(judgeId: string, devices: JudgeDevice[]): boolean {
+  const [updating, setUpdating] = useState(false);
+  // This judge's devices as the page has them: once they change, the answer is in.
+  const known = devices.map((d) => `${d.id}:${d.status}`).join();
+  const [seen, setSeen] = useState(known);
+  if (seen !== known) {
+    setSeen(known);
+    setUpdating(false);
+  }
+  useEffect(() => {
+    const heard = (e: Event) => {
+      const { judgeId: id, done } = (e as CustomEvent<{ judgeId: string; done: boolean }>).detail;
+      if (id === judgeId) setUpdating(!done);
+    };
+    window.addEventListener(DEVICE_UPDATING, heard);
+    return () => window.removeEventListener(DEVICE_UPDATING, heard);
+  }, [judgeId]);
+  useEffect(() => {
+    if (!updating) return;
+    const timer = setTimeout(() => setUpdating(false), UPDATING_MAX_MS);
+    return () => clearTimeout(timer);
+  }, [updating]);
+  return updating;
+}
+
+/** In place of a judge's device status while it's updating (see useDeviceUpdating). */
+export function DeviceUpdating({ className }: { className: string }) {
+  return (
+    <span role="status" className={`flex items-center gap-2 ${className}`}>
+      <Spinner />
+      Updating…
+    </span>
+  );
+}
 
 /** Keeps the Judges tab current, so a judge's request for approval appears within seconds. */
 export function LiveRefresh({ activityId, ended = false }: { activityId: string; ended?: boolean }) {
@@ -63,11 +106,16 @@ export function DeviceApproval({ judge, devices, end }: { judge: Judge; devices:
   const requests = devices.filter((d) => d.status === "pending");
   // Newest first, so this is the device most recently signed out, denied or replaced.
   const lastSignedOut = devices.find((d) => d.status === "revoked");
+  const updating = useDeviceUpdating(judge.id, devices);
 
   return (
     <div className="space-y-2.5 text-sm">
-      {/* Where the judge's device is, in a word and a mark: approved, waiting for you, or none yet. */}
-      {approved ? (
+      {/* Where the judge's device is, in a word and a mark: approved, waiting for you, or none yet; or on its way to one. */}
+      {updating ? (
+        <p className="min-w-0">
+          <DeviceUpdating className="font-semibold text-prussian/75" />
+        </p>
+      ) : approved ? (
         <p className="min-w-0">
           <span className="flex items-center gap-2 font-semibold text-regal">
             <svg viewBox="0 0 16 16" className="size-4 shrink-0" aria-hidden>
@@ -100,7 +148,7 @@ export function DeviceApproval({ judge, devices, end }: { judge: Judge; devices:
           )}
         </p>
       )}
-      {requests.length > 0 && (
+      {requests.length > 0 && !updating && (
         <ul className="space-y-2.5">
           {requests.map((d) => (
             // The pairing code the judge reads out, as in the dialog that approves it.

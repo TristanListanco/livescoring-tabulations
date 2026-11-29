@@ -1,6 +1,7 @@
 import { editable, segmentPhase } from "./lifecycle";
+import { listNames } from "./names";
 import { isWithdrawn } from "./scoring";
-import { roundAtOwnPace, roundDeliberating, roundPool, SCORE_UNDO_MS } from "./pageant";
+import { roundAtOwnPace, roundDeliberating, roundPool } from "./pageant";
 import type { Activity, Board, Entry, Judge, JudgeDevice, Round } from "./types";
 
 /**
@@ -47,14 +48,14 @@ export const judgesLocked = (activity: Pick<Activity, "sessionState" | "sessionS
 /** Only the organizer moves an event with live scoring between entries: its chair can't, from their screen. */
 export const chairMovesEntries = (activity: Pick<Activity, "kind" | "liveScoring">) => !(activity.kind === "event" && activity.liveScoring);
 
-/** How long after judges are moved on that a score for the entry they left still counts: the undo window, and ten seconds for it to arrive. */
-export const LATE_SCORE_MS = SCORE_UNDO_MS + 10_000;
+/** How long after judges are moved on that a score for the entry they left still counts: time for it to arrive, resends included. */
+export const LATE_SCORE_MS = 15_000;
 
 /**
  * Whether a judge's score for this entry is accepted now: the entry on screen, or the one judges were moved on from in
- * the last LATE_SCORE_MS. A judge confirms a score and has a few seconds to undo it before it's sent; one confirmed just
- * before the organizer (or the chair) moved on still counts. In a pageant the caller checks the score is for the
- * sub-activity it was given in (see submitScore): the candidate moved on from may have been in the one before.
+ * the last LATE_SCORE_MS: one confirmed just before the organizer (or the chair) moved on, still on its way, counts. In
+ * a pageant the caller checks the score is for the sub-activity it was given in (see submitScore): the candidate moved
+ * on from may have been in the one before.
  */
 export function scoreWindowOpen(
   activity: Pick<Activity, "currentEntryId" | "previousEntryId" | "entryShownAt" | "liveScoring" | "independentScoring">,
@@ -168,26 +169,52 @@ export function showColumns(board: Board, entryId: string | null, now: number): 
   return { columns: { ...showEntryColumns(entryId), scoring_closes_at: closesAt } };
 }
 
+/** What a start opens judges' screens for: an event's session, a pageant's preliminary, or pageant proper. */
+export type StartOf = "session" | "preliminary" | "proper";
+
+/**
+ * The judges a start opens screens for: an event's every judge, or a pageant segment's board (the preliminary's leaves
+ * out judges of pageant proper only, pageant proper's those of the preliminary only).
+ */
+export function startBoard<J extends Pick<Judge, "panel">>(judges: J[], what: StartOf): J[] {
+  if (what === "session") return judges;
+  return judges.filter((j) => j.panel !== (what === "preliminary" ? "proper" : "preliminary"));
+}
+
+/** Which of these judges haven't signed in: no approved device. */
+export function notSignedIn<J extends Pick<Judge, "id">>(judges: J[], devices: Pick<JudgeDevice, "judgeId" | "status">[]): J[] {
+  return judges.filter((j) => !devices.some((d) => d.judgeId === j.id && d.status === "approved"));
+}
+
+/**
+ * Why a start can't happen yet: every judge it opens screens for signs in first (see startBoard). Null once they all
+ * have. Said by the desk under its start, and by the server if one's asked for anyway.
+ */
+export function signInGap(judges: Pick<Judge, "id" | "name" | "panel">[], devices: Pick<JudgeDevice, "judgeId" | "status">[], what: StartOf): string | null {
+  const waiting = notSignedIn(startBoard(judges, what), devices);
+  if (!waiting.length) return null;
+  const start = what === "session" ? "the session starts" : what === "preliminary" ? "the preliminary starts" : "pageant proper starts";
+  return `Every judge signs in before ${start}. Still to sign in: ${listNames(waiting)}.`;
+}
+
 /**
  * What can start now that every judge it opens screens for has an approved device: an event's session, a pageant's
- * preliminary (its own board: judges of pageant proper only don't count, as the desk's start doesn't), or pageant proper
- * in the break between the segments (its board). Null otherwise. `count`: how many judges that is. Said on the
- * activity's other tabs, with a button to the Session tab (see JudgesIn).
+ * preliminary, or pageant proper in the break between the segments (see startBoard). Null otherwise. `count`: how many
+ * judges that is. Said on the activity's other tabs, with a button to the Session tab (see JudgesIn).
  */
 export function startReady(
   activity: Pick<Activity, "kind" | "sessionState" | "preliminaryEndedAt" | "properStartedAt">,
   judges: Pick<Judge, "id" | "panel">[],
   devices: Pick<JudgeDevice, "judgeId" | "status">[],
-): { what: "session" | "preliminary" | "proper"; count: number } | null {
-  const ready = (board: Pick<Judge, "id">[]) => board.length > 0 && board.every((j) => devices.some((d) => d.judgeId === j.id && d.status === "approved"));
-  if (activity.kind !== "pageant") return activity.sessionState === "draft" && ready(judges) ? { what: "session", count: judges.length } : null;
-  if (activity.sessionState === "draft") {
-    const board = judges.filter((j) => j.panel !== "proper");
-    return ready(board) ? { what: "preliminary", count: board.length } : null;
-  }
+): { what: StartOf; count: number } | null {
+  const ready = (what: StartOf) => {
+    const board = startBoard(judges, what);
+    return board.length > 0 && notSignedIn(board, devices).length === 0 ? { what, count: board.length } : null;
+  };
+  if (activity.kind !== "pageant") return activity.sessionState === "draft" ? ready("session") : null;
+  if (activity.sessionState === "draft") return ready("preliminary");
   if (segmentPhase(activity, "preliminary") === "ended" && segmentPhase(activity, "proper") === "setup") {
-    const board = judges.filter((j) => j.panel !== "preliminary");
-    return ready(board) ? { what: "proper", count: board.length } : null;
+    return ready("proper");
   }
   return null;
 }
