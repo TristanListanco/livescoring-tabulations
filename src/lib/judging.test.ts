@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entryNeighbors, eventTimer, judgesLocked, judgeView, LATE_SCORE_MS, pageantScoreRound, scoreWindowOpen, showColumns, showEntryColumns, startReady } from "./judging";
+import { entryNeighbors, eventTimer, judgesLocked, judgeView, LATE_SCORE_MS, pageantScoreRound, scoreWindowOpen, showColumns, showEntryColumns, signInGap, startReady } from "./judging";
 import { activityFixture, roundFixture } from "./test-fixtures";
 
 const entries = [
@@ -211,6 +211,27 @@ describe("startReady", () => {
     expect(startReady(between, judges, [approved("a")])).toBeNull();
     expect(startReady(between, judges, [approved("a"), approved("q")])).toEqual({ what: "proper", count: 2 });
     expect(startReady({ ...between, properStartedAt: "2026-11-12T09:30:00Z" }, judges, judges.map((j) => approved(j.id)))).toBeNull();
+  });
+});
+
+describe("signInGap", () => {
+  const judges = [
+    { id: "a", name: "Ana Cruz", panel: "all" as const },
+    { id: "p", name: "Ben Torres", panel: "preliminary" as const },
+    { id: "q", name: "Cara Diaz", panel: "proper" as const },
+  ];
+  const approved = (judgeId: string) => ({ judgeId, status: "approved" as const });
+  const pending = (judgeId: string) => ({ judgeId, status: "pending" as const });
+
+  it("names every judge of the start not signed in, a device only waiting for approval included", () => {
+    expect(signInGap(judges, [approved("a"), pending("p")], "session")).toBe("Every judge signs in before the session starts. Still to sign in: Ben Torres and Cara Diaz.");
+    expect(signInGap(judges, judges.map((j) => approved(j.id)), "session")).toBeNull();
+  });
+
+  it("counts a pageant segment's own board only", () => {
+    expect(signInGap(judges, [approved("a"), approved("p")], "preliminary")).toBeNull();
+    expect(signInGap(judges, [approved("a")], "preliminary")).toBe("Every judge signs in before the preliminary starts. Still to sign in: Ben Torres.");
+    expect(signInGap(judges, [approved("a"), approved("p")], "proper")).toBe("Every judge signs in before pageant proper starts. Still to sign in: Cara Diaz.");
   });
 });
 

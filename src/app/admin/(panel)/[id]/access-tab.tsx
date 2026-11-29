@@ -32,9 +32,12 @@ export async function JudgesTab({
   chairs,
   reset,
   preliminaryDone = false,
+  properLater = false,
 }: {
   /** A pageant whose preliminary has ended: its own judges are done, greyed, with no sign-in to hand out. */
   preliminaryDone?: boolean;
+  /** A pageant not started (or reset): pageant proper's own judges sign in once the preliminary starts, greyed until then. */
+  properLater?: boolean;
   /** A pageant whose preliminary runs: pageant proper's own judges can still be added, changed and removed. */
   properOpen?: boolean;
   /** The scores were reset: the session is back to not started, but the panel stays locked. */
@@ -82,14 +85,23 @@ export async function JudgesTab({
     const i = judgeLinks.findIndex((l) => l.judge.id === judge.id);
     const code = judgeLinks[i]?.code ?? "";
     const scored = scoredBy.get(judge.id) ?? 0;
-    // A preliminary judge once the preliminary has ended: done, said in words as well as greyed.
+    // A preliminary judge once the preliminary has ended: done. One of pageant proper only before the preliminary
+    // starts: not yet. Either is said in words as well as greyed, and has no sign-in to hand out.
     const done = preliminaryDone && judge.panel === "preliminary";
+    const later = properLater && judge.panel === "proper";
     // How far they've got, once there's something to count: not before the session starts.
-    const detail = locked ? `${scored} of ${expected?.[judge.id] ?? entryCount} scored${done ? " · Done: the preliminary has ended" : ""}` : "";
+    const detail = [
+      locked && `${scored} of ${expected?.[judge.id] ?? entryCount} scored`,
+      done && "Done: the preliminary has ended",
+      later && "Signs in once the preliminary starts",
+    ]
+      .filter(Boolean)
+      .join(" · ");
     // Their row can change: before the start, or a pageant proper judge until pageant proper starts.
     const open = !locked || (properOpen && judge.panel === "proper");
     return (
-      <li key={judge.id} className={`grid items-start gap-x-6 gap-y-4 px-5 py-5 ${ROW_COLUMNS} ${done ? "opacity-60" : ""}`}>
+      // Greyed by a grey wash and its colours drained, not by fading it: its words keep their contrast.
+      <li key={judge.id} className={`grid items-start gap-x-6 gap-y-4 px-5 py-5 ${ROW_COLUMNS} ${done || later ? "bg-wash grayscale" : ""}`}>
         <div className="min-w-0 @xl:col-span-2 @3xl:col-span-1">
           {!open ? (
             <JudgeIdentity judge={judge} detail={detail} pageant={pageant} />
@@ -108,13 +120,14 @@ export async function JudgesTab({
           judge portal asks for it), and the link to send, in a dialog large enough to scan from the screen.
         */}
         <div className="flex items-center @xl:pl-16 @3xl:pt-1 @3xl:pl-0">
-          {/* Done, there's nothing to sign in to: the button stays, put away. */}
-          {code && done && (
+          {/* Done, or not yet: there's nothing to sign in to now, so the button stays, put away. */}
+          {code && (done || later) && (
             <button type="button" className="btn btn-quiet btn-sm" disabled>
-              Sign-in<span className="sr-only"> not needed: {judge.name}&apos;s part is done</span>
+              Sign-in
+              <span className="sr-only">{done ? ` not needed: ${judge.name}'s part is done` : ` not yet: ${judge.name} signs in once the preliminary starts`}</span>
             </button>
           )}
-          {code && !done && (
+          {code && !done && !later && (
             <QrDialog
               triggerClassName="btn btn-quiet btn-sm gap-1.5"
               // The dialog's button draws the QR mark itself.

@@ -2,9 +2,8 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { devices, expect, test } from "@playwright/test";
 import { openJudgeLink, SAVED, supabaseAdmin, tapScore } from "./helpers";
 
-// A score arrives in a window, not at an instant (migration 028). A judge's confirmed score waits a few seconds, to be
-// undone, before it's sent: one confirmed just before the organizer moved on still counts. And the database itself
-// turns away a score once judging has ended.
+// A score arrives in a window, not at an instant (migration 028): one confirmed just before the organizer moved on,
+// still on its way, counts. And the database itself turns away a score once judging has ended.
 
 const api = supabaseAdmin()!;
 const RUN = Date.now().toString(36);
@@ -28,7 +27,7 @@ async function restOk(path: string, body: unknown, method = "POST") {
 
 test.describe.serial("score window", () => {
   test.beforeAll(async () => {
-    // Without live scoring, where a confirmed score waits a few seconds to be undone (with it, it goes in at once).
+    // Without live scoring, where judges deliberate before the results show.
     await restOk("activities", { id: activity.id, name: "E2E Score window", public_id: activity.publicId, min_score: 1, max_score: 10, decimals: 2, live_scoring: false });
     await restOk("judges", { id: judge, activity_id: activity.id, name: "Ana Cruz", first_name: "Ana", last_name: "Cruz", position: 0, is_chair: true });
     await restOk("judge_access", { judge_id: judge, code: CODE });
@@ -56,12 +55,12 @@ test.describe.serial("score window", () => {
     await tapScore(phone, "8");
     await phone.getByRole("button", { name: "Submit score" }).click();
     await phone.getByRole("dialog").getByRole("button", { name: "Submit", exact: true }).click();
-    // Inside Ana's few seconds to undo it, the organizer shows the next entry.
+    // As Ana's score is on its way, the organizer shows the next entry.
     await restOk(`activities?id=eq.${activity.id}`, { current_entry_id: nextEntry }, "PATCH");
-    await expect(phone.getByRole("heading", { level: 1 })).toHaveText("Banog", { timeout: 20_000 });
 
-    // Her score for Agila goes in all the same.
+    // Her score for Agila goes in all the same (said as it does, which may be before her screen has moved on).
     await expect(phone.getByRole("status").filter({ hasText: "Saved" })).toHaveText("Saved 8.00 for Agila", { timeout: SAVED.timeout + 10_000 });
+    await expect(phone.getByRole("heading", { level: 1 })).toHaveText("Banog", { timeout: 20_000 });
     const saved = await fetch(`${api.url}/rest/v1/scores?select=value&entry_id=eq.${entry}&judge_id=eq.${judge}`, { headers: api.headers });
     expect(await saved.json()).toEqual([{ value: 8 }]);
     await context.close();
@@ -88,7 +87,7 @@ test.describe.serial("a pageant's score window", () => {
   test.beforeAll(async () => {
     await restOk("activities", { id: pageant.id, name: "E2E Pageant score window", public_id: pageant.publicId, min_score: 1, max_score: 10, decimals: 0, kind: "pageant", live_scoring: true, preliminary_weight: 40 });
     const scoring = { scoring_mode: "simple", min_score: 1, max_score: 10, decimals: 0, criteria: [], criteria_display: "percent", timer_seconds: null, cut_size: null, cut_basis: [] };
-    // Talent's results come after a deliberation, so a confirmed score waits a few seconds to be undone.
+    // Talent's results come after a deliberation.
     await restOk("rounds", [
       { id: round.talent, activity_id: pageant.id, segment: "preliminary", name: "Talent", position: 0, weight: 20, ...scoring, live_scoring: false },
       { id: round.swimwear, activity_id: pageant.id, segment: "preliminary", name: "Swimwear", position: 1, weight: 20, ...scoring, live_scoring: true },
@@ -114,7 +113,7 @@ test.describe.serial("a pageant's score window", () => {
     await tapScore(phone, "8");
     await phone.getByRole("button", { name: "Submit score" }).click();
     await phone.getByRole("dialog").getByRole("button", { name: "Submit", exact: true }).click();
-    // Inside Ana's few seconds to undo it, the organizer puts Swimwear on judges' screens.
+    // As Ana's score is on its way, the organizer puts Swimwear on judges' screens.
     await restOk(`activities?id=eq.${pageant.id}`, { current_round_id: round.swimwear, current_entry_id: null }, "PATCH");
     await expect(phone.getByRole("heading", { level: 1 })).not.toHaveText("Ayla", { timeout: 20_000 });
 

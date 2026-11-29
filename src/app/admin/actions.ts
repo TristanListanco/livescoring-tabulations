@@ -16,6 +16,7 @@ import {
   getCorrections,
   getRoundSignatures,
   getSignatures,
+  listActivityDevices,
   listArchivedActivities,
   toActivity,
   toSessionState,
@@ -51,7 +52,7 @@ import { accountInUse } from "@/lib/in-use-server";
 import { testToolsAllowed } from "@/lib/environment";
 import { sampleForm, type SampleKind } from "@/lib/sample-activity";
 import { clientAddress, LIMITS, recordFailure, TOO_MANY, tooManyFailures } from "@/lib/sign-in-limits";
-import { asShown, eventTimer, judgesLocked, showColumns, showEntryColumns } from "@/lib/judging";
+import { asShown, eventTimer, judgesLocked, showColumns, showEntryColumns, signInGap } from "@/lib/judging";
 import { canApprove, canMove, canMoveSegment, canReset, editable, pausedPageant, phaseOf, segmentPhase, type DeviceStatus, type ResetScope, type SegmentMove } from "@/lib/lifecycle";
 import { toLedFinish, toLedFont, toLedTheme, type LedFinish, type LedFont, type LedTheme } from "@/lib/led-style";
 import {
@@ -1599,6 +1600,9 @@ export const setSessionState = traced("setSessionState", async function setSessi
     if (board?.activity.kind === "event" && !board.activity.liveScoring && !board.judges.some((j) => j.isChair)) {
       return err("Choose the chair of the board of judges on the Judges tab first.");
     }
+    // Every judge whose screen opens is signed in first: a pageant's preliminary board, or an event's every judge.
+    const notIn = board && signInGap(board.judges, await listActivityDevices(activityId), board.activity.kind === "pageant" ? "preliminary" : "session");
+    if (notIn) return err(notIn);
   }
   // An event with live scoring that ended with every score in (by itself, see endWhenEveryScoreIsIn) is over for good:
   // its scores are final, so there's nothing to reopen for. One ended early, with scores missing, can still be reopened.
@@ -1736,7 +1740,8 @@ export const moveSegment = traced("moveSegment", async function moveSegment(acti
   } else if (move === "reopenPreliminary") {
     update = { ...cleared, preliminary_ended_at: null };
   } else {
-    const gap = panelGap(board.judges.map((j) => j.panel), "proper") ?? chairGap(board.judges, "proper");
+    const gap =
+      panelGap(board.judges.map((j) => j.panel), "proper") ?? chairGap(board.judges, "proper") ?? signInGap(board.judges, await listActivityDevices(activityId), "proper");
     if (gap) return err(gap);
     update = { ...cleared, proper_started_at: now };
   }

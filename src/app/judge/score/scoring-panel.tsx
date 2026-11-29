@@ -13,7 +13,7 @@ import { CORRECTION_REASONS, MAX_CORRECTION_REASON, TIE_REASON, type CorrectionV
 import { atOwnPace, entryNeighbors, eventTimer, judgeView, type JudgeView } from "@/lib/judging";
 import { runningSegment, segmentPhase } from "@/lib/lifecycle";
 import { listNames } from "@/lib/names";
-import { clock, SCORE_UNDO_MS } from "@/lib/pageant";
+import { clock } from "@/lib/pageant";
 import { reportProblem } from "@/lib/report-problem";
 import { SURVEY_URL } from "@/lib/survey";
 import { applyKey, criterionRules, formatBound, formatScore, overMax, overMaxMessage, parseBreakdown, parseScore, rangeLabel, scoreText, typedTotal, type Key } from "@/lib/scoring";
@@ -162,6 +162,23 @@ const DIGITS: Key[] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 const NETWORK_ERROR = "The score didn't save. Check your connection and try again.";
 /** Waits before sending a score again after it didn't reach the server. */
 const RESEND_DELAYS_MS = [1_500, 4_000];
+
+/**
+ * Send a confirmed score. One that didn't reach the server goes again, a little later each time, before the judge is
+ * asked: the server knows a score sent twice. Not after one that waited out its whole time limit: the judge would wait
+ * too long.
+ */
+async function sendScore(score: { entry: Entry; typed: string | Record<string, string> }, roundId: string | null): Promise<ActionResult> {
+  for (let attempt = 0; ; attempt++) {
+    const started = Date.now();
+    const result = await submitScore(score.entry.id, score.typed, roundId).catch(() => null);
+    if (result) return result;
+    if (attempt >= RESEND_DELAYS_MS.length || Date.now() - started >= ACTION_TIMEOUT_MS - 1_000) break;
+    await new Promise((resolve) => setTimeout(resolve, RESEND_DELAYS_MS[attempt] * (0.8 + Math.random() * 0.4)));
+  }
+  reportProblem("score_unreachable");
+  return { ok: false, error: NETWORK_ERROR };
+}
 /** Error red that stays readable on the navy panels. */
 const ERROR_TEXT = "text-danger-soft";
 const ERROR_RING = "ring-3 ring-danger-soft";
@@ -196,16 +213,14 @@ function WarningIcon() {
   );
 }
 
-/** A judge's own score as they think of it: the score, or criteria points out of 100. */
 /**
- * Whether a confirmed score waits SCORE_UNDO_MS, to be undone, before it's sent. Not when the audience sees each score as
- * it comes in (an event with live scoring, a pageant sub-activity whose results are live: see showingBoard), so it goes
- * in at once.
+ * What submitting means, said before it's done: a confirmed score goes in at once, and it's final. With live scoring
+ * (an event's, or a pageant sub-activity whose results are live: see showingBoard), in front of the audience too.
  */
-const undoable = (activity: Activity) => !activity.liveScoring;
-/** With live scoring, what submitting means, said before it's done: final, and in front of the audience at once. */
-const LIVE_SCORE_NOTE = "Once you submit it, it's final, and it shows on the live results at once.";
+const scoreNote = (activity: Activity) =>
+  activity.liveScoring ? "Once you submit it, it's final, and it shows on the live results at once." : "Once you submit it, it's final.";
 
+/** A judge's own score as they think of it: the score, or criteria points out of 100. */
 function myScoreText(value: number, activity: Activity): string {
   return activity.scoringMode === "criteria" ? `${formatScore(value, activity.decimals)} / 100` : formatScore(value, activity.decimals);
 }
@@ -229,16 +244,16 @@ export type Corrections = {
 };
 
 /**
- * A score the judge has confirmed, waiting out its undo window before it goes to the server. `typed`: what the keypad
- * sends (the score, or each criterion's points). `sending`: the window is over and it's on its way.
+ * A score the judge has confirmed, on its way to the server. `typed`: what the keypad sends (the score, or each
+ * criterion's points).
  */
-type PendingScore = { entry: Entry; typed: string | Record<string, string>; value: number; sending: boolean };
-/** What a keypad needs to hand over a confirmed score, and to know whether one is waiting or failed. */
+type PendingScore = { entry: Entry; typed: string | Record<string, string>; value: number };
+/** What a keypad needs to hand over a confirmed score, and to know whether one is on its way or failed. */
 type Submission = {
   submit: (entry: Entry, typed: PendingScore["typed"], value: number) => void;
   /** Whether anything is typed on the keypad: a correction vote waits until it's submitted or cleared. */
   typing: (typing: boolean) => void;
-  /** A score for this entry is waiting out its undo window, or on its way. */
+  /** A score for this entry is on its way. */
   busy: boolean;
   /** Why this entry's last score didn't save. */
   error: string | null;
@@ -337,62 +352,22 @@ export function ScoringPanel({
     );
   };
 
-  // A confirmed score waits SCORE_UNDO_MS before it's sent, so a slip can be undone. It lives here rather than in the
-  // keypad, so it's still sent (and a failure still shown) if the organizer moves on meanwhile.
+  // A confirmed score goes at once. It's sent from here rather than the keypad, so it still goes (and a failure is still
+  // shown) if the organizer moves on meanwhile; to the sub-activity it was given in, even as judges move to the next.
   const [pending, setPending] = useState<PendingScore | null>(null);
   const [failed, setFailed] = useState<{ entry: Entry; error: string } | null>(null);
-  const send = useEffectEvent(async (score: PendingScore) => {
-    setPending({ ...score, sending: true });
-    // A score that didn't reach the server goes again, a little later each time, before the judge is asked: the server
-    // knows a score sent twice. Not after one that waited out its whole time limit: the judge would wait too long.
-    let result: ActionResult | null = null;
-    for (let attempt = 0; !result; attempt++) {
-      const started = Date.now();
-      result = await submitScore(score.entry.id, score.typed, round?.id ?? null).catch(() => null);
-      if (result || attempt >= RESEND_DELAYS_MS.length || Date.now() - started >= ACTION_TIMEOUT_MS - 1_000) break;
-      await new Promise((resolve) => setTimeout(resolve, RESEND_DELAYS_MS[attempt] * (0.8 + Math.random() * 0.4)));
-    }
-    if (!result) {
-      reportProblem("score_unreachable");
-      result = { ok: false, error: NETWORK_ERROR };
-    }
+  const send = async (score: PendingScore) => {
+    setFailed(null);
+    setPending(score);
+    const result = await sendScore(score, round?.id ?? null);
     setPending(null);
     if (result.ok) onSaved(score.entry, score.value, score.typed);
     else setFailed({ entry: score.entry, error: result.error });
-  });
-  const undoMs = undoable(activity) ? SCORE_UNDO_MS : 0;
-  // A pageant's panel starts afresh for each sub-activity (see the judge page), so a score still waiting out its undo
-  // window as judges are moved to the next one is sent now, to the sub-activity it was given in, rather than dropped.
-  const waiting = useRef<PendingScore | null>(null);
-  useEffect(() => {
-    waiting.current = pending && !pending.sending ? pending : null;
-  }, [pending]);
-  const roundId = round?.id ?? null;
-  useEffect(
-    () => () => {
-      const score = waiting.current;
-      if (score && roundId) void submitScore(score.entry.id, score.typed, roundId).catch(() => reportProblem("score_unreachable"));
-    },
-    [roundId],
-  );
-  useEffect(() => {
-    if (!pending || pending.sending) return;
-    const timer = setTimeout(() => send(pending), undoMs);
-    // Leaving the page now would drop the score: the browser asks first.
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("beforeunload", warn);
-    };
-  }, [pending, undoMs]);
+  };
   // The entry whose keypad has a score typed on it (not yet submitted).
   const [typingFor, setTypingFor] = useState<string | null>(null);
   const submission = (entry: Entry): Submission => ({
-    submit: (e, typed, value) => {
-      setFailed(null);
-      setPending({ entry: e, typed, value, sending: false });
-    },
+    submit: (e, typed, value) => void send({ entry: e, typed, value }),
     typing: (typing) => setTypingFor((t) => (typing ? entry.id : t === entry.id ? null : t)),
     busy: pending?.entry.id === entry.id,
     error: failed?.entry.id === entry.id ? failed.error : null,
@@ -429,8 +404,8 @@ export function ScoringPanel({
   const toastQuiet = !!toast?.entryId && view.kind === "scored" && view.entry.id === toast.entryId && !correcting;
   const idle: Submission = { submit: () => {}, typing: () => {}, busy: false, error: null };
 
-  // Another judge's correction can't be put off, but it waits while this judge is typing a score, inside its undo
-  // window, or correcting their own: over the keypad, a tap meant for a digit could cast the vote.
+  // Another judge's correction can't be put off, but it waits while this judge is typing a score, sending one, or
+  // correcting their own: over the keypad, a tap meant for a digit could cast the vote.
   const [votedIds, setVotedIds] = useState<Set<string>>(() => new Set());
   const toVote = corrections?.toVote.filter((c) => !votedIds.has(c.id)) ?? [];
   const busyScoring = !!pending || !!correcting || (view.kind === "scoring" && typingFor === view.entry.id);
@@ -483,15 +458,6 @@ export function ScoringPanel({
       />
     </div>
   );
-  // A score waiting out its few seconds to undo goes at once when the timer is about to close: it was confirmed in
-  // time, and waiting would land it (and any resend) after scoring closed.
-  const closingNow = !!timer && timer.secondsLeft <= 1;
-  useEffect(() => {
-    // With nothing to undo (live scoring), it's already on its way.
-    if (!pending || pending.sending || !closingNow || !undoMs) return;
-    const now = setTimeout(() => send(pending), 0);
-    return () => clearTimeout(now);
-  }, [pending, closingNow, undoMs]);
   // The screen takes a deep shade of the timer's colour while it runs on the keypad (see .judge-screen); navy otherwise.
   const timerColour = timer && approved && !(correctingEntry && corrections) && !deliberating ? timer.phase : undefined;
 
@@ -772,14 +738,8 @@ export function ScoringPanel({
         </main>
         {noteStore && wide && !deliberating && <NotesBeside entry={noteEntry} notes={noteStore} />}
       </div>
-      {/*
-        A score with a few seconds to take it back shows them; with live scoring it goes in at once, and the Saved message
-        says so, with nothing in between unless the network keeps it waiting.
-      */}
-      {pending && undoable(activity) && (
-        <UndoBar key={pending.entry.id} pending={pending} shown={myScoreText(pending.value, activity)} onUndo={() => setPending(null)} />
-      )}
-      {pending?.sending && !undoable(activity) && <SlowSend key={pending.entry.id} pending={pending} shown={myScoreText(pending.value, activity)} />}
+      {/* A score goes in at once, and the Saved message says so: nothing in between unless the network keeps it waiting. */}
+      {pending && <SlowSend key={pending.entry.id} pending={pending} shown={myScoreText(pending.value, activity)} />}
       {/* Another judge's correction waits for this judge's vote: it can't be put off, only held while they score. */}
       {!busyScoring && toVote.length > 0 && <CorrectionVote key={toVote[0].id} view={toVote[0]} onVoted={(agree) => onVoted(toVote[0], agree)} />}
     </div>
@@ -1092,54 +1052,12 @@ function CorrectionStatus({
   );
 }
 
-/**
- * The few seconds after a judge submits, before the score goes in: a countdown, a draining bar and Undo, at the
- * bottom where a thumb reaches. Undo takes focus, so a keyboard judge can take it back at once.
- */
-function UndoBar({ pending, shown, onUndo }: { pending: PendingScore; shown: string; onUndo: () => void }) {
-  const seconds = SCORE_UNDO_MS / 1000;
-  const [left, setLeft] = useState(seconds);
-  const undoRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    undoRef.current?.focus();
-    const started = Date.now();
-    const tick = setInterval(() => setLeft(Math.max(1, Math.ceil((SCORE_UNDO_MS - (Date.now() - started)) / 1000))), 200);
-    return () => clearInterval(tick);
-  }, []);
-  return (
-    <div className="toast-in fixed inset-x-4 bottom-4 z-20 mx-auto max-w-md overflow-hidden rounded-2xl bg-mint text-prussian shadow-lg shadow-prussian/40 lg:max-w-lg">
-      {/* Said once; the ticking seconds are only for the eye. */}
-      <p role="status" className="sr-only">
-        {pending.sending
-          ? `Submitting ${shown} for ${pending.entry.name}.`
-          : `Submitting ${shown} for ${pending.entry.name} in ${seconds} seconds. Press Undo to change it.`}
-      </p>
-      <div aria-hidden={pending.sending || undefined} className="flex items-center gap-3 px-4 py-3">
-        <p aria-hidden className="min-w-0 flex-1">
-          <span className="block font-semibold">{pending.sending ? "Submitting…" : `Submitting in ${left}…`}</span>
-          <span className="block truncate text-sm text-prussian/75">
-            <span className="tabular font-semibold text-prussian">{shown}</span> for {pending.entry.name}
-          </span>
-        </p>
-        {!pending.sending && (
-          <button ref={undoRef} type="button" onClick={onUndo} className="btn h-12 shrink-0 bg-prussian px-6 text-lg text-mint hover:bg-regal">
-            Undo
-          </button>
-        )}
-      </div>
-      <div aria-hidden className="h-1.5 bg-powder/40">
-        {!pending.sending && <div className="undo-drain h-full bg-regal" style={{ animationDuration: `${SCORE_UNDO_MS}ms` }} />}
-      </div>
-    </div>
-  );
-}
-
-/** How long a live-scoring score can take to go in before the judge is shown it's on its way. */
+/** How long a score can take to go in before the judge is shown it's on its way. */
 const SLOW_SEND_MS = 700;
 
 /**
- * With live scoring a score goes in the moment it's confirmed, and "Saved" says so: no countdown, no Undo. Only if the
- * network keeps it waiting does this come up, quietly, so the judge knows it's on its way rather than lost.
+ * A score goes in the moment it's confirmed, and "Saved" says so. Only if the network keeps it waiting does this come
+ * up, quietly, so the judge knows it's on its way rather than lost.
  */
 function SlowSend({ pending, shown }: { pending: PendingScore; shown: string }) {
   const [slow, setSlow] = useState(false);
@@ -1828,7 +1746,7 @@ function EntryControls({
 
 // Keypads -----------------------------------------------------------------------------
 
-/** Digits, decimal point and backspace, sized for thumbs. Dimmed and still while a score waits out its undo window. */
+/** Digits, decimal point and backspace, sized for thumbs. Dimmed and still while a score is on its way. */
 function KeypadGrid({ decimals, onPress, disabled = false }: { decimals: number; onPress: (key: Key) => void; disabled?: boolean }) {
   return (
     <div className="keypad-grid mt-3 grid grid-cols-3 gap-2.5 sm:gap-3 md:mt-4">
@@ -1865,7 +1783,7 @@ function KeypadKey({ label, onPress, ariaLabel, disabled = false }: { label: Rea
       onClick={onPress}
       aria-label={ariaLabel}
       disabled={disabled}
-      className="tabular h-[clamp(2.75rem,6.5vh,5.5rem)] rounded-2xl bg-oxford ring-1 ring-powder/15 ring-inset disabled:pointer-events-none disabled:opacity-40 md:h-[clamp(3.25rem,8.5vh,5.5rem)] lg:h-[clamp(3rem,7.5vh,5rem)] text-[clamp(1.75rem,4.5vh,2.5rem)] font-semibold text-mint transition-colors select-none hover:bg-regal active:scale-[0.97] active:bg-regal"
+      className="tabular h-[clamp(2.75rem,6.5vh,5.5rem)] rounded-2xl bg-oxford ring-1 ring-powder/15 ring-inset disabled:pointer-events-none disabled:opacity-40 md:h-[clamp(3.25rem,8.5vh,5.5rem)] lg:h-[clamp(3.75rem,9.5vh,6rem)] text-[clamp(1.75rem,4.5vh,2.5rem)] lg:text-[clamp(2rem,5vh,2.75rem)] font-semibold text-mint transition-colors select-none hover:bg-regal active:scale-[0.97] active:bg-regal"
     >
       {label}
     </button>
@@ -1897,12 +1815,15 @@ function useKeypadKeys(press: (key: Key) => void, enter: () => void) {
   }, []);
 }
 
+/** A judge's dialog answer: large, and growing with its words rather than cutting them off. */
+export const JUDGE_DIALOG_BUTTON = "h-auto min-h-14 flex-auto py-2 text-lg leading-snug whitespace-normal";
+
 function ConfirmScore({
   dialogRef,
   entry,
   onConfirm,
   title = `Submit this score for ${entry.name}?`,
-  note = `You can undo it for ${SCORE_UNDO_MS / 1000} seconds. Then it's final.`,
+  note = "Once you submit it, it's final.",
   confirmLabel = "Submit",
   confirmDisabled = false,
   children,
@@ -1929,11 +1850,12 @@ function ConfirmScore({
         {children}
         <p className="mt-3 text-prussian/75">{note}</p>
       </div>
-      <div className="grid grid-cols-2 gap-3 px-6 pb-6">
-        <button type="button" className="btn btn-quiet h-14 text-lg" onClick={() => dialogRef.current?.close()} autoFocus>
+      {/* Side by side, each as wide as its words: a long one (a correction's) takes a row of its own, wrapping if need be. */}
+      <div className="flex flex-wrap gap-3 px-6 pb-6">
+        <button type="button" className={`btn btn-quiet ${JUDGE_DIALOG_BUTTON}`} onClick={() => dialogRef.current?.close()} autoFocus>
           Go back
         </button>
-        <button type="button" className="btn btn-primary h-14 text-lg" onClick={onConfirm} disabled={confirmDisabled}>
+        <button type="button" className={`btn btn-primary ${JUDGE_DIALOG_BUTTON}`} onClick={onConfirm} disabled={confirmDisabled}>
           {confirmLabel}
         </button>
       </div>
@@ -2228,7 +2150,7 @@ const TIME_UP_DIALOG = { note: TIME_UP, confirmDisabled: true };
 function Keypad({ activity, entry, number, notes, submission, timer, closed = false, correcting, showcase = false }: KeypadProps) {
   const [buffer, setBuffer] = useState("");
   const [error, setError] = useState<string | null>(null);
-  // While the score waits out its undo window (or is on its way), the keypad holds still; Undo brings it back as it was.
+  // While the score is on its way, the keypad holds still.
   const { busy } = submission;
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -2325,7 +2247,7 @@ function Keypad({ activity, entry, number, notes, submission, timer, closed = fa
         </button>
       </div>
 
-      <ConfirmScore dialogRef={dialogRef} entry={entry} onConfirm={confirm} {...(undoable(activity) ? {} : { note: LIVE_SCORE_NOTE })} {...request.dialog} {...(closed && !correcting ? TIME_UP_DIALOG : {})}>
+      <ConfirmScore dialogRef={dialogRef} entry={entry} onConfirm={confirm} {...{ note: scoreNote(activity), ...request.dialog }} {...(closed && !correcting ? TIME_UP_DIALOG : {})}>
         {correcting ? (
           <>
             <FromTo from={formatScore(correcting.from, activity.decimals)} to={typed.ok ? formatScore(typed.value, activity.decimals) : buffer} />
@@ -2569,7 +2491,7 @@ function CriteriaKeypad({ activity, entry, number, notes, submission, timer, clo
         </button>
       </div>
 
-      <ConfirmScore dialogRef={dialogRef} entry={entry} onConfirm={confirm} {...(undoable(activity) ? {} : { note: LIVE_SCORE_NOTE })} {...request.dialog} {...(closed && !correcting ? TIME_UP_DIALOG : {})}>
+      <ConfirmScore dialogRef={dialogRef} entry={entry} onConfirm={confirm} {...{ note: scoreNote(activity), ...request.dialog }} {...(closed && !correcting ? TIME_UP_DIALOG : {})}>
         {all.ok && correcting && (
           <>
             <FromTo from={formatScore(correcting.from, decimals)} to={formatScore(all.total, decimals)} />

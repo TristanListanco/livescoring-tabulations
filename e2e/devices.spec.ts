@@ -78,6 +78,12 @@ test.describe.serial("judge devices without realtime", () => {
     await expect(page.getByRole("button", { name: /^Approve Judge Alpha's device / })).toHaveCount(1);
     await page.getByRole("button", { name: `Approve Judge Alpha's device ${code}` }).click();
     await expect(phone.getByRole("heading", { level: 1 })).toHaveText("Waiting for the organizer to start", QUICKLY);
+    await expect(alpha).toContainText("Approved");
+
+    // Judge Bravo hasn't signed in, so the session can't start yet: the desk says who's still to.
+    await page.goto(`${adminPath}?tab=session`);
+    await expect(page.getByRole("button", { name: "Start session" })).toBeDisabled();
+    await expect(page.getByText("Every judge signs in before the session starts. Still to sign in: Judge Bravo.")).toBeVisible();
   });
 
   test("switching the phone to another judge signs it out of the first", async ({ page }) => {

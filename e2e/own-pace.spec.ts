@@ -35,7 +35,7 @@ async function judgePhone(page: Page, judgeCode: string, judgeId: string) {
   await restOk(`judges?id=eq.${judgeId}`, { devices_updated_at: new Date().toISOString() }, "PATCH");
 }
 
-/** Score the entry on screen, past the confirmation and its few seconds to undo. */
+/** Score the entry on screen, past the confirmation. */
 async function score(page: Page, entry: string, value: string) {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(entry, REALTIME);
   await tapScore(page, value);

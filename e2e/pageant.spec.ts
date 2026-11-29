@@ -284,8 +284,8 @@ test.describe.serial("a pageant", () => {
 
     adminPath = new URL(page.url()).pathname;
     codes = await judgeCodes(page);
-    // In board order: the preliminary's Dina, then Ana, Ben and Cara.
-    expect(codes).toHaveLength(4);
+    // Only the preliminary's Dina has a sign-in to hand out yet: pageant proper's Ana, Ben and Cara sign in once it starts.
+    expect(codes).toHaveLength(1);
     // A pageant calls its entries candidates, and its program has its own tab.
     await expect(page.getByRole("link", { name: "Candidates", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Segments", exact: true })).toBeVisible();
@@ -308,12 +308,7 @@ test.describe.serial("a pageant", () => {
 
   test("judges pair their devices and the preliminary starts, pageant proper's judges waiting", async ({ page }) => {
     await signInAsSuperAdmin(page);
-    for (const [judge, code, name] of [
-      [dina, codes[0], "Dina Lopez"],
-      [ana, codes[1], "Ana Cruz"],
-      [ben, codes[2], "Ben Torres"],
-      [cara, codes[3], "Cara Diaz"],
-    ] as const) {
+    const pair = async (judge: Page, code: string, name: string) => {
       await openJudgeLink(judge, code);
       const pairing = await pairingCode(judge);
       await page.goto(`${adminPath}?tab=judges`);
@@ -322,11 +317,17 @@ test.describe.serial("a pageant", () => {
         page.getByRole("dialog", { name: `${name}'s device is waiting` }).getByText(name === "Dina Lopez" ? "Preliminary" : "Pageant proper", { exact: true }),
       ).toBeVisible();
       await page.getByRole("button", { name: `Approve ${name}'s device ${pairing}` }).click();
-      await expect(judge.getByRole("heading", { level: 1 })).toHaveText("Waiting for the organizer to start", REALTIME);
-    }
+    };
+    // Before the preliminary starts, pageant proper's own judges wait to sign in: greyed, their sign-in put away.
+    await page.goto(`${adminPath}?tab=judges`);
+    const anaRow = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Remove Ana Cruz" }) });
+    await expect(anaRow).toContainText("Signs in once the preliminary starts");
+    await expect(anaRow.getByRole("button", { name: /^Sign-in/ })).toBeDisabled();
+    await pair(dina, codes[0], "Dina Lopez");
+    await expect(dina.getByRole("heading", { level: 1 })).toHaveText("Waiting for the organizer to start", REALTIME);
 
-    // Every judge the preliminary opens screens for is in (Dina; pageant proper's judges start with it): the other
-    // tabs say so, with the way to start it.
+    // Every judge the preliminary opens screens for is in (Dina; pageant proper's judges sign in once it starts): the
+    // other tabs say so, with the way to start it.
     await page.goto(`${adminPath}?tab=settings`);
     await expect(page.getByRole("region", { name: "The preliminary judge is in" })).toBeVisible();
     // Settings shows each sub-activity's scoring, chosen from the program.
@@ -356,8 +357,19 @@ test.describe.serial("a pageant", () => {
     // Nothing is scored yet, so ending the preliminary isn't offered: it would only be refused.
     await expect(page.getByRole("button", { name: "End preliminary" })).toHaveCount(0);
     await expect(dina.getByRole("heading", { level: 1 })).toHaveText("Waiting for the first part of the preliminary", REALTIME);
-    // Pageant proper's board waits for its own start.
-    await expect(ana.getByRole("heading", { level: 1 })).toHaveText("Pageant proper starts soon", REALTIME);
+    // Pageant proper's judges sign in now, their sign-in handed out, and their board waits for its own start.
+    await page.goto(`${adminPath}?tab=judges`);
+    // In board order: the preliminary's Dina, then Ana, Ben and Cara.
+    codes = await judgeCodes(page);
+    expect(codes).toHaveLength(4);
+    for (const [judge, code, name] of [
+      [ana, codes[1], "Ana Cruz"],
+      [ben, codes[2], "Ben Torres"],
+      [cara, codes[3], "Cara Diaz"],
+    ] as const) {
+      await pair(judge, code, name);
+      await expect(judge.getByRole("heading", { level: 1 })).toHaveText("Pageant proper starts soon", REALTIME);
+    }
 
     // The preliminary's part of the program is final once it starts; pageant proper's can change until it starts.
     await page.goto(`${adminPath}?tab=segments`);
