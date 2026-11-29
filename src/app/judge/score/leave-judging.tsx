@@ -3,8 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { JUDGE_DIALOG_BUTTON } from "./scoring-panel";
 
-/** Marks the history entry the judge arrived on, under the one pushed over it (see LeaveJudging). */
-const BASE = "tabulousJudgeBase";
 /** How long Leave waits for Back to take the judge somewhere, before taking it that there's nowhere to go. */
 const LEAVE_WAIT_MS = 600;
 
@@ -13,8 +11,9 @@ const LEAVE_WAIT_MS = 600;
  * another address gets the browser's own "Leave site?" prompt (iPhone and iPad Safari never show it). Back gets this
  * dialog on every browser: an entry is pushed over the one the judge arrived on, so Back lands on that one, still this
  * page, and asks. It's pushed at the judge's first tap or key, since browsers skip entries a page adds without one.
- * Rendered once beside the panel, not in it, so moving between a pageant's parts (?part= links, entries above the
- * pushed one) doesn't push again, and going back through them never asks.
+ * Nothing else adds an entry on this page (a pageant's part links replace theirs), so any Back that stays on it is one
+ * that would have left. Not marked in the entries themselves: Next.js rewrites an entry's state as the page refreshes.
+ * Rendered once beside the panel, not in it, so the panel's fresh start for each sub-activity doesn't push again.
  */
 export function LeaveJudging({ active, judgeName }: { active: boolean; judgeName: string }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -32,21 +31,21 @@ export function LeaveJudging({ active, judgeName }: { active: boolean; judgeName
       // Older browsers show the prompt only when returnValue is set.
       e.returnValue = "";
     };
-    // Next.js keeps its own state in each entry: kept here, and copied into the pushed one (its pushState does that).
+    // Next.js copies its own state into the pushed entry (its pushState does that). Not on a tap in this dialog: its
+    // answers do that themselves.
     const arm = () => {
-      if (armed.current) return;
+      if (armed.current || ref.current?.open) return;
       armed.current = true;
-      const state = window.history.state;
-      if (!state?.[BASE]) window.history.replaceState({ ...state, [BASE]: true }, "");
       window.history.pushState(null, "", window.location.href);
     };
     const popped = () => {
+      if (window.location.pathname !== "/judge/score") return;
       // Leaving: on back through this page's entries, until another page (or another site) is reached.
-      if (leaving.current) {
-        if (window.location.pathname === "/judge/score") window.history.back();
-        return;
+      if (leaving.current) window.history.back();
+      else if (armed.current) {
+        armed.current = false;
+        setAsking(true);
       }
-      if (window.history.state?.[BASE]) setAsking(true);
     };
     window.addEventListener("beforeunload", beforeUnload);
     window.addEventListener("pointerdown", arm);
@@ -69,6 +68,7 @@ export function LeaveJudging({ active, judgeName }: { active: boolean; judgeName
 
   const stay = () => {
     setAsking(false);
+    armed.current = true;
     window.history.pushState(null, "", window.location.href);
   };
   const leave = () => {
@@ -78,7 +78,6 @@ export function LeaveJudging({ active, judgeName }: { active: boolean; judgeName
     // Nothing to go back to (the screen opened in a tab of its own, say): the judge stays, and the next tap arms it again.
     waited.current = setTimeout(() => {
       leaving.current = false;
-      armed.current = false;
     }, LEAVE_WAIT_MS);
   };
 

@@ -152,6 +152,11 @@ test("paused between the segments, the organizer signs out, then resumes it and 
   await resume.getByRole("button", { name: "Resume pageant" }).click();
   await expect(page.getByRole("heading", { name: "Waiting for pageant proper" })).toBeVisible(REALTIME);
   await pairAna(page, ana);
+  // Every judge of pageant proper signs in before it starts: Ben and Cara's devices, as approved ones.
+  await rest(
+    "judge_devices",
+    judges.slice(1).map((judge_id, i) => ({ judge_id, pairing_code: `PQ${i}X`, label: "Android phone · Chrome", status: "approved" })),
+  );
   await page.goto(`/admin/${pageant.id}?tab=session`);
   await page.getByRole("button", { name: "Start pageant proper" }).click();
   await page.getByRole("dialog", { name: "Start pageant proper?" }).getByRole("button", { name: "Start pageant proper" }).click();
