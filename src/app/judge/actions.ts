@@ -551,7 +551,9 @@ export const voteOnCorrection = traced("voteOnCorrection", async function voteOn
 
 const NOT_A_CUT = { ok: false as const, error: "That cut isn't part of this pageant." };
 const CUT_CONFIRMED = { ok: false as const, error: "The organizer has confirmed this cut already." };
-const CUT_TIES_HINT = "Breaking the tie needs a database update. Ask the organizer to run supabase/migrations/048_cut_ties.sql.";
+// Before migration 048 the organizer breaks the tie on the desk and the chair's screen doesn't offer it: said only to a
+// screen that hadn't caught up.
+const CUT_TIES_HINT = "The organizer breaks this tie on their desk for now. Tell them which way you'd break it.";
 
 /**
  * The chair of the board of judges breaks the ties at a pageant's cut from their own screen, once every score it counts

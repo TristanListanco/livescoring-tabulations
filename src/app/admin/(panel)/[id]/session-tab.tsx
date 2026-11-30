@@ -1199,7 +1199,7 @@ export function SessionTab({
                       (allIn
                         ? next
                           ? `Every judge has scored ${entry.name}.`
-                          : `Every judge has scored ${entry.name}. That was the last entry.`
+                          : `Every judge has scored ${entry.name}. That was the last ${noun}.`
                         : `${scoredBy.size} of ${judges.length} ${judges.length === 1 ? "judge has" : "judges have"} scored. Waiting on ${
                             stillScoring.length <= 3 ? listNames(stillScoring) : `${stillScoring.length} judges`
                           }.`)

@@ -483,35 +483,49 @@ test.describe.serial("a pageant", () => {
     // Ayla 90%, then Bea and Cora both at 74%: one place left, two candidates. Ana, the chair, breaks the tie.
     await expect(dialog.getByRole("row", { name: /Ayla/ })).toContainText("90.00%");
     await expect(dialog).toContainText("2 candidates are tied at 74% on the Top 2 line: one goes through.");
-    await expect(dialog).toContainText("Waiting for Ana Cruz, the chair of the board of judges, to break the tie on their screen.");
+    await expect(dialog).toContainText("Waiting for Ana Cruz, the chair, to break it on their screen.");
     const confirm = dialog.getByRole("button", { name: "Confirm the Top 2" });
     await expect(confirm).toBeDisabled();
     await snap(page, "cut with a tie on the line");
 
     // On her screen alone: who's tied, never their totals.
     const tie = ana.getByRole("region", { name: "Break the tie at the Top 2" });
-    await expect(tie).toContainText("Bea and Cora are tied on the Top 2 line. Choose the one who goes through.", REALTIME);
+    await expect(tie.getByRole("group", { name: "Bea and Cora are tied on the Top 2 line." })).toBeVisible(REALTIME);
+    await expect(tie).toContainText("Choose the one who goes through.");
     await expect(tie).not.toContainText("74");
     await expect(ben.getByRole("region", { name: /^Break the tie/ })).toHaveCount(0);
+    // One place: tapping another candidate moves the pick to them.
+    await tie.getByRole("button", { name: /No\. 2 Bea$/ }).click();
     await tie.getByRole("button", { name: /No\. 3 Cora$/ }).click();
     await expect(tie.getByRole("button", { name: /No\. 3 Cora$/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(tie.getByRole("button", { name: /No\. 2 Bea$/ })).toHaveAttribute("aria-pressed", "false");
     await snap(ana, "chair breaking a tie at a cut");
     await expectAccessible(ana);
     await tie.getByRole("button", { name: "Send to the organizer" }).click();
-    const send = ana.getByRole("dialog", { name: "Break the tie this way?" });
-    await expect(send).toContainText("Through: No. 3 Cora.");
+    // The confirmation names the outcome: who goes through, and who doesn't.
+    const send = ana.getByRole("dialog", { name: "Send No. 3 Cora through to the Top 2?" });
+    await expect(send).toContainText("No. 3 Cora goes through. No. 2 Bea doesn't go through.");
     await send.getByRole("button", { name: "Send", exact: true }).click();
-    await expect(tie.getByRole("status")).toHaveText("Sent. The organizer confirms the cut.", REALTIME);
+    // Sent, the card says so, the pick standing read-only (no stray tap moves it), with Change to pick again.
+    const sent = ana.getByRole("region", { name: "Sent to the organizer" });
+    await expect(sent.getByRole("status")).toContainText("No. 3 Cora goes through. No. 2 Bea doesn't go through.", REALTIME);
+    await expect(sent).toContainText("Waiting for the organizer to confirm the Top 2.");
+    await expect(sent.getByRole("button", { name: /No\. 3 Cora$/ })).toHaveCount(0);
+    await expect(sent.getByRole("button", { name: "Change" })).toBeVisible();
 
     // The desk has her pick, and the organizer confirms the cut with it.
-    await expect(dialog).toContainText("Ana Cruz, the chair of the board of judges, chose No. 3 Cora to go through.", REALTIME);
+    await expect(dialog).toContainText("Ana Cruz, the chair, chose No. 3 Cora.", REALTIME);
     await confirm.click();
     await expect(dialog.getByRole("status").filter({ hasText: "Top 2 confirmed." })).toHaveText("Top 2 confirmed. Q&A judges these 2 candidates.");
+    // Ana's screen says so, until judges move on to Q&A.
+    await expect(ana.getByRole("region", { name: "Top 2 confirmed" })).toContainText("The organizer confirmed the Top 2 as you sent it.", REALTIME);
     await expect(dialog).toContainText("Confirmed. These 2 candidates go through to Q&A.");
 
     await dialog.getByRole("button", { name: "Judge Q&A" }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByRole("heading", { name: /^Q&A · / })).toBeVisible(REALTIME);
+    // On to Q&A, the chair's screen moves on too.
+    await expect(ana.getByRole("region", { name: "Top 2 confirmed" })).toHaveCount(0, REALTIME);
     // Only the candidates who went through are judged now, under their own numbers.
     const order = page.getByRole("list", { name: "Running order: Q&A" });
     await expect(order).toContainText("Ayla");

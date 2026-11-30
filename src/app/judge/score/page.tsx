@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { correctionView, correctionVoters, withoutValues } from "@/lib/corrections";
 import { getBoard, getCorrections, getJudgeNotes, getJudgeSeat, getOwnBreakdown, getOwnBreakdowns, getRoundSignatures, getSignatures } from "@/lib/data";
 import { deliberationGap } from "@/lib/deliberation";
-import { byCandidate, chairPicks, cutChair, cutPlan, onPanel, partsOf, programOrder, roundBoard, roundDeliberating, showingBoard, stillToScore } from "@/lib/pageant";
+import { byCandidate, chairPicks, cutChair, cutPlan, onPanel, partsOf, programOrder, roundBoard, roundDeliberating, showingBoard, stillToScore, unitOf } from "@/lib/pageant";
 import { runningSegment, segmentPhase } from "@/lib/lifecycle";
 import { atOwnPace, chairMovesEntries } from "@/lib/judging";
 import { judgeSession } from "@/lib/session";
@@ -252,15 +252,26 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
   const panel = waitingOn && showing.judges.map((j) => ({ id: j.id, name: j.name, photoUrl: j.photoUrl, scored: !waitingOn.has(j.id) }));
 
   // A tie at a cut is the chair's to break, here, once every score it counts is in and signed off: the first such cut on
-  // their board not confirmed yet. Who's tied, and the chair's picks so far: never anyone's scores or totals.
-  const tiedCut =
+  // their board not confirmed yet. Who's tied, and the chair's picks so far: never anyone's scores or totals. Once the
+  // organizer confirms it, the chair is told so, until judges are moved on to another sub-activity.
+  const onScreenUnit = board.rounds.find((r) => r.id === activity.currentRoundId);
+  const chairsCuts =
     activity.kind === "pageant" && activity.sessionState === "live" && gate.status === "approved" && context.judge.isChair
       ? programOrder(board.rounds)
           // Not on a database without migration 048, where the organizer breaks it on the desk.
-          .filter((r) => r.cutSize !== null && r.cutEntryIds === null && r.cutTies !== undefined && cutChair(board, r)?.id === context.judge.id)
+          .filter((r) => r.cutSize !== null && r.cutTies !== undefined && cutChair(board, r)?.id === context.judge.id)
           .map((r) => ({ round: r, plan: cutPlan(board, r) }))
-          .find(({ plan }) => plan.ready && plan.ties.length > 0)
-      : undefined;
+      : [];
+  const tiedCut =
+    chairsCuts.find(({ round, plan }) => round.cutEntryIds === null && plan.ready && plan.ties.length > 0) ??
+    chairsCuts.find(
+      ({ round, plan }) =>
+        round.cutEntryIds !== null &&
+        !!round.cutTies?.length &&
+        plan.ties.length > 0 &&
+        !!onScreenUnit &&
+        unitOf(board.rounds, onScreenUnit).id === round.id,
+    );
   const cutTie = tiedCut
     ? {
         roundId: tiedCut.round.id,
@@ -271,9 +282,13 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
           place: t.rows[0].rank ?? 0,
           places: t.places,
           onTheLine: t.onTheLine,
-          candidates: t.rows.map((r) => ({ id: r.entry.id, name: r.entry.name, number: r.number })),
+          candidates: t.rows.map((r) => ({ id: r.entry.id, name: r.entry.name, number: r.number, photoUrl: r.entry.photoUrl })),
         })),
         sent: chairPicks(tiedCut.plan, tiedCut.round.cutTies),
+        // Picks sent for a tie that a corrected score has changed since: they no longer count.
+        stale: !!tiedCut.round.cutTies?.length && chairPicks(tiedCut.plan, tiedCut.round.cutTies) === null,
+        confirmed: tiedCut.round.cutEntryIds !== null,
+        correctionOpen: (allCorrections ?? []).some((c) => c.status === "open"),
       }
     : null;
 

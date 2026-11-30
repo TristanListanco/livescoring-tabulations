@@ -17,6 +17,7 @@ import {
   byCandidate,
   partsOf,
   placeTitle,
+  placing,
   preliminaryComplete,
   programOrder,
   roundLabel,
@@ -37,7 +38,6 @@ import { MAX_REASON, segmentLabel } from "@/lib/pageant-setup";
 import { reach } from "@/lib/reach";
 import { newRequestId } from "@/lib/request-id";
 import { formatBound, isWithdrawn } from "@/lib/scoring";
-import { ordinal } from "@/lib/ties";
 import type { ActionResult, Activity, Board, JudgeSignature, Round } from "@/lib/types";
 import { addDeduction, confirmCut, extendScoring, removeDeduction, setCurrentRound, signOffRound, startRoundDeliberation, undoCut } from "../../actions";
 import { FormMessage } from "../form-message";
@@ -614,8 +614,9 @@ export function FinalPlacements({ board, className = "" }: { board: Board; class
 function tiedText(group: TieGroup, size: number, final: boolean): string {
   const total = percent(group.rows[0].total ?? 0);
   const rank = group.rows[0].rank ?? 0;
-  if (!group.onTheLine) return `${group.rows.length} candidates are tied for ${ordinal(rank)} at ${total}.`;
-  if (final) return `${group.rows.length} candidates are tied for ${ordinal(rank)} at ${total}: ${group.places === 1 ? "one places" : `${group.places} place`}.`;
+  // A tie inside a cut's line is always in the final cut, for a placing: named as the pageant announces it.
+  if (!group.onTheLine) return `${group.rows.length} candidates are tied for ${placing(rank)} at ${total}.`;
+  if (final) return `${group.rows.length} candidates are tied for ${placing(rank)} at ${total}: only ${group.places === 1 ? "one places" : `${group.places} place`}.`;
   return `${group.rows.length} candidates are tied at ${total} on the Top ${size} line: ${group.places === 1 ? "one goes" : `${group.places} go`} through.`;
 }
 
@@ -624,24 +625,22 @@ function tiedText(group: TieGroup, size: number, final: boolean): string {
  * or that the desk is waiting for them (and what to do if they can't). `chair`: their name.
  */
 function CutTie({ group, size, final, picks, chair }: { group: TieGroup; size: number; final: boolean; picks: string[] | null; chair: string | null }) {
-  const who = chair ? `${chair}, the chair of the board of judges,` : "The chair of the board of judges";
+  const who = chair ? `${chair}, the chair,` : "The chair";
   const name = (id: string) => {
     const row = group.rows.find((r) => r.entry.id === id);
     return row ? `No. ${row.number} ${row.entry.name}` : "a candidate";
   };
-  const inOrder = picks?.map(name).join(", then ");
+  const rank = group.rows[0].rank ?? 0;
   return (
     <div className="rounded-xl border border-caution bg-caution/15 p-4">
       <p className="font-semibold">{tiedText(group, size, final)}</p>
       {/* Said as it changes: the chair's picks arrive while the organizer has this open. */}
       <p role="status" className="mt-1">
         {picks === null
-          ? `Waiting for ${chair ? `${chair}, the chair of the board of judges,` : "the chair of the board of judges"} to break the tie on their screen. If they can't, pair a device for them from the Judges tab.`
-          : !group.onTheLine
-            ? `${who} put them in order: ${inOrder}.`
-            : final
-              ? `${who} put the ${picks.length === 1 ? "one who places" : `${picks.length} who place in order`}: ${inOrder}.`
-              : `${who} chose ${listNames(picks.map((id) => ({ name: name(id) })))} to go through.`}
+          ? `Waiting for ${chair ? `${chair}, the chair,` : "the chair"} to break it on their screen. If they can't, pair a device for them from the Judges tab.`
+          : final
+            ? `${who} placed ${listNames(picks.map((id, k) => ({ name: `${name(id)} as ${placeTitle(rank + k)}` })))}.`
+            : `${who} chose ${listNames(picks.map((id) => ({ name: name(id) })))}.`}
       </p>
     </div>
   );
@@ -681,7 +680,7 @@ function TieBreaker({ group, picks, onChange, size, final }: { group: TieGroup; 
               onClick={() => toggle(row.entry.id)}
               className={`btn btn-sm gap-2 border ${at >= 0 ? "border-regal bg-regal text-mint" : "border-field bg-white text-prussian hover:bg-wash"}`}
             >
-              {at >= 0 && <span className="tabular text-xs font-bold">{ordered ? ordinal(rank + at) : "Through"}</span>}
+              {at >= 0 && <span className="text-xs font-bold">{ordered ? placeTitle(rank + at) : "Through"}</span>}
               No. {row.number} {row.entry.name}
             </button>
           );

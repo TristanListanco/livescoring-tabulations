@@ -6,6 +6,7 @@ import {
   chairPicks,
   cutChair,
   stillToScore,
+  tapPick,
   nextUp,
   partFor,
   screenOrder,
@@ -201,6 +202,28 @@ describe("cuts", () => {
     // The chair who picks is pageant proper's.
     const chairs = [{ ...judge("p"), isChair: true, panel: "preliminary" as const }, { ...judge("q"), isChair: true, panel: "proper" as const }];
     expect(cutChair({ judges: chairs }, only)?.id).toBe("q");
+  });
+});
+
+describe("tapping a tied candidate", () => {
+  const tie = (places: number, ids: string[]) => ({ places, candidates: ids.map((id) => ({ id })) });
+  it("moves a single place, and takes a chosen one off", () => {
+    expect(tapPick(tie(1, ["A", "B"]), ["A"], "B")).toEqual(["B"]);
+    expect(tapPick(tie(1, ["A", "B"]), ["A"], "A")).toEqual([]);
+  });
+  it("fills the next place, and the last one when it's forced", () => {
+    // Two tied for the win: the first tap decides both places.
+    expect(tapPick(tie(2, ["A", "B"]), [], "B")).toEqual(["B", "A"]);
+    // Three for three places: the second tap decides the third.
+    expect(tapPick(tie(3, ["A", "B", "C"]), ["C"], "A")).toEqual(["C", "A", "B"]);
+    // Two places for three: nothing is forced.
+    expect(tapPick(tie(2, ["A", "B", "C"]), ["C"], "A")).toEqual(["C", "A"]);
+  });
+  it("lets a place be taken off to reorder, without putting it straight back", () => {
+    expect(tapPick(tie(2, ["A", "B"]), ["B", "A"], "A")).toEqual(["B"]);
+  });
+  it("goes nowhere once every place is filled", () => {
+    expect(tapPick(tie(2, ["A", "B", "C"]), ["C", "A"], "B")).toBeNull();
   });
 });
 

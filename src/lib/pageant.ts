@@ -611,6 +611,9 @@ export function placeTitle(place: number): string {
   return place === 1 ? "Winner" : `${ordinal(place - 1)} Runner-up`;
 }
 
+/** A final placing as a tie for it is said: "tied for the win", "tied for 1st Runner-up". */
+export const placing = (place: number): string => (place === 1 ? "the win" : placeTitle(place));
+
 /** The last cut of the pageant: its order is the final placement (winner first). */
 export function finalCutRound(rounds: Round[]): Round | null {
   return programOrder(rounds)
@@ -710,6 +713,21 @@ export function chairPicks(plan: Pick<CutPlan, "ties">, cutTies: readonly CutTie
   if (!plan.ties.length) return [];
   const picks = plan.ties.map((tie) => cutTies?.find((t) => t.key === tieKey(tie.rows.map((r) => r.entry.id)))?.picks);
   return picks.every((p, i) => p?.length === plan.ties[i].places) ? (picks as string[][]) : null;
+}
+
+/**
+ * The chair's picks for one tie after a tap on a candidate: a chosen one is taken off; with one place, another tap moves
+ * it there; with more, a tap fills the next place, and when that leaves one place and one candidate, the candidate takes
+ * it (the last place is forced). Only on a tap that adds, so taking one off to reorder doesn't put it straight back.
+ * Null when every place is filled and the tap can't go anywhere.
+ */
+export function tapPick(tie: { places: number; candidates: { id: string }[] }, picked: readonly string[], id: string): string[] | null {
+  if (picked.includes(id)) return picked.filter((x) => x !== id);
+  if (tie.places === 1) return [id];
+  if (picked.length >= tie.places) return null;
+  const next = [...picked, id];
+  const left = tie.candidates.filter((c) => !next.includes(c.id));
+  return tie.places - next.length === 1 && left.length === 1 ? [...next, left[0].id] : next;
 }
 
 /** The chair of the board of judges who breaks a cut's ties: the one on its board (pageant proper's). */
