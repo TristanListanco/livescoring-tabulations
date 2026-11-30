@@ -86,7 +86,7 @@ export async function JudgesTab({
     const code = judgeLinks[i]?.code ?? "";
     const scored = scoredBy.get(judge.id) ?? 0;
     // A preliminary judge once the preliminary has ended: done. One of pageant proper only before the preliminary
-    // starts: not yet. Either is said in words as well as greyed, and has no sign-in to hand out.
+    // starts: not yet. Either is said in words as well as faded, and has no sign-in to hand out.
     const done = preliminaryDone && judge.panel === "preliminary";
     const later = properLater && judge.panel === "proper";
     // How far they've got, once there's something to count: not before the session starts.
@@ -100,8 +100,8 @@ export async function JudgesTab({
     // Their row can change: before the start, or a pageant proper judge until pageant proper starts.
     const open = !locked || (properOpen && judge.panel === "proper");
     return (
-      // Greyed by a grey wash and its colours drained, not by fading it: its words keep their contrast.
-      <li key={judge.id} className={`grid items-start gap-x-6 gap-y-4 px-5 py-5 ${ROW_COLUMNS} ${done || later ? "bg-wash grayscale" : ""}`}>
+      // Faded, its colours kept (see .judge-set-back): set back, still the same judge's row.
+      <li key={judge.id} className={`grid items-start gap-x-6 gap-y-4 px-5 py-5 ${ROW_COLUMNS} ${done || later ? "judge-set-back" : ""}`}>
         <div className="min-w-0 @xl:col-span-2 @3xl:col-span-1">
           {!open ? (
             <JudgeIdentity judge={judge} detail={detail} pageant={pageant} />
