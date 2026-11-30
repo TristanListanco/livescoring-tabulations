@@ -698,10 +698,18 @@ export function ScoringPanel({
               />
             )
           ) : (
-            <div className="my-auto flex w-full max-w-md flex-col items-center pb-5 lg:max-w-lg">
+            // A tie to break widens the column from 640px, so the tied candidates' photos can stand side by side.
+            <div className={`my-auto flex w-full max-w-md flex-col items-center pb-5 ${cutTie ? "sm:max-w-2xl" : "lg:max-w-lg"}`}>
               <WaitingCard
                 // While a tie is the chair's to break, the screen's heading names it (and the part it's after).
-                folded={cutTie ? `${round ? `${round.name}: ` : ""}tie ${cutTie.final ? "in the final placements" : `at the Top ${cutTie.size}`}` : null}
+                // A tie that's since settled keeps the screen until the chair has read it (OK), as the tie had it.
+                folded={
+                  cutTie
+                    ? `${round ? `${round.name}: ` : ""}tie ${cutTie.final ? "in the final placements" : `at the Top ${cutTie.size}`}`
+                    : tieSettled
+                      ? `${round ? `${round.name}: ` : ""}no tie ${tieSettled.final ? "in the final placements" : `at the Top ${tieSettled.size}`} any more`
+                      : null
+                }
                 view={view}
                 judge={judge}
                 activity={activity}
@@ -751,8 +759,9 @@ export function ScoringPanel({
               {cutTie && <ChairBreaksTie key={`${cutTie.roundId}:${cutTie.ties.map((t) => t.key).join("|")}`} cut={cutTie} changedFrom={tieChangedFrom} />}
               {!cutTie && tieSettled && <TieSettled cut={tieSettled} onDone={() => setTieSettled(null)} />}
               {ownPace && panel && (view.kind === "waiting" || view.kind === "scored") && <ChairStartsDeliberation ready={deliberationReady} />}
-              {/* While a tie waits for the chair, its card stands alone: everyone has scored, there's nothing to move on to. */}
-              {!ownPace && panel && !cutTie && (view.kind === "waiting" || view.kind === "scored") && !(pageant && !round) && (
+              {/* While a tie waits for the chair, its card stands alone: everyone has scored, there's nothing to move on to. So
+                  does the news that it settled, until they've read it: Previous beside it would be a step back from news. */}
+              {!ownPace && panel && !cutTie && !tieSettled && (view.kind === "waiting" || view.kind === "scored") && !(pageant && !round) && (
                 <EntryControls
                   activity={activity}
                   entries={entries}
@@ -1747,7 +1756,7 @@ function EntryControls({
             aria-describedby={entry && next && waiting.length > 0 ? "move-status" : undefined}
             className={`btn h-auto rounded-[1.75rem] min-h-14 min-w-0 py-2 text-lg leading-snug whitespace-normal ${
               allIn || !entry ? "bg-mint text-prussian hover:bg-white" : "border border-oxford text-mint hover:bg-oxford"
-            } disabled:bg-oxford disabled:text-powder disabled:opacity-100`}
+            } disabled:bg-oxford disabled:text-powder disabled:opacity-100 disabled:ring-1 disabled:ring-inset disabled:ring-powder/40`}
           >
             <span className="line-clamp-2 text-balance">
               {entry ? (next ? `Next: ${next.name}` : `No more ${noun === "entry" ? "entries" : "candidates"}`) : next ? `Show first ${noun}: ${next.name}` : `No ${noun === "entry" ? "entries" : "candidates"}`}
@@ -2180,7 +2189,7 @@ const signOutLabel = (
 
 /** The keypad's main button: Submit score, Next criterion, Review correction. */
 const PRIMARY =
-  "judge-primary btn mt-3 h-[clamp(3.25rem,7vh,4.5rem)] w-full bg-mint text-xl text-prussian hover:bg-white disabled:bg-oxford disabled:text-powder disabled:opacity-100 md:mt-4 md:h-[clamp(3.5rem,8vh,4.5rem)] lg:h-[clamp(3.25rem,7vh,4.5rem)]";
+  "judge-primary btn mt-3 h-[clamp(3.25rem,7vh,4.5rem)] w-full bg-mint text-xl text-prussian hover:bg-white disabled:bg-oxford disabled:text-powder disabled:opacity-100 disabled:ring-1 disabled:ring-inset disabled:ring-powder/40 md:mt-4 md:h-[clamp(3.5rem,8vh,4.5rem)] lg:h-[clamp(3.25rem,7vh,4.5rem)]";
 
 const TIME_UP = "Time's up, so scoring has closed. Ask the organizer to reopen it.";
 /** The confirmation, if time runs out while it's open: it says so, and can't submit until the organizer reopens scoring. */

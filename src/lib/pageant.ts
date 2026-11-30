@@ -1,4 +1,5 @@
 import { runningSegment, segmentPhase } from "./lifecycle";
+import { listNames } from "./names";
 import { isWithdrawn } from "./scoring";
 import { ordinal, tieKey } from "./ties";
 import { PRELIMINARY, type Activity, type Board, type CutTie, type Deduction, type Entry, type Judge, type Round, type Score } from "./types";
@@ -728,6 +729,31 @@ export function tapPick(tie: { places: number; candidates: { id: string }[] }, p
   const next = [...picked, id];
   const left = tie.candidates.filter((c) => !next.includes(c.id));
   return tie.places - next.length === 1 && left.length === 1 ? [...next, left[0].id] : next;
+}
+
+/** A place as it's said once taken: "the Winner", "1st Runner-up". */
+function standing(place: number): string {
+  return place === 1 ? "the Winner" : placeTitle(place);
+}
+
+/**
+ * What a tap did to a final-cut tie's places, for the line under it: the place it took, or that it was taken off, the
+ * last place it filled on its own, and anyone it moved up. A place can change on a candidate the chair didn't tap, so
+ * that's said, not left to be noticed.
+ */
+export function placeChange(tie: { place: number }, before: readonly string[], after: readonly string[], name: (id: string) => string, tapped: string): string {
+  const title = (id: string) => placeTitle(tie.place + after.indexOf(id));
+  const said = [after.includes(tapped) ? `${name(tapped)} is ${standing(tie.place + after.indexOf(tapped))}.` : `${name(tapped)} is taken off.`];
+  for (const id of after.filter((x) => x !== tapped && !before.includes(x))) said.push(`${name(id)} takes the last place, ${title(id)}.`);
+  const up = after.filter((x) => before.includes(x) && before.indexOf(x) > after.indexOf(x));
+  if (up.length === 1) said.push(`${name(up[0])} moves up to ${title(up[0])}.`);
+  else if (up.length > 1) said.push(`${listNames(up.map((id) => ({ name: name(id) })))} move up a place.`);
+  return said.join(" ");
+}
+
+/** Two places traded, as said under the tie: "No. 2 Bea Santos is now the Winner, and No. 1 Ayla Mendoza 1st Runner-up." */
+export function placesSwapped(tie: { place: number }, after: readonly string[], name: (id: string) => string): string {
+  return `${name(after[0])} is now ${standing(tie.place)}, and ${name(after[1])} ${placeTitle(tie.place + 1)}.`;
 }
 
 /** The chair of the board of judges who breaks a cut's ties: the one on its board (pageant proper's). */

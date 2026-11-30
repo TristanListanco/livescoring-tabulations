@@ -502,13 +502,13 @@ test.describe.serial("a pageant", () => {
     await snap(ana, "chair breaking a tie at a cut");
     await expectAccessible(ana);
     await tie.getByRole("button", { name: "Send to the organizer" }).click();
-    // The confirmation names the outcome: who goes through, and who doesn't.
+    // The confirmation names the outcome: who goes through in its title, and who doesn't in its body.
     const send = ana.getByRole("dialog", { name: "Send No. 3 Cora through to the Top 2?" });
-    await expect(send).toContainText("No. 3 Cora goes through. No. 2 Bea doesn't go through.");
+    await expect(send).toContainText("No. 2 Bea doesn't go through.");
     await send.getByRole("button", { name: "Send", exact: true }).click();
     // Sent, the card says so, the pick standing read-only (no stray tap moves it), with Change to pick again.
     const sent = ana.getByRole("region", { name: "Sent to the organizer" });
-    await expect(sent.getByRole("status")).toContainText("No. 3 Cora goes through. No. 2 Bea doesn't go through.", REALTIME);
+    await expect(sent.getByRole("listitem")).toHaveText([/No\. 3 Cora\s*Goes through/, /No\. 2 Bea\s*Doesn't go through/], REALTIME);
     await expect(sent).toContainText("Waiting for the organizer to confirm the Top 2.");
     await expect(sent.getByRole("button", { name: /No\. 3 Cora$/ })).toHaveCount(0);
     await expect(sent.getByRole("button", { name: "Change" })).toBeVisible();
@@ -518,7 +518,7 @@ test.describe.serial("a pageant", () => {
     await confirm.click();
     await expect(dialog.getByRole("status").filter({ hasText: "Top 2 confirmed." })).toHaveText("Top 2 confirmed. Q&A judges these 2 candidates.");
     // Ana's screen says so, until judges move on to Q&A.
-    await expect(ana.getByRole("region", { name: "Top 2 confirmed" })).toContainText("The organizer confirmed the Top 2 as you sent it.", REALTIME);
+    await expect(ana.getByRole("region", { name: "Top 2 confirmed" })).toContainText("Exactly as you sent it.", REALTIME);
     await expect(dialog).toContainText("Confirmed. These 2 candidates go through to Q&A.");
 
     await dialog.getByRole("button", { name: "Judge Q&A" }).click();
