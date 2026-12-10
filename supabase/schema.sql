@@ -307,12 +307,14 @@ $$;
 drop trigger if exists check_session_restart on public.activities;
 create trigger check_session_restart before update on public.activities for each row execute function public.check_session_restart();
 -- An ended session stays ended (migration 050): nothing takes it back to live. A signed-off one can be deliberated
--- again, and Reset scores starts it over once its scores are gone.
+-- again, and Reset scores starts it over once its scores are gone; pageant proper's reset alone leaves an ended pageant
+-- live between the segments (proper_started_at cleared).
 create or replace function public.check_session_reopen() returns trigger
 language plpgsql
 as $$
 begin
-  if old.session_state = 'ended' and new.session_state = 'live' then
+  if old.session_state = 'ended' and new.session_state = 'live'
+     and not (old.proper_started_at is not null and new.proper_started_at is null) then
     raise exception 'Judging has ended, so it can''t be reopened.' using errcode = '55000';
   end if;
   return new;
