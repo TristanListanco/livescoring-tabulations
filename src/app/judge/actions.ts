@@ -9,7 +9,7 @@ import { getActivity, getAdminBoard, getBoard, getCorrections, getJudgeContext, 
 import { cleanSignature } from "@/lib/deliberation";
 import { beginDeliberation, DELIBERATION_HINT } from "@/lib/deliberation-server";
 import { isUuid } from "@/lib/codes";
-import { judgeForCode, signInJudgeDevice, touchJudge } from "@/lib/devices";
+import { askedJustNow, judgeForCode, signInJudgeDevice, touchJudge } from "@/lib/devices";
 import { asShown, atOwnPace, chairMovesEntries, eventTimer, lateAfterTimer, pageantScoreRound, scoreWindowOpen, showColumns } from "@/lib/judging";
 import { byCandidate, cutChair, cutPlan, cutResult, onPanel, roundAtOwnPace, roundPool, segmentClosed, showingBoard, stillToScore, SUBMIT_GRACE_MS, unitOf, withRoundRules } from "@/lib/pageant";
 import { cleanNote } from "@/lib/notes";
@@ -135,6 +135,7 @@ export const leavePortal = traced("leavePortal", async function leavePortal() {
 export const requestApproval = traced("requestApproval", async function requestApproval() {
   const session = await judgeSession();
   if (!session || !(await getJudgeContext(session.judgeId))) redirect("/judge");
+  if (await askedJustNow(session.judgeId)) return;
   await signInJudgeDevice(session.judgeId);
   changed();
 });

@@ -91,7 +91,7 @@ Pass the segment (`editable(activity, part, "proper")`) for a pageant's pageant 
 
 | Move | Where | Guards |
 |------|-------|--------|
-| → pending | `devices.ts` on sign-in | **S** failed codes counted per device (`judgeForCode`); a new request at most every 5 s per judge (`NEW_DEVICE_GAP_MS`); the newest five waiting are kept, older ones deleted |
+| → pending | `devices.ts` on sign-in | **S** failed codes counted per device (`judgeForCode`); asking again (`requestApproval`) at most every 5 s per judge (`askedJustNow`); the newest five waiting are kept, older ones deleted |
 | pending → approved | `approveDevice` | **S** `canApprove`: only a waiting device, and only while it's still waiting. **D** one approved device per judge (unique index) |
 | → revoked | `revokeDevice`, the judge signing out, a newer approval | **S** `leavePortal` changes only a device not already revoked |
 | → gone | `resetScores` (after the move to draft), `archiveActivity`, `sign_out_on_archive` | |

@@ -9,7 +9,7 @@ import { clientAddress, countedTry, LIMITS, TOO_MANY } from "./sign-in-limits";
 import { db } from "./supabase/server";
 
 const MAX_PENDING_PER_JUDGE = 5;
-/** The least time between a judge's new device requests. */
+/** The least time between a judge's new device requests asked for again (see askedJustNow). */
 const NEW_DEVICE_GAP_MS = 5_000;
 
 /** Tell open screens (the organizer's, the judge's) that this judge's devices changed. The device rows stay private. */
@@ -66,12 +66,6 @@ export async function signInJudgeDevice(judgeId: string): Promise<{ error: strin
     await touchJudge(current.judgeId);
   }
 
-  // One new request at a time per judge: a browser asking again and again (a script with a revoked device's cookie, say)
-  // would otherwise ask the organizer's screens to reload with every one.
-  const { data: newest } = await db().from("judge_devices").select("created_at").eq("judge_id", judgeId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  const lastAsked = (newest as { created_at: string } | null)?.created_at;
-  if (lastAsked && Date.now() - Date.parse(lastAsked) < NEW_DEVICE_GAP_MS) return { error: "Wait a few seconds, then try again." };
-
   const { data, error } = await db()
     .from("judge_devices")
     .insert({ judge_id: judgeId, pairing_code: newPairingCode(), label: deviceLabel((await headers()).get("user-agent")) })
@@ -119,4 +113,15 @@ export async function judgeForCode(code: string): Promise<string | null | typeof
   const judgeId = found !== undefined ? found : await findJudgeIdByCode(code);
   if (judgeId) await counted.succeeded();
   return judgeId;
+}
+
+/**
+ * Whether one of this judge's devices was asked for in the last few seconds. Asking again (requestApproval) needs only a
+ * kept cookie, so a script could ask over and over, and every request has the organizer's screens reload: it waits
+ * this long. A code typed or scanned isn't held to it, so two phones on one judge's QR code both get in.
+ */
+export async function askedJustNow(judgeId: string): Promise<boolean> {
+  const { data } = await db().from("judge_devices").select("created_at").eq("judge_id", judgeId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const at = (data as { created_at: string } | null)?.created_at;
+  return !!at && Date.now() - Date.parse(at) < NEW_DEVICE_GAP_MS;
 }
