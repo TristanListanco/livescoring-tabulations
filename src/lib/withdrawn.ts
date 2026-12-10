@@ -29,6 +29,45 @@ export function withdrawGap(board: Board, entry: Entry): string | null {
   return null;
 }
 
+/**
+ * Why an entry's name or details (or, with `entryId` null, the activity's detail columns) can't change now, or null when
+ * they can: judges have signed results that rank it, and the sheet under their signatures would print another name. An
+ * event's once any judge has signed in its deliberation (`signatures`, how many have); a pageant's while a sub-activity
+ * that ranks it is deliberated or once it's signed off. Fixed before signing instead.
+ */
+export function relabelGap(board: Board, entryId: string | null, signatures: number): string | null {
+  const what = entryId ? (board.entries.find((e) => e.id === entryId)?.name ?? `this ${noun(board)}`) : `the ${noun(board)}s' details`;
+  if (board.activity.kind !== "pageant") {
+    return board.activity.sessionState === "deliberation" && signatures > 0 ? `The judges have signed, so ${what} can't change now.` : null;
+  }
+  for (const round of board.rounds) {
+    if (round.liveScoring || (!round.deliberationStartedAt && !round.signedOffAt)) continue;
+    if (entryId && !roundPool(board, round.id).entries.some((e) => e.id === entryId)) continue;
+    const label = roundLabel(board.rounds, round);
+    return round.signedOffAt ? `${label} is signed off, so ${what} can't change now.` : `The judges are signing ${label}, so ${what} can't change now.`;
+  }
+  return null;
+}
+
+/** When a sub-activity's results were signed off: the last of its parts' (or its own), null for live ones. */
+export function signedOffOf(judged: Round[]): string | null {
+  const times = judged.filter((r) => !r.liveScoring && r.signedOffAt).map((r) => r.signedOffAt as string);
+  return times.length ? times.reduce((a, b) => (Date.parse(a) > Date.parse(b) ? a : b)) : null;
+}
+
+/**
+ * A signed-off sub-activity's results as its judges signed them (`signedOffAt`): a candidate withdrawn since is ranked
+ * as they were then, so the sheet under their signatures, and its report ID, don't change. Reinstating someone
+ * withdrawn when it was signed is refused for the same reason (see reinstateGap).
+ */
+export function asSigned(board: Board, signedOffAt: string | null): Board {
+  if (!signedOffAt) return board;
+  const signed = Date.parse(signedOffAt);
+  const since = (e: Entry) => !!e.withdrawnAt && Date.parse(e.withdrawnAt) > signed;
+  if (!board.entries.some(since)) return board;
+  return { ...board, entries: board.entries.map((e) => (since(e) ? { ...e, withdrawnAt: null, withdrawnReason: null } : e)) };
+}
+
 /** Whether every judge of a sub-activity (or part) has scored this candidate in it. */
 const scoredIn = (board: Board, round: Round, entryId: string) =>
   judgesFor(board, round).every((j) => board.scores.some((s) => s.roundId === round.id && s.entryId === entryId && s.judgeId === j.id));
@@ -47,6 +86,10 @@ export function reinstateGap(board: Board, entry: Entry): string | null {
     if (round.cutEntryIds && inPool(round) && !round.cutEntryIds.includes(entry.id)) return `The ${round.name} cut was confirmed without ${entry.name}.`;
   }
   for (const round of judgingOrder(board.rounds)) {
+    // Signed off while they were withdrawn: its sheet ranks them out, under its judges' signatures (see asSigned).
+    if (inPool(round) && round.signedOffAt && entry.withdrawnAt && Date.parse(entry.withdrawnAt) < Date.parse(round.signedOffAt)) {
+      return `${roundLabel(board.rounds, round)} was signed off while ${entry.name} was withdrawn.`;
+    }
     if (!inPool(round) || scoredIn(board, round, entry.id)) continue;
     const name = roundLabel(board.rounds, round);
     if (round.signedOffAt || round.deliberationStartedAt) return `${name} went ahead without ${entry.name}'s scores.`;

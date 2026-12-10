@@ -1,13 +1,16 @@
 import "server-only";
 import { headers } from "next/headers";
 import { isUuid, newPairingCode } from "./codes";
-import { getDevice, toSessionState } from "./data";
+import { findJudgeIdByCode, getDevice, toSessionState } from "./data";
 import { deviceLabel } from "./device-label";
 import { pausedPageant } from "./lifecycle";
 import { judgeSession, startJudgeSession } from "./session";
+import { clientAddress, countedTry, LIMITS, TOO_MANY } from "./sign-in-limits";
 import { db } from "./supabase/server";
 
 const MAX_PENDING_PER_JUDGE = 5;
+/** The least time between a judge's new device requests. */
+const NEW_DEVICE_GAP_MS = 5_000;
 
 /** Tell open screens (the organizer's, the judge's) that this judge's devices changed. The device rows stay private. */
 export async function touchJudge(judgeId: string) {
@@ -63,6 +66,12 @@ export async function signInJudgeDevice(judgeId: string): Promise<{ error: strin
     await touchJudge(current.judgeId);
   }
 
+  // One new request at a time per judge: a browser asking again and again (a script with a revoked device's cookie, say)
+  // would otherwise ask the organizer's screens to reload with every one.
+  const { data: newest } = await db().from("judge_devices").select("created_at").eq("judge_id", judgeId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const lastAsked = (newest as { created_at: string } | null)?.created_at;
+  if (lastAsked && Date.now() - Date.parse(lastAsked) < NEW_DEVICE_GAP_MS) return { error: "Wait a few seconds, then try again." };
+
   const { data, error } = await db()
     .from("judge_devices")
     .insert({ judge_id: judgeId, pairing_code: newPairingCode(), label: deviceLabel((await headers()).get("user-agent")) })
@@ -73,7 +82,8 @@ export async function signInJudgeDevice(judgeId: string): Promise<{ error: strin
   }
   await startJudgeSession(judgeId, (data as { id: string }).id);
 
-  // A QR code passed around shouldn't bury the organizer in requests: keep only the newest few waiting.
+  // A QR code passed around shouldn't bury the organizer in requests: keep only the newest few waiting. The rest go,
+  // rather than piling up as turned away: their browsers are asked for the code again.
   const { data: pending } = await db()
     .from("judge_devices")
     .select("id")
@@ -81,7 +91,7 @@ export async function signInJudgeDevice(judgeId: string): Promise<{ error: strin
     .eq("status", "pending")
     .order("created_at", { ascending: false });
   const stale = (pending as { id: string }[] | null)?.slice(MAX_PENDING_PER_JUDGE).map((d) => d.id) ?? [];
-  if (stale.length) await db().from("judge_devices").update({ status: "revoked", decided_at: new Date().toISOString() }).in("id", stale);
+  if (stale.length) await db().from("judge_devices").delete().in("id", stale).eq("status", "pending");
 
   await touchJudge(judgeId);
   return null;
@@ -92,4 +102,21 @@ export async function approvedDevice(judgeId: string, deviceId: string | null): 
   if (!deviceId) return false;
   const device = await getDevice(deviceId);
   return !!device && device.judgeId === judgeId && device.status === "approved";
+}
+
+/**
+ * The judge a typed code (or a judge link's) belongs to: null when none, TOO_MANY when this address has guessed too
+ * often (see sign-in-limits). A browser already signed in as that judge isn't held to its address's limit: a pause
+ * signs every device out, and a judge signing in again mid-show isn't kept out by someone guessing on the same Wi-Fi.
+ * A guess for any other judge is counted as before, so this lets no one guess more.
+ */
+export async function judgeForCode(code: string): Promise<string | null | typeof TOO_MANY> {
+  const session = await judgeSession();
+  const found = session ? await findJudgeIdByCode(code) : undefined;
+  if (found && found === session?.judgeId) return found;
+  const counted = await countedTry([[`judge-ip:${await clientAddress()}`, LIMITS.judgeAddress]]);
+  if (!counted) return TOO_MANY;
+  const judgeId = found !== undefined ? found : await findJudgeIdByCode(code);
+  if (judgeId) await counted.succeeded();
+  return judgeId;
 }

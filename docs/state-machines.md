@@ -87,13 +87,13 @@ Pass the segment (`editable(activity, part, "proper")`) for a pageant's pageant 
 - **pending:** signed in with the code and waiting.
 - **approved:** the one device that scores.
 - **revoked:** signed out, turned away or replaced. It's final.
-- **gone:** the row is deleted by a reset or an archive.
+- **gone:** the row is deleted by a reset or an archive, or (a request waiting) when it's older than the judge's newest five waiting.
 
 | Move | Where | Guards |
 |------|-------|--------|
-| → pending | `devices.ts` on sign-in | rate-limited |
+| → pending | `devices.ts` on sign-in | **S** failed codes counted per device (`judgeForCode`); a new request at most every 5 s per judge (`NEW_DEVICE_GAP_MS`); the newest five waiting are kept, older ones deleted |
 | pending → approved | `approveDevice` | **S** `canApprove`: only a waiting device, and only while it's still waiting. **D** one approved device per judge (unique index) |
-| → revoked | `revokeDevice`, the judge signing out, a newer approval | |
+| → revoked | `revokeDevice`, the judge signing out, a newer approval | **S** `leavePortal` changes only a device not already revoked |
 | → gone | `resetScores` (after the move to draft), `archiveActivity`, `sign_out_on_archive` | |
 
 ## 6. Score correction
@@ -116,7 +116,7 @@ Pass the segment (`editable(activity, part, "proper")`) for a pageant's pageant 
 
 ## 7. Scoring window and timer
 
-**Lives in:** `scoring_closes_at`, `current_entry_id`, `previous_entry_id`, `entry_shown_at`.
+**Lives in:** `scoring_closes_at`, `current_entry_id`, `previous_entry_id`, `previous_round_id`, `previous_closes_at`, `entry_shown_at` (the `previous_*` columns are set by `note_entry_shown`, migration 049).
 
 **Phases** (`timerPhase`):
 - open
@@ -125,7 +125,8 @@ Pass the segment (`editable(activity, part, "proper")`) for a pageant's pageant 
 
 **Guards:**
 - **S** `submitScore` with `scoreWindowOpen`, `SUBMIT_GRACE_MS`; at a sub-activity's own pace, any candidate in its pool (`roundPool`), and no one else.
-- A pageant's score goes in the sub-activity the judge's screen sent (`pageantScoreRound`): the candidate on screen in the one on screen, or the one moved on from (for `LATE_SCORE_MS`) in the one it was given in, never one judges were moved to meanwhile. A score still on its way as the screen switches sub-activity goes all the same, to the one it was given in.
+- A pageant's score goes in the sub-activity the judge's screen sent (`pageantScoreRound`): the candidate on screen in the one on screen, or the one moved on from (for `LATE_SCORE_MS`) in the one it was given in, never one judges were moved to meanwhile, nor any other the screen names (`previous_round_id`). A score still on its way as the screen switches sub-activity goes all the same, to the one it was given in.
+- A score for the entry moved on from keeps that entry's own timer (`lateAfterTimer`, `previous_closes_at`): one its timer turned away isn't let in by the move.
 - **D** `check_score` (only while live).
 - A score sent again after it was saved counts as saved even if the window has closed since, in a pageant too.
 
@@ -166,7 +167,7 @@ A confirmed score goes at once, with no undo. The server allows for one still on
 - answered
 - cancelled
 
-A call is answered only while it's open, never once cancelled. One open call per judge (**D**).
+A call is answered only while it's open, never once cancelled. One open call per judge (**D**). A new call at most every 5 s per judge (**S** `requestAssistance`), so asking and taking it back can't keep every screen reloading.
 
 ## 11. Admin session
 
@@ -178,6 +179,8 @@ A call is answered only while it's open, never once cancelled. One open call per
 - ended or expired
 
 **Signing out** isn't allowed while an activity is running or has judges waiting (`accountInUse`).
+
+**The password again** (`confirmPassword`, `step-up.ts`, counted per account) before what can't be undone: ending a session, moving or pausing a segment, signing off, deliberating again, resetting, archiving, deleting an activity, handing one to an organizer, and the super admin's deleting an organizer or setting their password.
 
 **Trade-off:** a database error while checking the session lets it through, so a blip doesn't sign the desk out mid-show.
 
@@ -252,7 +255,9 @@ The forms read **"gone"** from the result's `code: "draft-gone"`, not from its w
 
 **Moves:**
 - `withdrawEntry`: an entry (or candidate) that can't go on, with the organizer's reason. Only while judging is live, not while it's on judges' screens, and in a pageant not while a sub-activity is being deliberated nor once the final placements are confirmed (`withdrawGap`). Before the session starts an entry is removed instead. Sent again, it changes nothing.
-- `reinstateEntry`: only while judging is live and, in a pageant, while nothing went ahead without them: a confirmed cut they were up for, a sub-activity signed off or under deliberation without their scores, the end of the preliminary without them (`reinstateGap`).
+- `reinstateEntry`: only while judging is live and, in a pageant, while nothing went ahead without them: a confirmed cut they were up for, a sub-activity signed off or under deliberation without their scores, a sub-activity signed off while they were withdrawn, the end of the preliminary without them (`reinstateGap`).
+
+A sub-activity signed off before a candidate withdrew keeps them on its sheets as they were when it was signed (`asSigned`): its judges' signatures stay with what they signed, and so does its report ID. The report ID of any sheet with a withdrawn entry says which (`reportId`).
 
 From then on it isn't ranked anywhere (`rankEntries`, `standingsBy`: last, no average or total), waited for (`scoreProgress`, `roundProgress`: so a cut, a segment's end, a deliberation and the results go ahead without it) or judged (`showColumns`, `entryNeighbors` pass it over; judges' screens leave it out). A cut takes the next best instead (`cutPlan`). The scores it had stay on record. The audience sees it as withdrawn, never the reason.
 
@@ -262,3 +267,4 @@ From then on it isn't ranked anywhere (`rankEntries`, `standingsBy`: last, no av
 | An event's deliberation doesn't wait for a withdrawn entry's scores | **D** `check_deliberation`; **S** `scoreProgress` |
 | Withdrawn or reinstated only when it can't undo what's decided | **S** `withdrawGap`, `reinstateGap` |
 | The reason stays the organizer's | **S** `loadPublicBoard` |
+| Names and details don't change under judges' signatures: not in an event's deliberation once a judge has signed, nor in a pageant for a candidate ranked by a sub-activity being deliberated or signed off | **S** `relabelGap` (`renameEntry`, `setEntryFields`) |

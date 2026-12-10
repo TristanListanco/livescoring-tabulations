@@ -7,8 +7,8 @@ import { isUuid, normalizeCode } from "./codes";
 import { codeLookup, openCode, sealCode, vaultReady } from "./code-vault";
 import { log } from "./log";
 import { nameParts } from "./names";
-import { readAll } from "./read-all";
-import { roundReleased } from "./pageant";
+import { countFirst, readAll } from "./read-all";
+import { publicRounds, withheldRounds } from "./pageant";
 import { withheldScores } from "./scoring";
 import { toLedFinish, toLedFont, toLedTheme } from "./led-style";
 import { db, ORGANIZER_BUCKET, photoUrl } from "./supabase/server";
@@ -56,6 +56,9 @@ export type ActivityRow = {
   /** Migration 028. */
   previous_entry_id?: string | null;
   entry_shown_at?: string | null;
+  /** Migration 049. */
+  previous_round_id?: string | null;
+  previous_closes_at?: string | null;
   scoring_mode?: string;
   criteria?: unknown;
   criteria_display?: string;
@@ -190,6 +193,8 @@ export function toActivity(row: ActivityRow): Activity {
     currentEntryId: row.current_entry_id ?? null,
     previousEntryId: row.previous_entry_id ?? null,
     entryShownAt: row.entry_shown_at ?? null,
+    previousRoundId: row.previous_round_id,
+    previousClosesAt: row.previous_closes_at,
     scoringMode: row.scoring_mode === "criteria" ? "criteria" : "simple",
     criteria: toCriteria(row.criteria),
     criteriaDisplay: row.criteria_display === "ten" ? "ten" : "percent",
@@ -576,7 +581,7 @@ function boardRows(activityId: string) {
     db().from("judges").select("*").eq("activity_id", activityId).order("position").order("created_at"),
     db().from("entries").select("*").eq("activity_id", activityId).order("position").order("created_at"),
     // A big pageant has more scores than one read returns: they come a page at a time, oldest first.
-    readAll((from, to) => db().from("scores").select("*", { count: "exact" }).eq("activity_id", activityId).order("created_at").order("id").range(from, to)),
+    readAll((from, to) => db().from("scores").select("*", { count: countFirst(from) }).eq("activity_id", activityId).order("created_at").order("id").range(from, to)),
     db().from("rounds").select("*").eq("activity_id", activityId).order("position").order("created_at"),
     // An event's broken ties (migration 026). Missing before it, when there's nowhere to keep them.
     db().from("tie_breaks").select("tie_key, entry_ids, reason, judge_id, created_at").eq("activity_id", activityId),
@@ -611,7 +616,7 @@ export const getBoard = cache(async (id: string): Promise<Board | null> => {
 
 /**
  * A board for the organizer: with a pageant's deductions, which only the desk, the results PDFs and the organizer's
- * actions see. Judges' screens and the public pages use getBoard and getPublicBoard, without them.
+ * actions see. Judges' screens and the public pages use getBoard and getLiveBoard, without them.
  */
 export const getAdminBoard = cache(async (id: string): Promise<Board | null> => {
   // The deductions are read alongside the board, not after it (an event has none; before migration 015, no table).
@@ -643,7 +648,7 @@ async function readBreakdowns(board: Board): Promise<Board> {
   const { data, error } = await readAll((from, to) =>
     db()
       .from("scores")
-      .select(pageant ? "entry_id, judge_id, round_id, breakdown" : "entry_id, judge_id, breakdown", { count: "exact" })
+      .select(pageant ? "entry_id, judge_id, round_id, breakdown" : "entry_id, judge_id, breakdown", { count: countFirst(from) })
       .eq("activity_id", board.activity.id)
       .order("created_at")
       .order("id")
@@ -679,7 +684,7 @@ export async function getActivityNotes(activityId: string): Promise<JudgeNote[] 
   const { data, error } = await readAll((from, to) =>
     db()
       .from("judge_notes")
-      .select("judge_id, entry_id, body, updated_at", { count: "exact" })
+      .select("judge_id, entry_id, body, updated_at", { count: countFirst(from) })
       .eq("activity_id", activityId)
       .order("judge_id")
       .order("entry_id")
@@ -804,9 +809,21 @@ export async function getOwnBreakdown(judgeId: string, entryId: string, roundId:
  * 019), so judges aren't offered corrections.
  */
 export async function getCorrections(activityId: string): Promise<Correction[] | null> {
+  // A page at a time, as scores are: one read stops at Supabase's Max rows without a word, and a correction left out
+  // could never be voted on, nor hold up a cut while it waits.
   const [corrections, votes] = await Promise.all([
-    db().from("score_corrections").select("*").eq("activity_id", activityId).order("created_at"),
-    db().from("correction_votes").select("correction_id, judge_id, agree").eq("activity_id", activityId),
+    readAll((from, to) =>
+      db().from("score_corrections").select("*", { count: countFirst(from) }).eq("activity_id", activityId).order("created_at").order("id").range(from, to),
+    ),
+    readAll((from, to) =>
+      db()
+        .from("correction_votes")
+        .select("correction_id, judge_id, agree", { count: countFirst(from) })
+        .eq("activity_id", activityId)
+        .order("correction_id")
+        .order("judge_id")
+        .range(from, to),
+    ),
   ]);
   if (corrections.error || votes.error) return null;
   const votesOf = new Map<string, Correction["votes"]>();
@@ -877,23 +894,11 @@ async function loadPublicBoard(publicId: string): Promise<Board | null> {
   // Scores are held back on the server, so they never reach the audience's screens before they're released: only
   // which judge has scored which entry does. A pageant holds back each sub-activity (or part) that deliberates, until
   // it's signed off (see roundReleased).
-  if (board.activity.kind === "pageant") {
-    const held = new Set(board.rounds.filter((r) => !roundReleased(r)).map((r) => r.id));
-    const isHeld = (s: Score) => s.roundId != null && held.has(s.roundId);
-    if (!board.scores.some(isHeld)) return { ...board, activity, judges, organizer };
-    const { scored } = withheldScores({ ...board, scores: board.scores.filter(isHeld) });
-    return { ...board, activity, judges, organizer, scores: board.scores.filter((s) => !isHeld(s)), scored };
-  }
+  if (board.activity.kind === "pageant") return { ...withheldRounds(board), activity, judges, organizer, rounds: publicRounds(board.rounds) };
   if (resultsReleased(board.activity)) return { ...board, activity, judges, organizer };
   // A broken tie says which entries were level: that waits for the results too.
   return { ...withheldScores(board), activity, judges, organizer, tieBreaks: [] };
 }
-
-/** An activity by its public link, read fresh: for the LED wall, which is on air and follows every change at once. */
-export const getPublicBoard = cache(async (publicId: string): Promise<Board | null> => {
-  await connection();
-  return isPublicId(publicId) ? loadPublicBoard(publicId) : null;
-});
 
 /**
  * The activity behind a public link, for checking a results sheet against it (see checkSheet): archived ones too, since
@@ -932,19 +937,17 @@ export async function activityChangedAt(activityId: string): Promise<string | nu
 }
 
 /**
- * When the activity behind a public link last changed (activity_changes, kept up to date by triggers on everything that
- * shows), or "none" before its first change. One row, read by its key.
+ * When an activity last changed (activity_changes, kept up to date by triggers on everything that shows), or "none"
+ * before its first change. One row, read by its key.
  */
-async function liveBoardVersion(publicId: string): Promise<string> {
-  const activityId = await activityIdFor(publicId);
-  if (!activityId) return "none";
+async function liveBoardVersion(activityId: string): Promise<string> {
   const { data } = await db().from("activity_changes").select("changed_at").eq("activity_id", activityId).maybeSingle();
   return (data as { changed_at: string } | null)?.changed_at ?? "none";
 }
 
 /**
- * The public live results, cached and shared by everyone watching: a crowd of phones refreshing after a score costs
- * one database read, not one each. The cache is keyed by when the activity last changed, so a page asked for after a
+ * The public live results and the LED wall, cached and shared by everyone watching: a crowd of phones (or LED walls)
+ * refreshing after a score costs one database read, not one each. The cache is keyed by when the activity last changed, so a page asked for after a
  * change only ever comes from an entry made after it: never the board from before, even when the change reached the
  * database before its action cleared the cache (an action that writes several times, or a slow reply), when a phone
  * that noticed the change in between would otherwise have kept the old board until the next change. Each action also
@@ -953,7 +956,10 @@ async function liveBoardVersion(publicId: string): Promise<string> {
 export const getLiveBoard = cache(async (publicId: string): Promise<Board | null> => {
   await connection();
   if (!isPublicId(publicId)) return null;
-  const version = await liveBoardVersion(publicId);
+  // A link that isn't an activity's: nothing more is cached for it.
+  const activityId = await activityIdFor(publicId);
+  if (!activityId) return null;
+  const version = await liveBoardVersion(activityId);
   return unstable_cache(() => loadPublicBoard(publicId), ["live-board", publicId, version], {
     tags: [LIVE_BOARD_TAG, liveBoardTag(publicId)],
     revalidate: 15,
@@ -1075,14 +1081,17 @@ export async function getDevice(deviceId: string): Promise<JudgeDevice | null> {
  */
 export async function listActivityDevices(activityId: string): Promise<JudgeDevice[]> {
   if (!isUuid(activityId)) return [];
-  const { data, error } = await db()
-    .from("judge_devices")
-    .select(`${DEVICE_COLUMNS}, judges!inner(activity_id)`)
-    .eq("judges.activity_id", activityId)
-    .order("created_at", { ascending: false })
-    .limit(500);
-  if (error) return [];
-  return (data as unknown as DeviceRow[]).map(toDevice);
+  // Approved and waiting in full (a few per judge at most), and only the newest turned away: however many those are,
+  // they never push a judge's approved device off the list the start checks.
+  const devices = (live: boolean) => {
+    const query = db().from("judge_devices").select(`${DEVICE_COLUMNS}, judges!inner(activity_id)`).eq("judges.activity_id", activityId);
+    return (live ? query.neq("status", "revoked") : query.eq("status", "revoked").limit(100)).order("created_at", { ascending: false });
+  };
+  const [current, revoked] = await Promise.all([devices(true), devices(false)]);
+  if (current.error || revoked.error) return [];
+  return [...(current.data as unknown as DeviceRow[]), ...(revoked.data as unknown as DeviceRow[])]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map(toDevice);
 }
 
 export async function listDevices(judgeIds: string[]): Promise<JudgeDevice[]> {

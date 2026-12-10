@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
-import { findJudgeIdByCode, getDevice } from "@/lib/data";
-import { approvedDevice } from "@/lib/devices";
+import { getDevice } from "@/lib/data";
+import { approvedDevice, judgeForCode } from "@/lib/devices";
 import { judgeSession } from "@/lib/session";
-import { clientAddress, LIMITS, recordFailure, tooManyFailures } from "@/lib/sign-in-limits";
+import { TOO_MANY } from "@/lib/sign-in-limits";
 import { traced } from "@/lib/observe";
 
 /**
@@ -16,13 +16,9 @@ export const GET = traced("GET /judge/join/[code]", async function GET(_request:
   const code = (await params).code.slice(0, 32);
   // Relative redirects: building absolute URLs from request.url yields the server's bind
   // address (e.g. 0.0.0.0), which phones on the venue Wi-Fi can't reach.
-  const address = `judge-ip:${await clientAddress()}`;
-  if (await tooManyFailures([[address, LIMITS.judgeAddress]])) redirect(`/judge?code=${encodeURIComponent(code)}&limited=1`);
-  const judgeId = await findJudgeIdByCode(code);
-  if (!judgeId) {
-    await recordFailure([address]);
-    redirect(`/judge?code=${encodeURIComponent(code)}&invalid=1`);
-  }
+  const judgeId = await judgeForCode(code);
+  if (judgeId === TOO_MANY) redirect(`/judge?code=${encodeURIComponent(code)}&limited=1`);
+  if (!judgeId) redirect(`/judge?code=${encodeURIComponent(code)}&invalid=1`);
   const current = await judgeSession();
   // Already this judge's device (waiting or approved): nothing to ask again.
   if (current?.judgeId === judgeId && current.deviceId) {

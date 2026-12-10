@@ -9,6 +9,7 @@ import { pdfDrawnOn, renderJudgeSheetsPdf, renderNotesPdf, renderResultsPdf, ren
 import type { ReportOrganizer, StandingsSheet } from "./results-pdf";
 import { judgeScoresTable, renderCsv, resultsTable, standingsTable, type CsvTable } from "./results-csv";
 import { scoreProgress } from "./scoring";
+import { asSigned, signedOffOf } from "./withdrawn";
 import { PRELIMINARY, type Activity, type Board, type Deduction, type Round, type Signatory } from "./types";
 
 /**
@@ -105,6 +106,8 @@ function pageantSheet(board: Board, search: URLSearchParams, corrections: Correc
     // One that deliberates is official once it's signed off, with its judges' signatures on it.
     const judged = partsOf(board.rounds, round.id).length ? partsOf(board.rounds, round.id) : [round];
     if (judged.some((r) => !roundReleased(r))) return notYet(`${label} results are ready once its deliberation is signed off.`);
+    // Signed off, its sheets stay as its judges signed them: a candidate withdrawn since is ranked as they were then.
+    board = asSigned(board, signedOffOf(judged));
     const signed = async () => (round.liveScoring ? null : ((await getRoundSignatures(round.id))?.signatures ?? null));
 
     // A sub-activity in parts: each judge's sheets for every part, in one PDF (its standings' report ID).

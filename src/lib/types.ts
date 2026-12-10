@@ -181,6 +181,13 @@ export type Activity = {
    */
   previousEntryId: string | null;
   entryShownAt: string | null;
+  /**
+   * The sub-activity on screen, and when its scoring closed, as judges were moved on from previousEntryId (migration
+   * 049): a late score counts only in that sub-activity, and only if it was given in time. Undefined on a database
+   * without the migration, where the entry alone decides, as before.
+   */
+  previousRoundId: string | null | undefined;
+  previousClosesAt: string | null | undefined;
   /** Pageant: the preliminary segment's share of the overall score, in percent. Pageant proper gets the rest. */
   preliminaryWeight: number;
   /** Pageant: the sub-activity being judged now. */

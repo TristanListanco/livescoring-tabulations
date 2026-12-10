@@ -1,7 +1,7 @@
 import { editable, segmentPhase } from "./lifecycle";
 import { listNames } from "./names";
 import { isWithdrawn } from "./scoring";
-import { roundAtOwnPace, roundDeliberating, roundPool } from "./pageant";
+import { roundAtOwnPace, roundDeliberating, roundPool, SUBMIT_GRACE_MS } from "./pageant";
 import type { Activity, Board, Entry, Judge, JudgeDevice, Round } from "./types";
 
 /**
@@ -70,6 +70,16 @@ export function scoreWindowOpen(
 }
 
 /**
+ * Whether a score for the entry judges were moved on from comes after that entry's own scoring had closed (its timer,
+ * and the few seconds a score can take to arrive): turned away, as it would have been before the move. The timer on
+ * screen since is the next entry's. Never when no timer ran, or on a database without migration 049.
+ */
+export function lateAfterTimer(activity: Pick<Activity, "currentEntryId" | "previousEntryId" | "previousClosesAt">, entryId: string, now: number): boolean {
+  if (activity.currentEntryId === entryId || activity.previousEntryId !== entryId || !activity.previousClosesAt) return false;
+  return now > Date.parse(activity.previousClosesAt) + SUBMIT_GRACE_MS;
+}
+
+/**
  * The sub-activity (or part) a judge's pageant score goes in: the one it was given in, as their screen sends it
  * (`sentRoundId`), or why it's turned away. In the one on screen, the candidate on screen; at its own pace, any candidate
  * (the caller checks the pool). A score confirmed just before the organizer moved on, to the next candidate or to another
@@ -78,7 +88,7 @@ export function scoreWindowOpen(
  * candidate by candidate is on screen with each of its parts, so a judge scores the candidate shown in any of them.
  */
 export function pageantScoreRound(
-  activity: Pick<Activity, "currentRoundId" | "currentEntryId" | "previousEntryId" | "entryShownAt" | "liveScoring" | "independentScoring">,
+  activity: Pick<Activity, "currentRoundId" | "currentEntryId" | "previousEntryId" | "previousRoundId" | "entryShownAt" | "liveScoring" | "independentScoring">,
   rounds: Round[],
   sentRoundId: string | null | undefined,
   entryId: string,
@@ -96,8 +106,13 @@ export function pageantScoreRound(
   if (roundAtOwnPace(round)) return { round, onScreen };
   const movedOn = { error: "The organizer has moved to another candidate. Score the one on your screen." };
   if (!sentRoundId) return activity.currentEntryId === entryId ? { round, onScreen } : movedOn;
-  // The candidate on screen is the sub-activity on screen's: in another, only the one moved on from.
-  return scoreWindowOpen(onScreen ? activity : { ...activity, currentEntryId: null }, entryId, now) ? { round, onScreen } : movedOn;
+  // The candidate on screen is the sub-activity on screen's.
+  if (onScreen && activity.currentEntryId === entryId) return { round, onScreen };
+  // The one moved on from, only in the sub-activity it was shown in (or a part of it). Before migration 049, which
+  // records it, any.
+  const shownIn = activity.previousRoundId;
+  if (shownIn !== undefined && round.id !== shownIn && round.parentId !== shownIn) return movedOn;
+  return scoreWindowOpen({ ...activity, currentEntryId: null }, entryId, now) ? { round, onScreen } : movedOn;
 }
 
 /**

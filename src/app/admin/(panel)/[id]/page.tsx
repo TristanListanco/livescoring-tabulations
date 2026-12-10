@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { correctionView, withoutValues } from "@/lib/corrections";
+import { correctionView, withoutValues, type Correction } from "@/lib/corrections";
 import { activityChangedAt, getActivityAccessCodes, getActivityNotes, getActivitySignatories, getAdminBoard, getBoard, getCorrections, getEntryDetails, getRoundSignatures, getSignatures, listActivityDevices, listAdmins, resultsReleased, withEntryDetails } from "@/lib/data";
 import { deliberationResults } from "@/lib/deliberation";
 import { chairMovesEntries, judgesLocked, startReady } from "@/lib/judging";
 import { testToolsAllowed } from "@/lib/environment";
 import { siteOrigin } from "@/lib/origin";
 import { qrSvg } from "@/lib/qr";
-import { deliberatingRound, expectedScores, programProgress } from "@/lib/pageant";
+import { deliberatingRound, expectedScores, programProgress, roundReleased, withheldRounds } from "@/lib/pageant";
 import { scoreProgress, withheldScores } from "@/lib/scoring";
 import { canManageActivity, currentAdmin, requireAdmin, type AdminSession } from "@/lib/session";
 import type { Board } from "@/lib/types";
@@ -121,7 +121,11 @@ export default async function ActivityPage({ params, searchParams }: PageProps<"
   // show. The desk gets which judge has scored which entry, corrections without the scores, and what the deliberation
   // needs (its ties, then the signed results) worked out here.
   const held = !resultsReleased(activity);
-  const deskBoard = held ? withheldScores(board) : board;
+  // A pageant holds back each sub-activity that deliberates, until it's signed off, from the desk as from the audience:
+  // the desk gets which judge has scored which candidate in it, and its corrections without the scores.
+  const deskBoard = held ? withheldScores(board) : pageant ? withheldRounds(board) : board;
+  const heldRound = (roundId: string | null) => pageant && !!roundId && !board.rounds.some((r) => r.id === roundId && roundReleased(r));
+  const deskCorrection = (c: Correction) => (held || heldRound(c.roundId) ? withoutValues(correctionView(board, c)) : correctionView(board, c));
 
   const scoredBy = new Map<string, number>();
   const scoredFor = new Map<string, number>();
@@ -235,7 +239,7 @@ export default async function ActivityPage({ params, searchParams }: PageProps<"
               progress={progress}
               liveUrl={liveUrl}
               liveQr={liveQr}
-              corrections={corrections?.map((c) => (held ? withoutValues(correctionView(board, c)) : correctionView(board, c))) ?? []}
+              corrections={corrections?.map(deskCorrection) ?? []}
               deliberation={activity.sessionState === "deliberation" ? deliberationResults(board, signatures) : undefined}
               archived={archived}
               hasNotes={(notes?.length ?? 0) > 0}
@@ -255,7 +259,7 @@ export default async function ActivityPage({ params, searchParams }: PageProps<"
               details={entryDetails}
             />
           )}
-          {tab === "segments" && pageant && <SegmentsTab board={board} />}
+          {tab === "segments" && pageant && <SegmentsTab board={deskBoard} />}
           {tab === "led" && <LedTab board={await withEntryDetails(deskBoard)} ledUrl={ledUrl} />}
           {tab === "settings" && !archived && (
             <SettingsTab

@@ -5,19 +5,19 @@ import { changed } from "@/lib/live-cache";
 import { redirect } from "next/navigation";
 import { applyOwnCorrection, settleCorrection } from "@/lib/correction-settle";
 import { cleanReason, correctionVoters } from "@/lib/corrections";
-import { findJudgeIdByCode, getActivity, getBoard, getCorrections, getJudgeContext, getJudgeSeat, getRoundSignatures, getRounds, getSignatures } from "@/lib/data";
+import { getActivity, getAdminBoard, getBoard, getCorrections, getJudgeContext, getJudgeSeat, getRoundSignatures, getRounds, getSignatures } from "@/lib/data";
 import { cleanSignature } from "@/lib/deliberation";
 import { beginDeliberation, DELIBERATION_HINT } from "@/lib/deliberation-server";
 import { isUuid } from "@/lib/codes";
-import { signInJudgeDevice, touchJudge } from "@/lib/devices";
-import { asShown, atOwnPace, chairMovesEntries, eventTimer, pageantScoreRound, scoreWindowOpen, showColumns } from "@/lib/judging";
+import { judgeForCode, signInJudgeDevice, touchJudge } from "@/lib/devices";
+import { asShown, atOwnPace, chairMovesEntries, eventTimer, lateAfterTimer, pageantScoreRound, scoreWindowOpen, showColumns } from "@/lib/judging";
 import { byCandidate, cutChair, cutPlan, cutResult, onPanel, roundAtOwnPace, roundPool, segmentClosed, showingBoard, stillToScore, SUBMIT_GRACE_MS, unitOf, withRoundRules } from "@/lib/pageant";
 import { cleanNote } from "@/lib/notes";
 import { formatScore, isWithdrawn, parseBreakdown, parseScore, rankEntries } from "@/lib/scoring";
 import { listNames } from "@/lib/names";
 import { ordinal, tieBrokenBy, tieKey, tieStep, tiesIn, unbrokenTies, type BrokenTie } from "@/lib/ties";
 import { endJudgeSession, judgeSession } from "@/lib/session";
-import { clientAddress, LIMITS, recordFailure, TOO_MANY, tooManyFailures } from "@/lib/sign-in-limits";
+import { TOO_MANY } from "@/lib/sign-in-limits";
 import { db } from "@/lib/supabase/server";
 import type { ActionResult, Activity, Judge } from "@/lib/types";
 import { traced } from "@/lib/observe";
@@ -26,6 +26,8 @@ import { log } from "@/lib/log";
 export type CodeState = { error?: string; code?: string };
 
 const NOT_APPROVED = "This device isn't approved. Ask the organizer.";
+/** How many corrections a judge can ask for on one score, taken back or not: plenty for honest second thoughts. */
+const MAX_CORRECTIONS_PER_SCORE = 10;
 
 /**
  * The signed-in judge on their approved device, with their activity: what every judge action checks first, read in
@@ -44,14 +46,9 @@ async function seat(notApproved = NOT_APPROVED): Promise<{ judge: Judge; activit
 export const enterCode = traced("enterCode", async function enterCode(_prev: CodeState, formData: FormData): Promise<CodeState> {
   const code = String(formData.get("code") ?? "").slice(0, 32);
   if (await signInByBot("judge")) return { error: BOT_REFUSED, code };
-  // Guessing codes is limited per network address (see sign-in-limits).
-  const address = `judge-ip:${await clientAddress()}`;
-  if (await tooManyFailures([[address, LIMITS.judgeAddress]])) return { error: TOO_MANY, code };
-  const judgeId = await findJudgeIdByCode(code);
-  if (!judgeId) {
-    await recordFailure([address]);
-    return { error: "That code doesn't match any judge. Check it with the organizer.", code };
-  }
+  const judgeId = await judgeForCode(code);
+  if (judgeId === TOO_MANY) return { error: TOO_MANY, code };
+  if (!judgeId) return { error: "That code doesn't match any judge. Check it with the organizer.", code };
   const failed = await signInJudgeDevice(judgeId);
   if (failed) return { error: failed.error, code };
   redirect("/judge/score");
@@ -69,6 +66,8 @@ async function signedInJudge(): Promise<{ judgeId: string; activityId: string } 
 }
 
 const NEEDS_HELP_UPDATE = "Asking for help needs a database update. Wave to the organizer instead.";
+/** The least time between a judge's calls for help. */
+const ASSIST_GAP_MS = 5_000;
 
 /**
  * Assist me: the organizer is alerted wherever they are in the admin panel (see AssistanceAlerts), and comes over. Asking
@@ -77,6 +76,18 @@ const NEEDS_HELP_UPDATE = "Asking for help needs a database update. Wave to the 
 export const requestAssistance = traced("requestAssistance", async function requestAssistance(): Promise<ActionResult> {
   const judge = await signedInJudge();
   if (!judge) return { ok: false, error: "Your session has ended. Enter your code again." };
+  // A call already waiting is this one. Otherwise a few seconds between calls: asking and taking it back over and over
+  // would keep every screen reloading.
+  const { data: last } = await db()
+    .from("assistance_requests")
+    .select("created_at, answered_at, cancelled_at")
+    .eq("judge_id", judge.judgeId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const call = last as { created_at: string; answered_at: string | null; cancelled_at: string | null } | null;
+  if (call && !call.answered_at && !call.cancelled_at) return { ok: true };
+  if (call && Date.now() - Date.parse(call.created_at) < ASSIST_GAP_MS) return { ok: false, error: "You've just called. Wait a few seconds, then try again." };
   const { error } = await db().from("assistance_requests").insert({ activity_id: judge.activityId, judge_id: judge.judgeId });
   // One waiting call per judge (assistance_one_open_idx): this one's already in.
   if (error && error.code !== "23505") {
@@ -107,8 +118,14 @@ export const cancelAssistance = traced("cancelAssistance", async function cancel
 export const leavePortal = traced("leavePortal", async function leavePortal() {
   const session = await judgeSession();
   if (session?.deviceId && isUuid(session.deviceId)) {
-    await db().from("judge_devices").update({ status: "revoked", decided_at: new Date().toISOString() }).eq("id", session.deviceId).eq("judge_id", session.judgeId);
-    await touchJudge(session.judgeId);
+    // Only a device still signed in: a cookie kept after signing out changes nothing, and tells no screen to reload.
+    const { count } = await db()
+      .from("judge_devices")
+      .update({ status: "revoked", decided_at: new Date().toISOString() }, { count: "exact" })
+      .eq("id", session.deviceId)
+      .eq("judge_id", session.judgeId)
+      .neq("status", "revoked");
+    if (count) await touchJudge(session.judgeId);
   }
   await endJudgeSession();
   redirect("/judge");
@@ -250,6 +267,10 @@ export const submitScore = traced("submitScore", async function submitScore(entr
   if (eventTimer(activity) && activity.scoringClosesAt && now > Date.parse(activity.scoringClosesAt) + SUBMIT_GRACE_MS) {
     return refuse("Time's up, so scoring has closed for this entry. Ask the organizer to reopen it.");
   }
+  // The entry judges were just moved on from keeps its own timer: a score it turned away isn't let in by the move.
+  if (!pageant && !atOwnPace(activity) && lateAfterTimer(activity, entryId, now)) {
+    return refuse("Time's up, so scoring has closed for this entry. Ask the organizer to reopen it.");
+  }
 
   // A pageant scores in the sub-activity it was given in, with its rules, and only while its timer runs.
   let rules = activity;
@@ -271,6 +292,10 @@ export const submitScore = traced("submitScore", async function submitScore(entr
     }
     // The timer on screen is the candidate on screen's; a score confirmed before judges were moved on was in time.
     if (onScreen && activity.currentEntryId === entryId && round.timerSeconds && activity.scoringClosesAt && now > Date.parse(activity.scoringClosesAt) + SUBMIT_GRACE_MS) {
+      return refuse("Time's up, so scoring has closed for this candidate. Ask the organizer to reopen it.");
+    }
+    // The candidate moved on from keeps their own timer: a score it turned away isn't let in by the move.
+    if (!roundAtOwnPace(round) && lateAfterTimer(activity, entryId, now)) {
       return refuse("Time's up, so scoring has closed for this candidate. Ask the organizer to reopen it.");
     }
     rules = withRoundRules(activity, round);
@@ -462,6 +487,14 @@ export const requestCorrection = traced("requestCorrection", async function requ
     }
   }
 
+  // Asked and taken back over and over, one score's corrections would pile up for everyone reading the activity's: past
+  // a few, the organizer is asked instead.
+  const asked = db().from("score_corrections").select("id", { count: "exact", head: true }).eq("judge_id", context.judge.id).eq("entry_id", entryId);
+  const { count: askedBefore } = await (roundId ? asked.eq("round_id", roundId) : asked.is("round_id", null));
+  if ((askedBefore ?? 0) >= MAX_CORRECTIONS_PER_SCORE) {
+    return { ok: false, error: "You've asked to correct this score too many times. Ask the organizer." };
+  }
+
   const { data: made, error } = await db()
     .from("score_corrections")
     .insert({
@@ -564,7 +597,9 @@ export const breakCutTie = traced("breakCutTie", async function breakCutTie(roun
   const context = await seat();
   if ("error" in context) return context;
   if (!isUuid(roundId)) return NOT_A_CUT;
-  const board = await getBoard(context.activityId);
+  // With deductions, as confirmCut sees the cut: a tie they make is the chair's to break too. Only who's tied goes back
+  // to their screen, never a total.
+  const board = await getAdminBoard(context.activityId);
   const round = board?.rounds.find((r) => r.id === roundId);
   if (!board || board.activity.kind !== "pageant" || !round || round.cutSize === null) return NOT_A_CUT;
   if (cutChair(board, round)?.id !== context.judge.id) return { ok: false, error: "Only the chair of the board of judges breaks a tie at a cut." };

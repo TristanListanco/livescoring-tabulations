@@ -4,7 +4,7 @@ import { cutPlan, roundProgress, standings } from "./pageant";
 import { liveStandings, rankEntries, scoreProgress } from "./scoring";
 import { activityFixture, roundFixture } from "./test-fixtures";
 import { PRELIMINARY, type Board, type Entry, type Round, type Score } from "./types";
-import { reinstateGap, withdrawGap } from "./withdrawn";
+import { asSigned, reinstateGap, relabelGap, signedOffOf, withdrawGap } from "./withdrawn";
 
 const OUT = "2026-11-15T09:00:00Z";
 const entry = (id: string, position: number, withdrawnAt: string | null = null): Entry => ({ id, name: id, photoUrl: null, position, withdrawnAt });
@@ -105,5 +105,42 @@ describe("a withdrawn candidate in a pageant", () => {
     expect(reinstateGap({ ...missing, activity: { ...missing.activity, preliminaryEndedAt: OUT } }, candidates[2])).toBe(
       "The preliminary ended without C's scores in talent.",
     );
+  });
+  it("a signed-off sub-activity's sheet ranks a candidate withdrawn since as they were, and they can't come back to one signed while out", () => {
+    const signedAt = "2026-11-15T10:00:00Z";
+    const later = { ...candidates[0], withdrawnAt: "2026-11-15T11:00:00Z" };
+    const before = { ...candidates[0], withdrawnAt: "2026-11-15T09:30:00Z" };
+    const sheet = (e: Entry) => ({ ...board(), entries: [e, ...candidates.slice(1)] });
+    expect(asSigned(sheet(later), signedAt).entries[0].withdrawnAt).toBeNull();
+    expect(asSigned(sheet(before), signedAt).entries[0].withdrawnAt).toBe(before.withdrawnAt);
+    expect(asSigned(sheet(later), null).entries[0].withdrawnAt).toBe(later.withdrawnAt);
+    // Talent was signed off while A was out, with A's scores in: bringing A back would change its signed sheet.
+    const signedTalent = { ...talent, liveScoring: false, deliberationStartedAt: signedAt, signedOffAt: signedAt };
+    expect(reinstateGap({ ...board([signedTalent, swim]), entries: [before, ...candidates.slice(1)] }, before)).toBe("talent was signed off while A was withdrawn.");
+    expect(signedOffOf([signedTalent, { ...signedTalent, signedOffAt: "2026-11-15T12:00:00Z" }, talent])).toBe("2026-11-15T12:00:00Z");
+  });
+
+  it("keeps its name and details once a sub-activity ranking it is deliberated or signed", () => {
+    const deliberating = { ...talent, liveScoring: false, deliberationStartedAt: OUT };
+    expect(relabelGap(board(), "A", 0)).toBeNull();
+    expect(relabelGap(board([deliberating, swim]), "A", 0)).toBe("The judges are signing talent, so A can't change now.");
+    expect(relabelGap(board([deliberating, swim]), null, 0)).toBe("The judges are signing talent, so the candidates' details can't change now.");
+    expect(relabelGap(board([{ ...deliberating, signedOffAt: OUT }, swim]), "A", 0)).toBe("talent is signed off, so A can't change now.");
+  });
+});
+
+describe("an event's entries once judges have signed", () => {
+  const board = (sessionState: Board["activity"]["sessionState"]): Board => ({
+    activity: activityFixture({ sessionState }),
+    judges,
+    entries: [entry("A", 0), entry("B", 1)],
+    scores: [],
+    rounds: [],
+  });
+
+  it("keep their names once any judge has signed in the deliberation", () => {
+    expect(relabelGap(board("deliberation"), "A", 1)).toBe("The judges have signed, so A can't change now.");
+    expect(relabelGap(board("deliberation"), "A", 0)).toBeNull();
+    expect(relabelGap(board("live"), "A", 0)).toBeNull();
   });
 });

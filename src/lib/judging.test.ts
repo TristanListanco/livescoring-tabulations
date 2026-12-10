@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { entryNeighbors, eventTimer, judgesLocked, judgeView, LATE_SCORE_MS, pageantScoreRound, scoreWindowOpen, showColumns, showEntryColumns, signInGap, startReady } from "./judging";
+import { entryNeighbors, eventTimer, judgesLocked, judgeView, LATE_SCORE_MS, lateAfterTimer, pageantScoreRound, scoreWindowOpen, showColumns, showEntryColumns, signInGap, startReady } from "./judging";
+import { SUBMIT_GRACE_MS } from "./pageant";
 import { activityFixture, roundFixture } from "./test-fixtures";
 
 const entries = [
@@ -104,7 +105,7 @@ describe("pageantScoreRound", () => {
     const parts = [roundFixture({ id: "perf", segment: "preliminary", parentId: "talent" }), roundFixture({ id: "dress", segment: "preliminary", parentId: "talent", position: 1 })];
     const gown = roundFixture({ id: "gown", segment: "proper", name: "Gown", position: 1 });
     const list = [talent, ...parts, gown];
-    const shown = { currentRoundId: "talent", currentEntryId: "e1", previousEntryId: null, entryShownAt: null, liveScoring: true, independentScoring: false };
+    const shown = { currentRoundId: "talent", currentEntryId: "e1", previousEntryId: null, previousRoundId: null, entryShownAt: null, liveScoring: true, independentScoring: false };
     const got = (r: ReturnType<typeof pageantScoreRound>) => ("error" in r ? r.error : [r.round.id, r.onScreen]);
     expect(got(pageantScoreRound(shown, list, "perf", "e1", at))).toEqual(["perf", true]);
     expect(got(pageantScoreRound(shown, list, "dress", "e1", at))).toEqual(["dress", true]);
@@ -119,7 +120,7 @@ describe("pageantScoreRound", () => {
   const gown = roundFixture({ id: "gown", segment: "proper", name: "Gown", position: 1 });
   const rounds = [talent, gown];
   // Talent's Cora (e1) was on screen; the organizer has just shown Bea (e2).
-  const on = { currentRoundId: "talent", currentEntryId: "e2", previousEntryId: "e1", entryShownAt: new Date(movedAt).toISOString(), liveScoring: true, independentScoring: false };
+  const on = { currentRoundId: "talent", currentEntryId: "e2", previousEntryId: "e1", previousRoundId: "talent", entryShownAt: new Date(movedAt).toISOString(), liveScoring: true, independentScoring: false };
   const where = (r: ReturnType<typeof pageantScoreRound>) => ("error" in r ? r.error : r.round.id);
 
   it("goes in the sub-activity it was given in: the candidate on screen, or the one just moved on from", () => {
@@ -136,6 +137,15 @@ describe("pageantScoreRound", () => {
     const shown = { ...switched, currentEntryId: "e1", previousEntryId: null };
     expect(where(pageantScoreRound(shown, rounds, "talent", "e1", movedAt + 3_000))).toMatch(/moved to another candidate/);
     expect(where(pageantScoreRound(shown, rounds, "gown", "e1", movedAt + 3_000))).toBe("gown");
+  });
+
+  it("the candidate moved on from counts only in the sub-activity they were shown in, never one a screen names instead", () => {
+    const switched = { ...on, currentRoundId: "gown", currentEntryId: null };
+    expect(where(pageantScoreRound(switched, rounds, "gown", "e1", movedAt + 3_000))).toMatch(/moved to another candidate/);
+    const final = roundFixture({ id: "final", segment: "preliminary", position: 2 });
+    expect(where(pageantScoreRound(on, [talent, gown, final], "final", "e1", movedAt + 3_000))).toMatch(/moved to another candidate/);
+    // A database without migration 049 doesn't say where: the candidate alone decides, as before.
+    expect(where(pageantScoreRound({ ...switched, previousRoundId: undefined }, rounds, "gown", "e1", movedAt + 3_000))).toBe("gown");
   });
 
   it("a screen that doesn't say: only the candidate on screen, in the sub-activity on screen", () => {
@@ -248,5 +258,22 @@ describe("a pageant sub-activity at its judges' own pace", () => {
   it("shows no candidate, though judges can be sent to wait", () => {
     expect(showColumns(board, "e1", 0)).toEqual({ error: "Judges score Talent at their own pace, so no candidate is shown." });
     expect(showColumns(board, null, 0)).toEqual({ columns: { current_entry_id: null, scoring_closes_at: null } });
+  });
+});
+
+describe("lateAfterTimer", () => {
+  const closes = Date.parse("2026-10-23T10:00:00Z");
+  // Cora (e1) was on screen until her timer closed; the organizer has since shown Bea (e2).
+  const moved = { currentEntryId: "e2", previousEntryId: "e1", previousClosesAt: new Date(closes).toISOString() };
+
+  it("turns away a score for the entry moved on from once its own timer had closed", () => {
+    expect(lateAfterTimer(moved, "e1", closes + SUBMIT_GRACE_MS + 1)).toBe(true);
+    expect(lateAfterTimer(moved, "e1", closes + 1_000)).toBe(false);
+  });
+
+  it("leaves the entry on screen to its own timer, and a move without a timer alone", () => {
+    expect(lateAfterTimer(moved, "e2", closes + 60_000)).toBe(false);
+    expect(lateAfterTimer({ ...moved, previousClosesAt: null }, "e1", closes + 60_000)).toBe(false);
+    expect(lateAfterTimer({ ...moved, previousClosesAt: undefined }, "e1", closes + 60_000)).toBe(false);
   });
 });

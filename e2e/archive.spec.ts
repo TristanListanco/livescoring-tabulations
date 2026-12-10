@@ -159,7 +159,7 @@ test.describe.serial("archived activities", () => {
     await page.goto(adminPath);
     await page.getByRole("button", { name: `Delete activity ${NAME}` }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("textbox").fill(NAME);
+    await dialog.getByLabel("Your password").fill(ADMIN_PASSWORD);
     await dialog.getByRole("button", { name: "Delete activity" }).click();
     await expect(page).toHaveURL(/\/admin$/);
     await expect(page.getByRole("link", { name: NAME })).toHaveCount(0);

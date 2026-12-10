@@ -125,6 +125,8 @@ create table if not exists public.sign_in_failures (
   created_at  timestamptz not null default now()
 );
 create index if not exists sign_in_failures_key_idx on public.sign_in_failures (key, created_at);
+-- Clearing out old rows reads by when alone (migration 049).
+create index if not exists sign_in_failures_created_idx on public.sign_in_failures (created_at);
 
 -- Entries ------------------------------------------------------------------
 
@@ -414,6 +416,8 @@ create table if not exists public.scores (
 -- Points per criterion, keyed by criterion id, for criteria-based activities.
 alter table public.scores add column if not exists breakdown jsonb;
 create index if not exists scores_activity_idx on public.scores (activity_id);
+-- An activity's scores in the order they're read a page at a time (readAll, migration 049).
+create index if not exists scores_activity_order_idx on public.scores (activity_id, created_at, id);
 -- Each judge's screen reads that judge's scores.
 create index if not exists scores_judge_idx on public.scores (judge_id);
 -- Deleting an entry deletes its scores (the unique indexes below each cover only some of them).
@@ -491,6 +495,10 @@ $$;
 -- move (inside their few seconds to undo it) still counts when it arrives (see scoreWindowOpen in src/lib/judging.ts).
 alter table public.activities add column if not exists previous_entry_id uuid references public.entries (id) on delete set null;
 alter table public.activities add column if not exists entry_shown_at timestamptz;
+-- The sub-activity on screen, and when its scoring closed, as judges were moved on: a late score counts only in that
+-- sub-activity, and only if it was given in time (migration 049).
+alter table public.activities add column if not exists previous_round_id uuid references public.rounds (id) on delete set null;
+alter table public.activities add column if not exists previous_closes_at timestamptz;
 -- Judges see each entry's rank and average while they deliberate, never each other's scores (migration 032).
 alter table public.activities add column if not exists judges_see_ranking boolean not null default false;
 -- An event's correction reasons from a list (migration 033): a judge picks why, or types it under Other.
@@ -538,6 +546,8 @@ as $$
 begin
   if new.current_entry_id is distinct from old.current_entry_id then
     new.previous_entry_id := old.current_entry_id;
+    new.previous_round_id := old.current_round_id;
+    new.previous_closes_at := old.scoring_closes_at;
     new.entry_shown_at := now();
   end if;
   return new;
@@ -968,6 +978,8 @@ create table if not exists public.assistance_requests (
 );
 create unique index if not exists assistance_one_open_idx on public.assistance_requests (judge_id) where answered_at is null and cancelled_at is null;
 create index if not exists assistance_open_idx on public.assistance_requests (activity_id) where answered_at is null and cancelled_at is null;
+-- A judge's calls, newest first: their screen reads the latest on every render (migration 049).
+create index if not exists assistance_judge_idx on public.assistance_requests (judge_id, created_at desc);
 
 -- Row level security ---------------------------------------------------------
 -- None of these tables has a policy, so only the secret key (the server) can read or write them. The public key

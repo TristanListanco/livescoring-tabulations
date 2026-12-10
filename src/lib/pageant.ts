@@ -1,6 +1,6 @@
 import { runningSegment, segmentPhase } from "./lifecycle";
 import { listNames } from "./names";
-import { isWithdrawn } from "./scoring";
+import { isWithdrawn, withheldScores } from "./scoring";
 import { ordinal, tieKey } from "./ties";
 import { PRELIMINARY, type Activity, type Board, type CutTie, type Deduction, type Entry, type Judge, type Round, type Score } from "./types";
 
@@ -149,6 +149,35 @@ export const roundAtOwnPace = (round: Pick<Round, "liveScoring" | "independentSc
  * and signed, and the organizer has signed it off. A part follows its sub-activity's setting, and deliberates on its own.
  */
 export const roundReleased = (round: Pick<Round, "liveScoring" | "signedOffAt">) => round.liveScoring || round.signedOffAt !== null;
+
+/**
+ * A pageant's board with the scores of each sub-activity (or part) still held back (see roundReleased) taken out: which
+ * judge has scored which candidate in it stays, as marks in `scored`. What the audience's screens and the organizer's
+ * desk are sent, so a held score reaches no browser before it's released, except through the private tally.
+ */
+export function withheldRounds(board: Board): Board {
+  const held = new Set(board.rounds.filter((r) => !roundReleased(r)).map((r) => r.id));
+  const isHeld = (s: Score) => s.roundId != null && held.has(s.roundId);
+  if (!board.scores.some(isHeld)) return board;
+  const { scored } = withheldScores({ ...board, scores: board.scores.filter(isHeld) });
+  return { ...board, scores: board.scores.filter((s) => !isHeld(s)), scored };
+}
+
+/**
+ * A pageant's sub-activities as the audience's screens get them. The chair's picks for a tie at a cut stay off (they're
+ * the organizer's to confirm), and a confirmed cut is who went through, not in what order. The final cut's placements
+ * aren't sent at all, since the organizer announces them, unless a sub-activity follows it and needs to know who's in.
+ */
+export function publicRounds(rounds: Round[]): Round[] {
+  const order = programOrder(rounds);
+  const last = finalCutRound(rounds);
+  const announced = last !== null && order[order.length - 1]?.id === last.id;
+  return rounds.map((r) => ({
+    ...r,
+    cutTies: r.cutTies === undefined ? undefined : null,
+    cutEntryIds: r.cutEntryIds === null || (announced && r.id === last.id) ? null : [...r.cutEntryIds].sort(),
+  }));
+}
 
 /** Whether a sub-activity's (or part's) judges are deliberating it now: started, and not yet signed off. */
 export const roundDeliberating = (round: Pick<Round, "liveScoring" | "deliberationStartedAt" | "signedOffAt">) =>
@@ -341,7 +370,8 @@ export function roundProgress(board: Board, round: Round): { submitted: number; 
   const judgeIds = new Set(judgesFor(board, round).map((j) => j.id));
   // A withdrawn candidate isn't waited for (the scores they had are still on record).
   const entryIds = new Set(entries.filter((e) => !isWithdrawn(e)).map((e) => e.id));
-  const submitted = board.scores.filter((s) => s.roundId === round.id && judgeIds.has(s.judgeId) && entryIds.has(s.entryId)).length;
+  // Held back or not (see withheldRounds): a mark counts as a score.
+  const submitted = scoreMarks(board).filter((s) => s.roundId === round.id && judgeIds.has(s.judgeId) && entryIds.has(s.entryId)).length;
   const possible = judgeIds.size * entryIds.size;
   return { submitted, possible, complete: possible > 0 && submitted === possible, blockedBy };
 }
@@ -492,6 +522,13 @@ export type StandingRow = {
  * A sub-activity with parts: its parts' percentages weighted by their shares, once each part has a score; `count` is
  * then the fewest judges who have scored any one part.
  */
+/** How many of these judges have scored a candidate in a sub-activity (every part of one in parts), values aside. */
+function givenCount(round: Round, entryId: string, given: { entryId: string; judgeId: string; roundId?: string | null }[], judgeIds: Set<string>, rounds: Round[]): number {
+  const parts = partsOf(rounds, round.id);
+  if (parts.length) return Math.min(...parts.map((p) => givenCount(p, entryId, given, judgeIds, rounds)));
+  return given.filter((s) => s.roundId === round.id && s.entryId === entryId && judgeIds.has(s.judgeId)).length;
+}
+
 function percentOf(round: Round, entryId: string, scores: Score[], judgeIds: Set<string>, rounds: Round[]): { percent: Fraction | null; count: number } {
   const parts = partsOf(rounds, round.id);
   if (parts.length) {
@@ -571,11 +608,12 @@ export function standingsBy(
     let complete = true;
     for (const { round, exact: weight } of weights) {
       const judgeIds = panels.get(round.id)!;
-      const { percent, count } = percentOf(round, entry.id, board.scores, judgeIds, board.rounds);
+      const { percent } = percentOf(round, entry.id, board.scores, judgeIds, board.rounds);
       parts.set(round.id, percent === null ? null : roundHalfUp(percent, places));
       if (percent === null) scored = false;
       else sum = plus(sum, over(times(weight, percent), hundred));
-      if (judgeIds.size === 0 || count < judgeIds.size) complete = false;
+      // Held back or not (see withheldRounds): every judge has given theirs.
+      if (judgeIds.size === 0 || givenCount(round, entry.id, scoreMarks(board), judgeIds, board.rounds) < judgeIds.size) complete = false;
     }
     const off = deduct.get(entry.id) ?? ZERO;
     const left = minus(sum, off);

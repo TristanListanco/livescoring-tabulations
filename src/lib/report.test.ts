@@ -37,6 +37,12 @@ describe("reportId", () => {
     expect(reportId(changed)).not.toBe(reportId(board));
   });
 
+  it("changes when an entry is withdrawn or reinstated, and stays the same while none is", () => {
+    const withdrawn = { ...board, entries: [{ ...board.entries[0], withdrawnAt: "2026-12-10T10:00:00Z" }] };
+    expect(reportId(withdrawn)).not.toBe(reportId(board));
+    expect(reportId({ ...board, entries: [{ ...board.entries[0], withdrawnAt: null }] })).toBe(reportId(board));
+  });
+
   it("changes with a sheet's deductions, and stays the same without any", () => {
     const deduction = { id: "d1", entryId: "e1", points: 1, reason: "Late for call time", createdAt: "" };
     expect(reportId({ ...board, deductions: [] })).toBe(reportId(board));
