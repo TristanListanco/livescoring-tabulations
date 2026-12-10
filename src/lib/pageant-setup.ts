@@ -622,6 +622,61 @@ export function checkPageant(
   return { ok: true, preliminaryWeight, rounds: checked, violations: deductions.violations };
 }
 
+/**
+ * An event judged in parts (e.g. Presentation 80%, Other matter 20%), checked: two to MAX_PARTS parts, each with its own
+ * name, share of 100 and scoring, the shares adding up to 100. They're kept as a pageant's sub-activity in parts is: one
+ * container (the event's whole score) with the parts under it. `byEntry`: each judge scores an entry on every part
+ * before the next is shown, with no timer; otherwise the organizer shows one part at a time and goes through the
+ * entries in it. `liveScoring`: the event's own.
+ */
+export function checkEventParts(
+  parts: PartDraft[],
+  options: { byEntry: boolean; liveScoring: boolean; ownPace: boolean },
+  newId: () => string,
+): { ok: true; round: CheckedRound } | { ok: false; error: string } {
+  if (parts.length < 2) return { ok: false, error: "Add at least two parts, or score the event as a whole." };
+  // At their own pace judges pick entries themselves: an event in parts is shown one entry (or part) at a time.
+  if (options.ownPace) return { ok: false, error: "Judges score an event in parts as you show each entry, not at their own pace." };
+  if (parts.length > MAX_PARTS) return { ok: false, error: `An event can have up to ${MAX_PARTS} parts.` };
+  const names = new Set<string>();
+  const checked: CheckedPart[] = [];
+  let total = 0;
+  // In any order at their judges' pace, or entry by entry, there's no timer.
+  const untimed = options.byEntry || options.ownPace;
+  for (const part of parts) {
+    const name = part.name.replace(/\s+/g, " ").trim().slice(0, MAX_ROUND_NAME);
+    if (!name) return { ok: false, error: "Give every part a name." };
+    if (names.has(name.toLowerCase())) return { ok: false, error: `There are two parts called "${name}". Give each its own name.` };
+    names.add(name.toLowerCase());
+    const weight = parseShare(part.weight);
+    if (!(weight > 0 && weight <= 100)) return { ok: false, error: `Give ${name} its share of the score, e.g. 20.` };
+    total += weight;
+    const scored = checkScored(name, part.scoring, untimed ? "" : part.timer, newId);
+    if ("error" in scored) return { ok: false, error: scored.error };
+    checked.push({ key: part.key, name, position: checked.length, weight, ...scored, liveScoring: options.liveScoring });
+  }
+  if (Math.round(total * 100) !== 10000) return { ok: false, error: `The parts add up to ${shareText(total)}%. They must add up to 100%.` };
+  return {
+    ok: true,
+    round: {
+      key: "event-parts",
+      segment: "preliminary",
+      name: "Parts",
+      position: 0,
+      weight: 100,
+      scoring: PLACEHOLDER_SCORING,
+      timerSeconds: null,
+      cutSize: null,
+      cutBasis: [],
+      parts: checked,
+      liveScoring: options.liveScoring,
+      independentScoring: options.ownPace,
+      ledOutOfTen: false,
+      candidateOrder: options.byEntry && !options.ownPace,
+    },
+  };
+}
+
 const text = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
 const record = (v: unknown) => (typeof v === "object" && v !== null ? v : {}) as Record<string, unknown>;
 
@@ -649,6 +704,22 @@ export function parseScoringDraft(value: unknown): ScoringDraft {
  * A program sent from the browser, as JSON, coerced into a PageantDraft. Anything malformed becomes null or an
  * empty value that checkPageant then refuses with a plain message.
  */
+/** A sub-activity's or an event's parts as a form sent them, or null when it sent none. */
+export function parsePartDrafts(raw: unknown, keyPrefix = "part"): PartDraft[] | null {
+  if (!Array.isArray(raw)) return null;
+  return raw.slice(0, MAX_PARTS * 2).map((part: unknown, k): PartDraft => {
+    const p = record(part);
+    return {
+      key: text(p.key).slice(0, 64) || `${keyPrefix}-${k}`,
+      name: text(p.name),
+      weight: text(p.weight),
+      scoring: parseScoringDraft(p.scoring),
+      timer: text(p.timer),
+      deliberate: p.deliberate === true,
+    };
+  });
+}
+
 export function parsePageantDraft(json: string): PageantDraft | null {
   let raw: unknown;
   try {
@@ -672,19 +743,7 @@ export function parsePageantDraft(json: string): PageantDraft | null {
       cut: r.cut === true,
       cutSize: text(r.cutSize),
       cutBasis: Array.isArray(r.cutBasis) ? r.cutBasis.filter((k): k is string => typeof k === "string").slice(0, MAX_ROUNDS + 1) : null,
-      parts: Array.isArray(r.parts)
-        ? r.parts.slice(0, MAX_PARTS * 2).map((part: unknown, k): PartDraft => {
-            const p = record(part);
-            return {
-              key: text(p.key).slice(0, 64) || `part-${i}-${k}`,
-              name: text(p.name),
-              weight: text(p.weight),
-              scoring: scoring(p.scoring),
-              timer: text(p.timer),
-              deliberate: p.deliberate === true,
-            };
-          })
-        : null,
+      parts: parsePartDrafts(r.parts, `part-${i}`),
       deliberate: r.deliberate === true,
       eachPart: r.eachPart === true,
       ownPace: r.ownPace === true,

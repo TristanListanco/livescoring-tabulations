@@ -80,9 +80,36 @@ type Props = {
    * has scored them in. `round` is the part in hand. Null otherwise.
    */
   parts?: { list: { id: string; name: string; scored: boolean }[]; entryId: string } | null;
+  /** An event judged in parts, under review: its parts, and the one whose scores are shown (see the page). */
+  reviewParts?: { list: { id: string; name: string }[]; current: string } | null;
   /** For the chair of the board of judges: a tie at a cut, theirs to break. */
   cutTie?: CutTieView | null;
 };
+
+/** An event judged in parts, under review: its parts, a judge reviewing (and correcting) their scores in one at a time. */
+function ReviewPartsStrip({ parts }: { parts: NonNullable<Props["reviewParts"]> }) {
+  return (
+    <nav aria-label="Parts" className="mb-4 w-full">
+      <ul className="flex gap-2 overflow-x-auto">
+        {parts.list.map((p) => (
+          <li key={p.id} className="shrink-0">
+            <Link
+              href={`?part=${p.id}`}
+              replace
+              scroll={false}
+              aria-current={p.id === parts.current ? "page" : undefined}
+              className={`flex h-9 items-center rounded-lg border px-3 text-sm font-semibold pointer-coarse:h-11 ${
+                p.id === parts.current ? "border-mint bg-mint text-prussian" : "border-oxford text-powder hover:bg-oxford"
+              }`}
+            >
+              {p.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
 
 /** The parts of a sub-activity judged candidate by candidate: the one in hand, the ones scored, and a way back to each. */
 function PartsStrip({ parts, current }: { parts: NonNullable<Props["parts"]>; current: string | null }) {
@@ -311,6 +338,7 @@ export function ScoringPanel({
   assistance,
   ownBreakdowns,
   parts = null,
+  reviewParts = null,
   cutTie = null,
 }: Props) {
   const pageant = activity.kind === "pageant";
@@ -660,7 +688,9 @@ export function ScoringPanel({
               );
             })()
           ) : deliberating ? (
-            <DeliberationView
+            <>
+              {reviewParts && <ReviewPartsStrip parts={reviewParts} />}
+              <DeliberationView
               activity={activity}
               entries={entries}
               scores={scores}
@@ -670,6 +700,7 @@ export function ScoringPanel({
               notes={noteStore}
               onCorrect={setCorrectingFor}
             />
+            </>
           ) : view.kind === "scoring" ? (
             activity.scoringMode === "criteria" ? (
               <CriteriaKeypad

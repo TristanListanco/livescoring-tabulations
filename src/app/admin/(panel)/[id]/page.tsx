@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { correctionView, withoutValues, type Correction } from "@/lib/corrections";
 import { activityChangedAt, getActivityAccessCodes, getActivityNotes, getActivitySignatories, getAdminBoard, getBoard, getCorrections, getEntryDetails, getRoundSignatures, getSignatures, listActivityDevices, listAdmins, resultsReleased, withEntryDetails } from "@/lib/data";
 import { deliberationResults } from "@/lib/deliberation";
+import { combinedBoard } from "@/lib/event-parts";
 import { chairMovesEntries, judgesLocked, startReady } from "@/lib/judging";
 import { testToolsAllowed } from "@/lib/environment";
 import { siteOrigin } from "@/lib/origin";
@@ -92,7 +93,8 @@ export default async function ActivityPage({ params, searchParams }: PageProps<"
         }
       : null);
   // A pageant's progress counts every sub-activity: each judge scoring each candidate still in it.
-  const progress = pageant ? programProgress(board) : scoreProgress(board);
+  // An event judged in parts: an entry is scored by a judge once every part is (see combinedBoard).
+  const progress = pageant ? programProgress(board) : scoreProgress(combinedBoard(board));
   // When this board was read, so the session desk can say how fresh it is if realtime drops. A Server Component
   // renders once per request, so the clock here is simply the request time.
   // eslint-disable-next-line react-hooks/purity

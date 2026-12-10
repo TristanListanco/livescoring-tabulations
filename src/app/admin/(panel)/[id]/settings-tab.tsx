@@ -20,23 +20,41 @@ import { ArchiveButton } from "../archive-controls";
 import { DECIMAL_OPTIONS, RESULT_DECIMAL_OPTIONS } from "../scoring-fields";
 import { RankingSwitch } from "./ranking-switch";
 import { CriteriaTable, PageantScoring } from "./pageant-scoring";
+import { eventParts, partsContainer } from "@/lib/event-parts";
 
 /**
  * How the activity is scored, shown here. The method and range are fixed when it's created; the decimal places and an
  * event's timer can change until judging first starts (ScoringPlaces, EventTimer), then they're shown here too.
  */
-function ScoringSummary({ activity }: { activity: Activity }) {
+function ScoringSummary({ activity, rounds }: { activity: Activity; rounds: Round[] }) {
   const fixed = (n: number) => (n === 0 ? "Whole numbers" : `${n} decimal place${n > 1 ? "s" : ""}`);
   const open = editable(activity, "rules");
   // Rows for what can still change are left out: their own controls show them under the summary.
   const places = (n: number): React.ReactNode => (open ? null : fixed(n));
   const criteria = activity.scoringMode === "criteria";
   const timeLimit: [string, React.ReactNode][] = open ? [] : [["Time limit", activity.timerSeconds ? `${activity.timerSeconds} seconds per entry` : "None"]];
+  // An event judged in parts (see event-parts.ts): each part's scoring, set when it was created.
+  const parts = eventParts({ activity, rounds });
+  const perEntry = (seconds: number | null) => (seconds ? `; ${seconds} seconds per entry` : "");
   const rows: [string, React.ReactNode][] = activity.kind === "pageant"
     ? [
         ["Method", "Pageant: each sub-activity has its own scoring, below"],
         ["Preliminary", `${formatBound(activity.preliminaryWeight)}% of the overall score`],
         ["Pageant proper", `${formatBound(100 - activity.preliminaryWeight)}% of the overall score`],
+        ["Results show", places(activity.resultDecimals)],
+      ]
+    : parts.length
+    ? [
+        ["Method", "In parts: the event's score is their weighted total, out of 100"],
+        ...parts.map((p): [string, React.ReactNode] => [
+          `${p.name} · ${formatBound(p.weight)}%`,
+          p.scoringMode === "criteria" ? (
+            <CriteriaTable key={p.id} criteria={p.criteria} />
+          ) : (
+            `Simple, scores from ${rangeLabel(p)}${perEntry(p.timerSeconds)}`
+          ),
+        ]),
+        ["Judging order", partsContainer({ activity, rounds })?.candidateOrder ? "Entry by entry, each scored on every part" : "Part by part"],
         ["Results show", places(activity.resultDecimals)],
       ]
     : criteria
@@ -81,8 +99,9 @@ export const TOTALS_OPTIONS = [
  * own) and those its results show, and how an event's criteria totals show: the same choices as the create form. Saved
  * together, with a toast.
  */
-function ScoringPlaces({ activity }: { activity: Activity }) {
-  const event = activity.kind === "event";
+function ScoringPlaces({ activity, inParts }: { activity: Activity; inParts: boolean }) {
+  // An event in parts scores by its parts' rules: only its results' places are its own.
+  const event = activity.kind === "event" && !inParts;
   const criteria = event && activity.scoringMode === "criteria";
   const [decimals, setDecimals] = useState(activity.decimals);
   const [results, setResults] = useState(activity.resultDecimals);
@@ -488,6 +507,7 @@ export function SettingsTab({
     async (previous, data) => toastSaved(await updateSettings(activity.id, previous, data), "Details saved"),
     null,
   );
+  const inParts = eventParts({ activity, rounds }).length > 0;
 
   return (
     <div className="max-w-4xl">
@@ -516,7 +536,7 @@ export function SettingsTab({
       </form>
 
       <Section title="Scoring">
-        <ScoringSummary activity={activity} />
+        <ScoringSummary activity={activity} rounds={rounds} />
         {activity.kind === "pageant" && (
           <div className="mt-6 max-w-2xl border-t border-line pt-5">
             {/* Each sub-activity's decimal places and totals can change here too, until its segment starts. */}
@@ -526,8 +546,9 @@ export function SettingsTab({
             />
           </div>
         )}
-        {editable(activity, "rules") && <ScoringPlaces activity={activity} />}
-        {activity.kind === "event" && editable(activity, "rules") && <EventTimer activity={activity} />}
+        {editable(activity, "rules") && <ScoringPlaces activity={activity} inParts={inParts} />}
+        {/* Each part has its own timer. */}
+        {activity.kind === "event" && !inParts && editable(activity, "rules") && <EventTimer activity={activity} />}
       </Section>
 
       {/* How judging runs, in one list: each a switch, locked (and left showing which way it's set) once it can't change. */}
@@ -557,13 +578,16 @@ export function SettingsTab({
           )}
           {activity.kind === "event" && !activity.liveScoring && (
             <>
-              <OptionSwitch
-                activity={activity}
-                option="independentScoring"
-                label="Judges score at their own pace"
-                hint="No entry is shown: each judge scores the entries in any order. The deliberation starts once every score is in."
-                editable={editable(activity, "rules")}
-              />
+              {/* In parts, judges score as each entry (or part) is shown. */}
+              {!inParts && (
+                <OptionSwitch
+                  activity={activity}
+                  option="independentScoring"
+                  label="Judges score at their own pace"
+                  hint="No entry is shown: each judge scores the entries in any order. The deliberation starts once every score is in."
+                  editable={editable(activity, "rules")}
+                />
+              )}
               <OptionSwitch
                 activity={activity}
                 option="correctionReasons"

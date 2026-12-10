@@ -548,7 +548,10 @@ type BoardRows = {
   signoffs?: { data: unknown; error: unknown };
 };
 
-/** A board from its rows. A pageant's sub-activities only: an event has none (and a database before 011, no table). */
+/**
+ * A board from its rows, with its sub-activities: a pageant's, or an event's parts (see event-parts.ts). An event
+ * without parts has none (and a database before 011, no table).
+ */
 function toBoard(activity: Activity, rows: BoardRows): Board {
   fail(rows.judges.error);
   fail(rows.entries.error);
@@ -560,7 +563,7 @@ function toBoard(activity: Activity, rows: BoardRows): Board {
     judges: (rows.judges.data as JudgeRow[]).map(toJudge),
     entries: (rows.entries.data as EntryRow[]).map(toEntry),
     scores: (rows.scores.data as unknown as ScoreRow[]).map(toScore),
-    rounds: pageant && rows.rounds ? withSignoffs((rows.rounds.data as RoundRow[]).map(toRound), rows.signoffs ?? null) : [],
+    rounds: rows.rounds && !rows.rounds.error ? withSignoffs((rows.rounds.data as RoundRow[]).map(toRound), rows.signoffs ?? null) : [],
     tieBreaks:
       activity.kind === "event" && !activity.liveScoring && !rows.tieBreaks.error
         ? (rows.tieBreaks.data as TieBreakRow[]).map((r) => ({ tieKey: r.tie_key, entryIds: r.entry_ids, reason: r.reason, judgeId: r.judge_id, createdAt: r.created_at }))
@@ -647,7 +650,8 @@ export function withBreakdowns(board: Board): Promise<Board> {
 const breakdowns = new WeakMap<Board, Promise<Board>>();
 
 async function readBreakdowns(board: Board): Promise<Board> {
-  const pageant = board.activity.kind === "pageant";
+  // A pageant's points are each sub-activity's, and so are an event's in parts.
+  const pageant = board.activity.kind === "pageant" || board.rounds.length > 0;
   const { data, error } = await readAll((from, to) =>
     db()
       .from("scores")

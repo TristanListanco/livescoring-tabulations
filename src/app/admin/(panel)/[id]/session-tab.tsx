@@ -19,7 +19,8 @@ import { unsignedJudges, type DeliberationResults } from "@/lib/deliberation";
 import { breakFor, ordinal } from "@/lib/ties";
 import type { ActionResult, Board, Entry, Judge, JudgeDevice, JudgeSignature } from "@/lib/types";
 import { JUDGING_OVER, useLiveRefresh, type LiveStatus } from "@/lib/use-live-refresh";
-import { moveSegment, setCurrentEntry, setSessionState } from "../../actions";
+import { moveSegment, setCurrentEntry, setCurrentRound, setSessionState } from "../../actions";
+import { combinedBoard, eventParts } from "@/lib/event-parts";
 import { ArchiveButton, DeleteArchivedButton } from "../archive-controls";
 import { archiveBlocked, pausedPageant, runningSegment, type SegmentMove } from "@/lib/lifecycle";
 import { FormMessage } from "../form-message";
@@ -281,11 +282,37 @@ export function SessionTab({
   // part (see candidateMarks). The LED wall and live results follow the part in hand.
   const whole = onScreen && byCandidate(board.rounds, onScreen) ? onScreen : null;
   const round = whole ?? inHand;
+  // What the desk calls it: an event's part by name, an event judged entry by entry in parts nothing (it's the event).
+  const roundTitle = !pageant && whole ? null : (round?.name ?? null);
   const between = pageant && !round;
   // A pageant sub-activity (or part) whose judges are deliberating it: the desk shows who has signed, then its sign-off.
   const underReview = round && roundDeliberating(round) ? round : null;
   const { activity, judges, entries, scores } = between ? { ...board, scores: [] } : shown;
   const noun = pageant ? "candidate" : "entry";
+  // An event judged in parts, part by part (see event-parts.ts): the desk puts one part on judges' screens at a time.
+  const partList = pageant || whole ? [] : eventParts(board);
+  const [partPending, startPartMove] = useTransition();
+  const partPicker = partList.length > 0 && board.activity.sessionState === "live" && (
+    <nav aria-label="Parts" className="flex flex-wrap gap-2 border-b border-oxford px-6 py-3">
+      {partList.map((p) => (
+        <button
+          key={p.id}
+          type="button"
+          aria-pressed={p.id === board.activity.currentRoundId}
+          disabled={partPending || p.id === board.activity.currentRoundId}
+          onClick={() =>
+            startPartMove(async () => {
+              const r = await reach(() => setCurrentRound(board.activity.id, p.id));
+              setResult(r.ok ? null : r);
+            })
+          }
+          className={`btn btn-sm ${p.id === board.activity.currentRoundId ? "bg-mint text-prussian" : "border border-oxford text-mint hover:bg-oxford"}`}
+        >
+          {p.name} <span className="font-normal opacity-80">· {p.weight}%</span>
+        </button>
+      ))}
+    </nav>
+  );
   const [cutOpen, setCutOpen] = useState<string | null>(null);
   const cutDialog = pageant && <CutDialog key={cutOpen ?? "none"} board={board} roundId={cutOpen} onClose={() => setCutOpen(null)} />;
   const [current, setCurrent] = useOptimistic(activity.currentEntryId);
@@ -521,7 +548,9 @@ export function SessionTab({
   const missing = progress.possible - progress.submitted;
   const missingLine = `${missing} ${missing === 1 ? "score is" : "scores are"} missing`;
   // Ending with scores missing: said in the end's own dialog, with who hasn't scored every entry (an event's).
-  const behind = pageant ? [] : judges.filter((j) => scores.filter((s) => s.judgeId === j.id).length < entries.length);
+  // In parts, a judge has scored an entry once they've scored it on every part (see combinedBoard).
+  const counted = pageant ? null : combinedBoard(board);
+  const behind = counted ? judges.filter((j) => counted.scores.filter((s) => s.judgeId === j.id).length < counted.entries.length) : [];
   const missingWarning = missing > 0 && state === "live" && (
     <span className="mb-3 block font-semibold text-prussian">
       {missingLine}
@@ -910,7 +939,7 @@ export function SessionTab({
     entries.length > 0 && (
       <section aria-labelledby="running-order">
         <h2 id="running-order" className="sr-only">
-          {round ? `Running order: ${round.name}` : "Running order"}
+          {roundTitle ? `Running order: ${roundTitle}` : "Running order"}
         </h2>
         <ol ref={compact ? orderRef : undefined} aria-labelledby={compact ? "running-order" : undefined} className="card mt-3 divide-y divide-line overflow-hidden">
           {entries.map((e, i) => {
@@ -999,10 +1028,12 @@ export function SessionTab({
           className="max-xl:space-y-8 xl:-mb-6 xl:grid xl:h-[calc(100dvh-13rem)] xl:min-h-[22rem] xl:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)] xl:gap-6">
           <section aria-labelledby="desk-heading" className="admin-desk keep-light flex min-h-0 flex-col overflow-hidden rounded-[1.25rem] bg-prussian text-mint">
             {offline}
+            {/* An event judged part by part: the part judges are on, and the others to go to. */}
+            {partPicker}
             {/* The eyebrow shares its row with the connection and the end; the name below has the desk's whole width. */}
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-6 pt-4">
                 <h2 id="desk-heading" className="text-sm text-powder">
-                  {round && !finale && <span className="font-semibold text-mint">{round.name} · </span>}
+                  {roundTitle && !finale && <span className="font-semibold text-mint">{roundTitle} · </span>}
                   {finale
                     ? "Final cut confirmed"
                     : underReview
@@ -1021,7 +1052,7 @@ export function SessionTab({
                           : "Waiting for pageant proper"
                         : "Between sub-activities"
                       : whole
-                        ? "Judged candidate by candidate"
+                        ? `Judged ${noun} by ${noun}`
                         : "On judges' screens"}
                 </h2>
                 <p title={entry?.name} className="col-span-2 mt-0.5 line-clamp-2 text-[clamp(1.375rem,2vw,1.75rem)] leading-tight font-light tracking-[-0.01em] text-balance wrap-anywhere">

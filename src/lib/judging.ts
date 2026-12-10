@@ -166,7 +166,8 @@ export const eventTimer = (activity: Pick<Activity, "kind" | "liveScoring" | "in
 export function showColumns(board: Board, entryId: string | null, now: number): { columns: Record<string, string | null> } | { error: string } {
   const withdrawn = entryId ? board.entries.find((e) => e.id === entryId && isWithdrawn(e)) : undefined;
   if (withdrawn) return { error: `${withdrawn.name} has withdrawn, so they can't be judged.` };
-  if (board.activity.kind !== "pageant") {
+  // An event judged as a whole; one judged in parts shows the entry in the part on screen, as a pageant does.
+  if (board.rounds.length === 0) {
     const seconds = eventTimer(board.activity);
     // Only an event with a timer writes it, so the rest show entries as they always have.
     return { columns: seconds ? { ...showEntryColumns(entryId), scoring_closes_at: entryId ? new Date(now + seconds * 1000).toISOString() : null } : showEntryColumns(entryId) };
