@@ -1,7 +1,7 @@
 import { firstNames } from "./names";
 import { judgingOrder, showingBoard } from "./pageant";
 import { rankEntries, type DisplayRules } from "./scoring";
-import type { Board, Entry, Judge, Round } from "./types";
+import type { Activity, Board, Entry, Judge, Round } from "./types";
 
 /** The green screen overlay is drawn on a fixed 1920×1080 stage and scaled to fit the screen. */
 export const STAGE_W = 1920;
@@ -76,6 +76,15 @@ export function wallBoard(full: Board): { board: Board; round: Round | null } {
   if (!round?.ledOutOfTen || board.activity.scoringMode !== "criteria") return { board, round };
   return { board: { ...board, activity: { ...board.activity, criteriaDisplay: "ten" } }, round };
 }
+
+/**
+ * The rules an average on the wall is printed by: to the organizer's own places for the wall (ledAverageDecimals, e.g.
+ * 2 while the results show 1), or as the results.
+ */
+export const wallAverageRules = <A extends Pick<Activity, "resultDecimals" | "ledAverageDecimals">>(activity: A): A => ({
+  ...activity,
+  resultDecimals: activity.ledAverageDecimals ?? activity.resultDecimals,
+});
 
 /**
  * A score or average as the wall prints it (from scoreText or averageText): scaled to 10, a perfect one is plain "10",

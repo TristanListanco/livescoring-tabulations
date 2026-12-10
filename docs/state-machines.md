@@ -31,16 +31,17 @@ Guard columns below: **S** server action, **D** database trigger or constraint, 
 | start | setup, setup-after-reset | `setSessionState(…, "live")` | **S** needs judges, entries, a chair without live scoring, and for a pageant the preliminary's board (judges and chair); every judge whose screen opens signed in (`signInGap`). A pageant's start is its preliminary's. **U** offered once they are |
 | deliberate | live | `beginDeliberation` (desk, or the chair's `startDeliberation`) | **S** `deliberationGap`. **D** `check_deliberation` (every score in), `check_entry_added` |
 | end | live, deliberation | `setSessionState(…, "ended")`, and `endWhenEveryScoreIsIn` with live scoring | **S** needs the password; a deliberation also needs every signature, no unbroken tie and the organizer's signature; a pageant needs pageant proper running and its deliberated sub-activities signed off. **D** `check_deliberation` (signatures and sign-off) |
-| reopen | ended | `setSessionState(…, "live")` | **S** not when signed off, and not with live scoring once every score is in. **D** `clear_signatures_on_reopen` |
 | redeliberate | signed-off | `setSessionState(…, "deliberation")` → `redeliberate` | **S** needs the password; writes only if still ended |
 | reset | any but archived | `resetScores` | **S** needs the password; clears the scores, moves to draft and retries if a score lands in between, then clears once more what a judge signed or noted meanwhile. **D** `check_session_restart` (no scores when moving to draft) |
 | archive | ended, signed-off | `archiveActivity` | **S** needs the password and no open correction; the dialog says when results can't be downloaded. **D** `activities_archived_ended_check`, `forbid_unarchive`, `sign_out_on_archive` |
+
+**Ended is for good:** nothing takes a session from ended back to live (**S** `setSessionState`, **D** `check_session_reopen`, migration 050). A signed-off one can be deliberated again, and Reset scores starts it over.
 
 **Every write only happens from the state it was decided on** (`.eq("session_state", …)`), and it checks that a row changed, so a stale click or a second request changes nothing and says so.
 
 **Gaps:**
 - The database doesn't hold "no unbroken ties at end".
-- The database doesn't refuse deliberation → live or reopening signed results (the server does).
+- The database doesn't refuse deliberation → live (the server does).
 
 ## 2. What can still change (`editable`)
 
@@ -141,7 +142,7 @@ Pass the segment (`editable(activity, part, "proper")`) for a pageant's pageant 
 - `confirmCut`, which writes only while unconfirmed, not while a correction is open, not before every deliberated sub-activity it counts is signed off (`CutPlan.awaiting`), and with ties only in the chair's picks, while they still fit them (`chairPicks`: a corrected score that changes the tie asks the chair again) and are still the ones the desk showed (changed just then, it's refused, to be checked again); on a database without migration 048, which can't keep the chair's picks, the organizer breaks the tie on the desk, as before; confirmed already with the same candidates (pressed twice, sent again), it's done;
 - `undoCut`: only while nobody has scored after it; a later sub-activity on screen goes back to waiting first, then that's checked again.
 
-Neither cut changes once the pageant has ended: reopen it first.
+Neither cut changes once the pageant has ended.
 
 **Gap:** these have no database guards; the server's checks are the only ones.
 

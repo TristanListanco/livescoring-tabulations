@@ -527,7 +527,7 @@ export function SessionTab({
       {missingLine}
       {behind.length > 0 &&
         `: ${behind.length <= 3 ? listNames(behind) : `${behind.length} judges`} ${behind.length === 1 ? "hasn't" : "haven't"} scored every entry`}
-      .
+      . They can&apos;t be added once it has ended.
     </span>
   );
   // An event with live scoring that ended with every score in: by itself, and for good (see setSessionState).
@@ -746,7 +746,7 @@ export function SessionTab({
       >
         {!done && missingWarning}
         {done ? "Every candidate is placed. " : ""}Ending pageant proper ends the pageant: judges can&apos;t submit any more scores, and candidates
-        can&apos;t be changed. Enter your admin password to confirm. You can reopen it if you need to.
+        can&apos;t be changed. It can&apos;t be reopened. Enter your admin password to confirm.
       </ConfirmDialog>
     ) : (
       <ConfirmDialog
@@ -759,8 +759,8 @@ export function SessionTab({
         onConfirm={(password) => changeState("ended", password)}
       >
         {missingWarning}
-        Judges won&apos;t be able to submit any more scores, and entries can&apos;t be changed. Enter your admin password to confirm. You can reopen the
-        session if you need to.
+        Judges won&apos;t be able to submit any more scores, and entries can&apos;t be changed. It can&apos;t be reopened. Enter your admin password to
+        confirm.
       </ConfirmDialog>
     );
 
@@ -1503,23 +1503,20 @@ export function SessionTab({
           {state === "ended" && !archived && (
             <section aria-labelledby="desk-heading" className="card overflow-hidden">
               {/* One row on a wide screen: what happened, then what's left to do. Quiet once the show is over: a plain card
-                  rather than the live desk's navy, its one filled button the download. The report ID is on every PDF and
-                  CSV it downloads, so the desk leaves it to them. */}
+                  rather than the live desk's navy, its one filled button the download. The report ID is on every PDF it
+                  downloads, so the desk leaves it to them. */}
               <div className="flex flex-wrap items-center gap-x-6 gap-y-4 px-6 py-5">
                 <div className="mr-auto">
                   <h2 id="desk-heading" className="title-sm">
                     Judging has ended
                   </h2>
-                  {/* With live scoring, the last score ended it: final, so there's nothing to reopen. */}
+                  {/* With live scoring, the last score ended it. */}
                   {endedForGood && <p className="mt-1 text-[15px] text-prussian/70">Every judge scored every entry, so it ended by itself.</p>}
                 </div>
                 <div className="flex flex-wrap items-center gap-3 max-sm:w-full">
                   {exportMenu("btn btn-primary max-sm:w-full")}
                   <ArchiveButton activityId={activity.id} name={activity.name} blocked={archiveBlocked(activity, progress)} className="btn btn-quiet max-sm:flex-1" />
-                  {/*
-                    A deliberated session deliberates again, with the password ending took: it reopens the signed record. Any
-                    other reopens, and at least asks.
-                  */}
+                  {/* A deliberated session deliberates again, with the password ending took. Nothing else reopens it. */}
                   {activity.signedOffAt && !activity.liveScoring && !pageant ? (
                     <ConfirmDialog
                       triggerLabel="Redeliberate"
@@ -1533,26 +1530,13 @@ export function SessionTab({
                       The judges review their scores and sign again, then you sign the results to end the session again. Until then the results
                       come off the live results page. Judges whose devices were signed out sign in again with their code, and you approve them.
                     </ConfirmDialog>
-                  ) : endedForGood ? null : (
-                    <ConfirmDialog
-                      triggerLabel="Reopen session"
-                      triggerClassName="btn btn-quiet max-sm:flex-1"
-                      title="Reopen the session?"
-                      confirmLabel="Reopen session"
-                      onConfirm={() => changeState("live")}
-                    >
-                      Judges can score again, and entries can be changed. If a new score comes in, the report ID changes, so a results PDF you&apos;ve
-                      already downloaded or printed won&apos;t match anymore.
-                      {activity.signedOffAt && " The judges' signatures are taken back, and the results leave the live results page until they sign again."}
-                    </ConfirmDialog>
-                  )}
+                  ) : null}
                 </div>
               </div>
               <FormMessage state={result} small className={result?.ok ? "sr-only" : "px-6 pb-4 font-semibold"} />
               {!progress.complete && (
                 <div className="border-t border-line px-6 py-4">
                   <p className="font-semibold">{missingLine}</p>
-                  <p className="mt-1 text-[15px] text-prussian/70">Reopen the session so the judges can finish.</p>
                 </div>
               )}
             </section>

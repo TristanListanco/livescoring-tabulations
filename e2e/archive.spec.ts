@@ -63,10 +63,8 @@ test.describe.serial("archived activities", () => {
     await dialog.getByLabel("Your password").fill(ADMIN_PASSWORD);
     await dialog.getByRole("button", { name: "End session" }).click();
     await expect(page.getByRole("region", { name: "Judging has ended" })).toBeVisible(REALTIME);
-    // With a score missing, it can still be reopened: reopening asks first, warning that new scores change the report ID.
-    await page.getByRole("button", { name: "Reopen session" }).click();
-    await expect(page.getByRole("dialog")).toContainText("the report ID changes");
-    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    // Ended is for good, a score missing or not: nothing reopens it.
+    await expect(page.getByRole("button", { name: "Reopen session" })).toHaveCount(0);
     await expect(judge.getByRole("heading", { level: 1 })).toHaveText("Judging has ended", REALTIME);
   });
 
@@ -129,8 +127,8 @@ test.describe.serial("archived activities", () => {
     // One page, its results: no tabs, and its link in the sidebar marks it.
     await expect(page.getByRole("navigation", { name: "Activity sections" })).toHaveCount(0);
     await expect(page.getByRole("banner").getByRole("link", { name: NAME })).toHaveAttribute("aria-current", "page");
-    // No ended desk to say what the archived mark already does: what can still be done with it, a CSV to check and
-    // deleting it (and, had every score come in, its downloads, first), and the score that never came in.
+    // No ended desk to say what the archived mark already does: what can still be done with it (deleting it and, had
+    // every score come in, its downloads, first), and the score that never came in.
     await expect(page.getByRole("region", { name: "Judging has ended" })).toHaveCount(0);
     await expect(page.getByRole("note").filter({ hasText: "1 score is missing" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Reopen session" })).toHaveCount(0);

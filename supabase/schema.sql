@@ -188,6 +188,13 @@ alter table public.activities add constraint activities_led_look_check check (
 alter table public.activities add column if not exists led_finish text not null default 'glass';
 alter table public.activities drop constraint if exists activities_led_finish_check;
 alter table public.activities add constraint activities_led_finish_check check (led_finish in ('glass', 'flat'));
+-- The LED wall's average to its own decimal places while scores come in live (null: as the results), the special awards
+-- (a name and the criteria they rank by), and the award the wall shows (migration 050).
+alter table public.activities add column if not exists led_average_decimals smallint;
+alter table public.activities drop constraint if exists activities_led_average_decimals_check;
+alter table public.activities add constraint activities_led_average_decimals_check check (led_average_decimals is null or led_average_decimals between 0 and 3);
+alter table public.activities add column if not exists special_awards jsonb not null default '[]'::jsonb;
+alter table public.activities add column if not exists led_award_id text;
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'activities_led_transition_check') then
@@ -253,7 +260,19 @@ begin
     select 1 from public.entries e join public.judges j on j.activity_id = e.activity_id
     where e.activity_id = new.id
       and e.withdrawn_at is null
-      and not exists (select 1 from public.scores s where s.entry_id = e.id and s.judge_id = j.id and s.round_id is null)
+      and (
+        -- An event in parts (migration 050): every part, each a round with no parts of its own.
+        exists (
+          select 1 from public.rounds r
+          where r.activity_id = new.id
+            and not exists (select 1 from public.rounds p where p.parent_id = r.id)
+            and not exists (select 1 from public.scores s where s.entry_id = e.id and s.judge_id = j.id and s.round_id = r.id)
+        )
+        or (
+          not exists (select 1 from public.rounds r where r.activity_id = new.id)
+          and not exists (select 1 from public.scores s where s.entry_id = e.id and s.judge_id = j.id and s.round_id is null)
+        )
+      )
   ) then
     raise exception 'Every judge scores every entry before the deliberation.' using errcode = '55000';
   end if;
@@ -287,6 +306,20 @@ end;
 $$;
 drop trigger if exists check_session_restart on public.activities;
 create trigger check_session_restart before update on public.activities for each row execute function public.check_session_restart();
+-- An ended session stays ended (migration 050): nothing takes it back to live. A signed-off one can be deliberated
+-- again, and Reset scores starts it over once its scores are gone.
+create or replace function public.check_session_reopen() returns trigger
+language plpgsql
+as $$
+begin
+  if old.session_state = 'ended' and new.session_state = 'live' then
+    raise exception 'Judging has ended, so it can''t be reopened.' using errcode = '55000';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists check_session_reopen on public.activities;
+create trigger check_session_reopen before update on public.activities for each row execute function public.check_session_reopen();
 -- When the session last ended (the live results show it), and when the activity was archived. Only an ended session
 -- can be archived, it stays ended (no reopening, no reset), and archiving is for good.
 alter table public.activities add column if not exists session_ended_at timestamptz;

@@ -68,7 +68,7 @@ test("an event's entries carry details only the organizer sees, in the results t
   await expect(page.getByLabel("Details for Kidlat", { exact: true })).toHaveValue("Ateneo", REALTIME);
   await expectAccessible(page);
 
-  // Judged and ended (straight through the database), the results carry them, a column each.
+  // Judged and ended (straight through the database), the results PDF carries them.
   const { publicId, judge, entries } = await (async () => {
     const a = await (await rest(`activities?select=public_id&id=eq.${activityId}`)).json();
     const j = await (await rest(`judges?select=id&activity_id=eq.${activityId}`)).json();
@@ -78,10 +78,11 @@ test("an event's entries carry details only the organizer sees, in the results t
   await restOk(`activities?id=eq.${activityId}`, { session_state: "live" }, "PATCH");
   await restOk("scores", entries.map((e, i) => ({ activity_id: activityId, entry_id: e.id, judge_id: judge, value: 9 - i })));
   await restOk(`activities?id=eq.${activityId}`, { session_state: "ended", session_ended_at: new Date().toISOString() }, "PATCH");
-  const csv = await (await page.request.get(`${adminPath}/export?format=csv`)).text();
-  expect(csv).toContain("Rank,No.,Entry,Details,Ana Cruz,Average");
-  expect(csv).toContain("Agila,Xavier University,");
-  expect(csv).toContain("Bagwis,MSU-IIT Division 1,");
+  const pdf = await page.request.get(`${adminPath}/export`);
+  expect(pdf.ok()).toBe(true);
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  // PDFs only: a CSV isn't offered any more.
+  expect((await (await page.request.get(`${adminPath}/export?format=csv`)).body()).subarray(0, 5).toString()).toBe("%PDF-");
 
   // Never on the public page.
   await page.goto(`/live/${publicId}`);

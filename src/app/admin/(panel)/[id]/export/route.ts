@@ -5,8 +5,7 @@ import { traced } from "@/lib/observe";
 
 /**
  * An activity's downloads (see exports.ts): the results as a PDF, or with ?sheet=judges each judge's score sheet,
- * ?sheet=notes the judges' notes, and a pageant's sheets by ?round, ?cut or ?segment. ?format=csv writes the results or
- * the judges' scores as CSV instead. Only once they're ready.
+ * ?sheet=notes the judges' notes, and a pageant's sheets by ?round, ?cut or ?segment, each a PDF. Only once they're ready.
  */
 export const GET = traced("GET /admin/[id]/export", async function GET(request: Request, { params }: RouteContext<"/admin/[id]/export">) {
   const session = await currentAdmin();

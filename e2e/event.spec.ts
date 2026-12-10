@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { devices, expect, test, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
 import { ADMIN_PASSWORD, boardOrder, choosePhoto, deleteActivityNamed, deleteOrganizerByEmail, expectAccessible, exportFile, judgeCodes, openJudgeLink, screenPath, signInAsOrganizer, signInAsSuperAdmin, snap, submitScore, tapScore, fillEntries, pickScoring } from "./helpers";
@@ -508,52 +507,30 @@ test.describe.serial("a full event", () => {
   });
 
 
-  test("the results download as CSV too", async ({ page }) => {
+  test("a printed sheet is checked by its report ID, and the downloads are PDFs only", async ({ page }) => {
     await openSession(page);
-    const csv = await exportFile(page, "Results (CSV)");
-    expect(csv.suggestedFilename()).toMatch(/^e2e-[a-z0-9]+-results\.csv$/);
-    const text = readFileSync(await csv.path(), "utf8");
-    // What it is and its report ID, as on the PDF; a fingerprint of its rows; then the rows.
-    expect(text.startsWith("\uFEFFActivity,")).toBe(true);
-    expect(text).toMatch(/Report ID,LS-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}/);
-    // Keyed by the server's secret, so only it can make one.
-    expect(text).toMatch(/Fingerprint \(SHA-256\),k1-[0-9a-f]{64}/);
-    expect(text).toContain("Rank,No.,Entry,Ana Cruz,Ben Torres,Average");
+    const download = await page.request.get(`${adminPath}/export`);
+    expect((await download.body()).subarray(0, 5).toString()).toBe("%PDF-");
+    const reportId = download.headers()["x-report-id"];
+    expect(reportId).toMatch(/^LS-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/);
+    await expect(page.getByRole("button", { name: /\(CSV\)/ })).toHaveCount(0);
 
-    // Anyone holding it (an accounting firm verifying the results, say) can check it at the address on the results sheet:
-    // by its report ID, or every number on it by its CSV. A copy changed after it was downloaded is caught.
+    // Anyone holding it (an accounting firm verifying the results, say) can check it at the address on the results sheet.
     const check = await page.context().newPage();
     await check.goto(`/verify/${livePath.split("/").pop()}`);
     await expect(check.getByRole("heading", { name: "Check a results sheet" })).toBeVisible();
-    await check.getByLabel("Report ID").fill(text.match(/Report ID,(LS-[0-9A-F-]+)/)![1].toLowerCase());
+    await expect(check.getByLabel("Or its CSV")).toHaveCount(0);
+    await check.getByLabel("Report ID").fill(reportId.toLowerCase());
     await check.getByRole("button", { name: "Check", exact: true }).click();
     const answer = (role: "status" | "alert") => check.locator("form").getByRole(role);
     await expect(answer("status")).toContainText("is the report ID of “Results”");
     await check.getByLabel("Report ID").fill("LS-0000-0000-0000");
     await check.getByRole("button", { name: "Check", exact: true }).click();
     await expect(answer("alert")).toContainText("isn't the report ID of any");
-    await check.getByLabel("Or its CSV").setInputFiles(await csv.path());
-    await check.getByRole("button", { name: "Check", exact: true }).click();
-    await expect(answer("status")).toContainText("It matches “Results”");
-    await check.getByLabel("Or its CSV").setInputFiles({ name: "changed.csv", mimeType: "text/csv", buffer: Buffer.from(text.replace("Agila", "Agila (edited)")) });
-    await check.getByRole("button", { name: "Check", exact: true }).click();
-    await expect(answer("alert")).toContainText("was changed after it was downloaded");
-    // One from before fingerprints were keyed (plain SHA-256 of its rows) is checked only against itself: anyone could
-    // have made it, so it's never matched against the results.
-    const rows = text.slice(text.indexOf("\r\n\r\n") + 4, -2);
-    const legacy = text.replace(/k1-[0-9a-f]{64}/, createHash("sha256").update(rows).digest("hex"));
-    await check.getByLabel("Or its CSV").setInputFiles({ name: "older.csv", mimeType: "text/csv", buffer: Buffer.from(legacy) });
-    await check.getByRole("button", { name: "Check", exact: true }).click();
-    await expect(answer("alert")).toContainText("downloaded before fingerprints were signed");
     await expectAccessible(check);
     await check.close();
-
-    // Each judge's scores, one row per entry.
-    const scores = await exportFile(page, "Judges' scores (CSV)");
-    expect(scores.suggestedFilename()).toMatch(/^e2e-[a-z0-9]+-judges-scores\.csv$/);
-    expect(readFileSync(await scores.path(), "utf8")).toContain("Judge,No.,Entry,Score");
-    await expectAccessible(page);
   });
+
   test("another organizer can't see or export this activity", async ({ page }) => {
     await signInAsOrganizer(page, OTHER.email, OTHER.password);
     await expect(page.getByRole("link", { name: NAME })).toHaveCount(0);
