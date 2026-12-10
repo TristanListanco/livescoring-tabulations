@@ -8,7 +8,8 @@ import type { JudgeNote } from "./data";
 import { SIGNATURE_BOX } from "./deliberation";
 import { listNames } from "./names";
 import { applyTieBreaks, breakFor, ordinal, tiesIn } from "./ties";
-import type { Board, Deduction, Judge, JudgeSignature, Round, Signatory } from "./types";
+import type { AwardStanding, Board, Deduction, Judge, JudgeSignature, Round, Signatory } from "./types";
+import { awardTotalText } from "./awards";
 import { INTER_DISPLAY_LIGHT, INTER_ITALIC, INTER_REGULAR, INTER_SEMIBOLD } from "./pdf-fonts";
 
 // Names wrap at spaces only; the default splits them mid-word ("Vil-lanueva").
@@ -305,6 +306,7 @@ function ResultsDocument({
   part,
   corrections,
   details,
+  awards = [],
 }: {
   board: Board;
   info: ReportInfo;
@@ -312,6 +314,8 @@ function ResultsDocument({
   corrections: CorrectionView[] | null;
   /** An event's entry details, a column each after the entry's name (see entry-details.ts). */
   details: EntryDetailsSheet | null;
+  /** An event's special awards, a page each after the results (see awards.ts). */
+  awards?: AwardStanding[];
 }) {
   const { activity, judges } = board;
   const fields = details?.fields ?? [];
@@ -389,6 +393,29 @@ function ResultsDocument({
         <SignOff judges={judges} signatories={info.signatories ?? []} signatures={info.signatures} />
         <Footer info={info} />
       </Page>
+      {awards.map((award) => (
+        <Page key={award.id} size="A4" style={s.page}>
+          <Header info={info} title={activity.name} subtitle={award.name} location={activity.location} />
+          <Text style={s.sectionNote}>{`Each entry's points on ${award.criteria.join(", ")} (${award.max} in all), each averaged across the judges, added up.`}</Text>
+          <View style={s.table}>
+            <View style={s.headRow} fixed>
+              <Text style={[s.cell, s.rank]}>Rank</Text>
+              <Text style={[s.cell, s.number]}>No.</Text>
+              <Text style={[s.cell, s.entry]}>Entry</Text>
+              <Text style={[s.cell, s.average]}>Points</Text>
+            </View>
+            {award.rows.map((row) => (
+              <View key={row.entryId} style={row.rank === 1 ? [s.row, s.podiumRow] : s.row} wrap={false}>
+                <Text style={[s.cell, s.rank]}>{row.rank ?? "—"}</Text>
+                <Text style={[s.cell, s.number]}>{row.number}</Text>
+                <Text style={[s.cell, s.entry]}>{row.name}</Text>
+                <Text style={[s.cell, s.average]}>{awardTotalText(row.total, activity.resultDecimals)}</Text>
+              </View>
+            ))}
+          </View>
+          <Footer info={info} />
+        </Page>
+      ))}
     </Document>
   );
 }
@@ -641,6 +668,7 @@ export function renderResultsPdf(
     corrections = null,
     signatures = null,
     details = null,
+    awards = [],
   }: {
     timeZone?: string;
     reportId: string;
@@ -651,6 +679,7 @@ export function renderResultsPdf(
     corrections?: CorrectionView[] | null;
     signatures?: JudgeSignature[] | null;
     details?: EntryDetailsSheet | null;
+    awards?: AwardStanding[];
   },
 ): Promise<Buffer> {
   return renderToBuffer(
@@ -659,6 +688,7 @@ export function renderResultsPdf(
       part={part}
       corrections={corrections}
       details={details}
+      awards={awards}
       info={{ generatedAt: generatedAt(timeZone), reportId, organizer, signatories, signatures, checkUrl }}
     />,
   );

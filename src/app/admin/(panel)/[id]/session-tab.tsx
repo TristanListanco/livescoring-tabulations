@@ -17,10 +17,11 @@ import { reach } from "@/lib/reach";
 import { averageText, isWithdrawn, liveStandings, rankEntries } from "@/lib/scoring";
 import { unsignedJudges, type DeliberationResults } from "@/lib/deliberation";
 import { breakFor, ordinal } from "@/lib/ties";
-import type { ActionResult, Board, Entry, Judge, JudgeDevice, JudgeSignature } from "@/lib/types";
+import type { ActionResult, AwardStanding, Board, Entry, Judge, JudgeDevice, JudgeSignature } from "@/lib/types";
 import { JUDGING_OVER, useLiveRefresh, type LiveStatus } from "@/lib/use-live-refresh";
 import { moveSegment, setCurrentEntry, setCurrentRound, setSessionState } from "../../actions";
 import { combinedBoard, eventParts } from "@/lib/event-parts";
+import { AwardsPanel } from "./awards-panel";
 import { ArchiveButton, DeleteArchivedButton } from "../archive-controls";
 import { archiveBlocked, pausedPageant, runningSegment, type SegmentMove } from "@/lib/lifecycle";
 import { FormMessage } from "../form-message";
@@ -248,6 +249,7 @@ export function SessionTab({
   hasNotes = false,
   signatures = null,
   deliberation,
+  awards,
   roundSignatures = null,
 }: {
   /** A pageant sub-activity being deliberated: its judges' signatures so far (null before migration 040). */
@@ -270,6 +272,8 @@ export function SessionTab({
   signatures?: JudgeSignature[] | null;
   /** During a deliberation: its ties and, once every judge has signed, the results, worked out on the server. */
   deliberation?: DeliberationResults;
+  /** An event's special awards, worked out on the server; null while the results are held back, missing with none. */
+  awards?: AwardStanding[] | null;
 }) {
   const pageant = board.activity.kind === "pageant";
   const connection = useLiveRefresh(board.activity.id, board.activity.sessionState === "ended" ? { ...JUDGING_OVER, enabled: !archived } : {});
@@ -1315,6 +1319,7 @@ export function SessionTab({
               </details>
             )}
             {runningOrder(true)}
+            {awards !== undefined && <AwardsPanel awards={awards} places={board.activity.resultDecimals} compact />}
 
             {screens(progress.complete && !pageant && activity.liveScoring && (
                   <div className="border-t border-line pt-2">
@@ -1606,6 +1611,7 @@ export function SessionTab({
           )}
         </div>
 
+        {awards !== undefined && <AwardsPanel awards={awards} places={board.activity.resultDecimals} />}
         {pageant && <ProgramPanel board={board} live={false} onReviewCut={setCutOpen} />}
         {pageant && (
           // Its "Scoring of" choice heads the card: a title above it would only say it twice.

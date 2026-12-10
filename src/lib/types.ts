@@ -18,6 +18,24 @@ export type ScoringMode = "simple" | "criteria";
  * missing or 0. guide: what judges should look for, such as guide questions, shown on their screen while they score it.
  */
 export type Criterion = { id: string; name: string; max: number; min?: number; guide?: string };
+/** A criterion a special award counts: the event's own (`roundId` null) or one of its parts'. */
+export type AwardCriterion = { roundId: string | null; criterionId: string };
+/** A special award ("Best in Presentation"): entries ranked on the points of a few criteria, added up (see awards.ts). */
+export type SpecialAward = { id: string; name: string; criteria: AwardCriterion[] };
+/**
+ * A special award as it stands, worked out on the server: what the desk, the results PDF, the live results and the LED
+ * wall show. Ranks and totals only, never a judge's points.
+ */
+export type AwardStanding = {
+  id: string;
+  name: string;
+  /** The criteria it counts, by name, and the most points they give together. */
+  criteria: string[];
+  max: number;
+  /** Every judge has given points for every criterion it counts, to every entry still in. */
+  complete: boolean;
+  rows: { entryId: string; name: string; number: number; rank: number | null; total: number | null }[];
+};
 /** How criteria totals (out of 100) are shown: as a percentage, or scaled to 10. */
 export type CriteriaDisplay = "percent" | "ten";
 
@@ -134,6 +152,10 @@ export type Activity = {
    * 050). Null: as the results.
    */
   ledAverageDecimals: ResultDecimals | null;
+  /** Special awards (migration 050): entries ranked on a few criteria. Empty before it, or with none. */
+  specialAwards: SpecialAward[];
+  /** The special award the LED wall shows in place of the entry on air, or null (migration 050). */
+  ledAwardId: string | null;
   /** The organizer who owns the activity; null when only the super admin manages it. */
   ownerId: string | null;
   scoringMode: ScoringMode;
@@ -315,6 +337,8 @@ export type Board = {
    * results are out.
    */
   tieBreaks?: TieBreak[];
+  /** The public pages, once the results are out: each special award's standing (see awards.ts). */
+  awards?: AwardStanding[];
 };
 
 /** A tie in the ranking the chair of the board of judges broke: the tied entries in their order, highest first, and why. */

@@ -10,6 +10,7 @@ import type { ReportOrganizer, StandingsSheet } from "./results-pdf";
 import { scoreProgress } from "./scoring";
 import { asSigned, signedOffOf } from "./withdrawn";
 import { combinedBoard, eventParts } from "./event-parts";
+import { awardStandings } from "./awards";
 import { PRELIMINARY, type Activity, type Board, type Deduction, type Round, type Signatory } from "./types";
 
 /**
@@ -308,7 +309,12 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
     reportId: id,
     files: resultsFiles(activity.name),
     pdf: async (timeZone) => {
-      const [signatures, details] = await Promise.all([signed(), getEntryDetails(activity.id)]);
+      // Its special awards, ranked on the points behind the scores (see awards.ts): a page each after the results.
+      const [signatures, details, awards] = await Promise.all([
+        signed(),
+        getEntryDetails(activity.id),
+        activity.specialAwards.length ? withBreakdowns(board).then(awardStandings) : [],
+      ]);
       return renderResultsPdf(ranked, {
         timeZone,
         reportId: id,
@@ -316,6 +322,7 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
         signatures,
         corrections: applied,
         details,
+        awards,
       });
     },
   };

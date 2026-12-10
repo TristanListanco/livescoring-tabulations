@@ -214,6 +214,8 @@ The forms read **"gone"** from the result's `code: "draft-gone"`, not from its w
 
 **Out of 10:** a pageant sub-activity scored live by criteria shown as percentages can put its totals on the wall out of 10 (`rounds.led_out_of_ten`, migration 042; `wallBoard`). Nothing else changes: the live results, tally and PDFs keep the percentages.
 
+**Special awards** (`activities.special_awards`, `led_award_id`, migration 050; `src/lib/awards.ts`): an event's, set in Settings until it's archived (**S** `setSpecialAwards` checks each criterion is the event's). Their standings go wherever the results do, worked out on the server from the points behind the scores, never sent with them: the desk once the results are released (`resultsReleased`), the results PDF, and the public board (`loadPublicBoard`). The wall shows the one in `led_award_id` in place of the entry on air once every judge has given its points (`wallAward`); removing that award clears it.
+
 ## 14. Pageant segments
 
 **Lives in:** `session_started_at` (the preliminary's start), `activities.preliminary_ended_at`, `activities.proper_started_at` (migration 040), `activities.paused_at` (migration 047: paused in the break), and `session_state` (pageant proper ends with the session). `segmentPhase()` names each segment's phase: setup, live, ended.
