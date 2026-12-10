@@ -129,9 +129,8 @@ test.describe.serial("the chair", () => {
     await submitScore(phone, "Agila", "8", "8.00");
     // Ana and Cora haven't scored Agila, so his Next waits for them: only the organizer moves on without them.
     const controls = phone.getByRole("region", { name: "Chair of the board of judges" });
-    await expect(controls.getByRole("status")).toHaveText("1 of 3 judges have scored.");
+    await expect(controls.getByRole("status")).toHaveText("1 of 3 judges have scored. Next opens once all have, or the organizer moves on.");
     await expect(controls.getByRole("button", { name: "Next: Bagwis" })).toBeDisabled();
-    await expect(controls).toContainText("Next opens once every judge has scored Agila.");
     await expect(controls.getByRole("list", { name: "Who has scored Agila" })).toContainText("Still scoring");
     await snap(phone, "chair waiting for every judge to score");
     await context.close();

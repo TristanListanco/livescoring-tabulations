@@ -28,7 +28,8 @@ import { NotesBeside, NotesInline, useWideScreen, type NoteStore } from "./entry
 import { PrivacyScreen } from "./privacy-screen";
 import { useBarOnTap, useFullScreenOnBigScreen } from "./judge-bar";
 import { AssistButton, AssistStatus } from "./assist";
-import { ChairBreaksTie, type CutTieView } from "./cut-tie";
+import { ChairBreaksTie, TieSettled, type CutTieView } from "./cut-tie";
+import { Spinner } from "@/components/spinner";
 import type { JudgeAssistance } from "@/lib/assistance";
 import { useMediaQuery } from "@/lib/use-media-query";
 
@@ -313,6 +314,21 @@ export function ScoringPanel({
   cutTie = null,
 }: Props) {
   const pageant = activity.kind === "pageant";
+  // The chair's tie as last shown, by who's tied: a corrected score can change who's tied, or end the tie, and the card
+  // then says so (what changed, or that there's no tie any more) rather than starting over, or going, without a word.
+  const tieShown = cutTie ? `${cutTie.roundId}:${cutTie.ties.map((t) => t.key).join("|")}:${cutTie.confirmed}` : null;
+  const [lastTie, setLastTie] = useState({ shown: tieShown, tie: cutTie });
+  const [tieChangedFrom, setTieChangedFrom] = useState<CutTieView | null>(null);
+  const [tieSettled, setTieSettled] = useState<CutTieView | null>(null);
+  if (lastTie.shown !== tieShown) {
+    const was = lastTie.tie && !lastTie.tie.confirmed ? lastTie.tie : null;
+    setTieChangedFrom(was && cutTie && !cutTie.confirmed && was.roundId === cutTie.roundId ? was : null);
+    setTieSettled(was && !cutTie ? was : null);
+    // The last tie shown is kept through a moment with none (scores being entered again), so what changed is still said.
+    setLastTie({ shown: tieShown, tie: cutTie ?? lastTie.tie });
+  }
+  // Once they've sent picks for the changed tie, it's no longer news.
+  if (tieChangedFrom && cutTie?.sent) setTieChangedFrom(null);
   // A sub-activity whose LED wall shows its criteria totals out of 10 (see wallBoard): what a total shows as there.
   const wall: WallText =
     round?.ledOutOfTen && activity.scoringMode === "criteria" && activity.criteriaDisplay !== "ten"
@@ -682,8 +698,18 @@ export function ScoringPanel({
               />
             )
           ) : (
-            <div className="my-auto flex w-full max-w-md flex-col items-center pb-5 lg:max-w-lg">
+            // A tie to break widens the column from 640px, so the tied candidates' photos can stand side by side.
+            <div className={`my-auto flex w-full max-w-md flex-col items-center pb-5 ${cutTie ? "sm:max-w-2xl" : "lg:max-w-lg"}`}>
               <WaitingCard
+                // While a tie is the chair's to break, the screen's heading names it (and the part it's after).
+                // A tie that's since settled keeps the screen until the chair has read it (OK), as the tie had it.
+                folded={
+                  cutTie
+                    ? `${round ? `${round.name}: ` : ""}tie ${cutTie.final ? "in the final placements" : `at the Top ${cutTie.size}`}`
+                    : tieSettled
+                      ? `${round ? `${round.name}: ` : ""}no tie ${tieSettled.final ? "in the final placements" : `at the Top ${tieSettled.size}`} any more`
+                      : null
+                }
                 view={view}
                 judge={judge}
                 activity={activity}
@@ -730,9 +756,12 @@ export function ScoringPanel({
                 </button>
               )}
               {/* Keyed by its ties: if they change (a corrected score), the chair starts again on the new ones. */}
-              {cutTie && <ChairBreaksTie key={`${cutTie.roundId}:${cutTie.ties.map((t) => t.key).join("|")}`} cut={cutTie} />}
+              {cutTie && <ChairBreaksTie key={`${cutTie.roundId}:${cutTie.ties.map((t) => t.key).join("|")}`} cut={cutTie} changedFrom={tieChangedFrom} />}
+              {!cutTie && tieSettled && <TieSettled cut={tieSettled} onDone={() => setTieSettled(null)} />}
               {ownPace && panel && (view.kind === "waiting" || view.kind === "scored") && <ChairStartsDeliberation ready={deliberationReady} />}
-              {!ownPace && panel && (view.kind === "waiting" || view.kind === "scored") && !(pageant && !round) && (
+              {/* While a tie waits for the chair, its card stands alone: everyone has scored, there's nothing to move on to. So
+                  does the news that it settled, until they've read it: Previous beside it would be a step back from news. */}
+              {!ownPace && panel && !cutTie && !tieSettled && (view.kind === "waiting" || view.kind === "scored") && !(pageant && !round) && (
                 <EntryControls
                   activity={activity}
                   entries={entries}
@@ -1148,7 +1177,14 @@ function WaitingCard({
   wall = null,
   correction,
   points,
+  folded = null,
 }: {
+  /**
+   * The chair has a tie at a cut to break: it has the screen. Their own last score and the waiting words fold away (the
+   * scores list in the header still has every score, to look at or correct); for screen readers the screen's heading
+   * stays, this text: the tie.
+   */
+  folded?: string | null;
   /** The LED wall shows this sub-activity's totals out of 10: what the submitted score shows as there. */
   wall?: WallText;
   view: Exclude<JudgeView, { kind: "scoring" }>;
@@ -1237,6 +1273,7 @@ function WaitingCard({
     <p className="mt-2 text-sm text-powder">Your score is in, and it&apos;s final.{live && " It's on the live results now."}</p>
   );
 
+  if (folded) return <h1 className="sr-only">{folded}</h1>;
   // The chair, scored: their score kept short, so the controls to move on come straight after it.
   if (view.kind === "scored" && movesEntries && !offPanel) {
     return (
@@ -1652,28 +1689,41 @@ function EntryControls({
   const scored = panel.filter((j) => j.scored).length;
   const allIn = entry !== null && panel.length > 0 && scored === panel.length;
   const waiting = panel.filter((j) => !j.scored);
+  const noun = activity.kind === "pageant" ? "candidate" : "entry";
 
-  const go = (entryId: string) =>
+  // The entry judges are being moved to, while that's on its way: venue Wi-Fi can make it a moment, and the status says
+  // so (as the desk's does) rather than leaving Next looking as locked as it does while judges are still scoring.
+  const [target, setTarget] = useState<string | null>(null);
+  const moving = pending ? (entries.find((e) => e.id === target) ?? null) : null;
+  const go = (entryId: string) => {
+    setTarget(entryId);
     startTransition(async () => {
       setError(null);
       // From the entry on this screen: if judges were moved on meanwhile, the server says so rather than moving them back.
       const result = await moveToEntry(entryId, activity.currentEntryId).catch(() => ({ ok: false as const, error: "That didn't go through. Check your connection and try again." }));
       if (!result.ok) setError(result.error);
     });
+  };
 
   return (
     <section aria-labelledby="move-entries" className="mt-5 w-full judge-card p-5 text-left">
       <h2 id="move-entries" className="title-sm">
         Chair of the board of judges
       </h2>
-      <p role="status" className="mt-1 text-powder">
-        {!entry
-          ? "No entry on screen yet."
+      {/* Judges move on together: while one is still scoring, this says why Next is off, and who else can move on. */}
+      <p id="move-status" role="status" className="mt-1 text-powder">
+        {moving ? (
+          <span className="inline-flex items-center gap-2">
+            <Spinner />
+            Showing {moving.name} on judges&apos; screens…
+          </span>
+        ) : !entry
+          ? `No ${noun} on screen yet.`
           : allIn
             ? next
               ? `Every judge has scored ${entry.name}.`
-              : `Every judge has scored ${entry.name}. That was the last entry.`
-            : `${scored} of ${panel.length} judges have scored.`}
+              : `Every judge has scored ${entry.name}. That was the last ${noun}.`
+            : `${scored} of ${panel.length} judges have scored.${next ? " Next opens once all have, or the organizer moves on." : ""}`}
       </p>
       {/* The next entry's name wraps onto a second line rather than being cut off: it's what the chair checks before tapping. */}
       <div className="mt-4 grid grid-cols-[auto_1fr] gap-3">
@@ -1699,27 +1749,21 @@ function EntryControls({
             judge has signed.
           </ConfirmDialog>
         ) : (
-          // Judges move on together: Next opens once every judge has scored the entry on screen.
           <button
             type="button"
             onClick={() => next && go(next.id)}
             disabled={!next || pending || (entry !== null && waiting.length > 0)}
-            aria-describedby={entry && next && waiting.length > 0 ? "next-waits" : undefined}
+            aria-describedby={entry && next && waiting.length > 0 ? "move-status" : undefined}
             className={`btn h-auto rounded-[1.75rem] min-h-14 min-w-0 py-2 text-lg leading-snug whitespace-normal ${
               allIn || !entry ? "bg-mint text-prussian hover:bg-white" : "border border-oxford text-mint hover:bg-oxford"
-            } disabled:bg-oxford disabled:text-powder disabled:opacity-100`}
+            } disabled:bg-oxford disabled:text-powder disabled:opacity-100 disabled:ring-1 disabled:ring-inset disabled:ring-powder/40`}
           >
             <span className="line-clamp-2 text-balance">
-              {entry ? (next ? `Next: ${next.name}` : "No more entries") : next ? `Show first entry: ${next.name}` : "No entries"}
+              {entry ? (next ? `Next: ${next.name}` : `No more ${noun === "entry" ? "entries" : "candidates"}`) : next ? `Show first ${noun}: ${next.name}` : `No ${noun === "entry" ? "entries" : "candidates"}`}
             </span>
           </button>
         )}
       </div>
-      {entry && next && waiting.length > 0 && (
-        <p id="next-waits" className="mt-3 text-sm text-powder">
-          Next opens once every judge has scored {entry.name}. Only the organizer can move on without them.
-        </p>
-      )}
       {error && (
         <p role="alert" className={`mt-3 text-sm font-semibold ${ERROR_TEXT}`}>
           {error}
@@ -2145,7 +2189,7 @@ const signOutLabel = (
 
 /** The keypad's main button: Submit score, Next criterion, Review correction. */
 const PRIMARY =
-  "judge-primary btn mt-3 h-[clamp(3.25rem,7vh,4.5rem)] w-full bg-mint text-xl text-prussian hover:bg-white disabled:bg-oxford disabled:text-powder disabled:opacity-100 md:mt-4 md:h-[clamp(3.5rem,8vh,4.5rem)] lg:h-[clamp(3.25rem,7vh,4.5rem)]";
+  "judge-primary btn mt-3 h-[clamp(3.25rem,7vh,4.5rem)] w-full bg-mint text-xl text-prussian hover:bg-white disabled:bg-oxford disabled:text-powder disabled:opacity-100 disabled:ring-1 disabled:ring-inset disabled:ring-powder/40 md:mt-4 md:h-[clamp(3.5rem,8vh,4.5rem)] lg:h-[clamp(3.25rem,7vh,4.5rem)]";
 
 const TIME_UP = "Time's up, so scoring has closed. Ask the organizer to reopen it.";
 /** The confirmation, if time runs out while it's open: it says so, and can't submit until the organizer reopens scoring. */

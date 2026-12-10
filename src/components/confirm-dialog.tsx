@@ -106,6 +106,11 @@ export function ConfirmDialog({
         onClose={() => {
           if (ref.current?.contains(document.activeElement)) triggerRef.current?.focus();
         }}
+        // Esc (or a phone's back gesture) doesn't close it while its answer is on its way: Cancel is off then too, so
+        // whatever comes back, a failure included, is said here rather than lost with a closed dialog.
+        onCancel={(e) => {
+          if (pending) e.preventDefault();
+        }}
         aria-labelledby={titleId}
         aria-describedby={bodyId}
         // It sits beside its trigger, which can be in a right-aligned table cell or a dark panel: it sets its own text.
@@ -127,7 +132,7 @@ export function ConfirmDialog({
               <h2 id={titleId} className="title-sm wrap-anywhere">
                 {title}
               </h2>
-              <div id={bodyId} className="mt-2 leading-relaxed text-prussian/75 wrap-anywhere [&_strong]:font-semibold [&_strong]:text-prussian">
+              <div id={bodyId} className="mt-2 leading-relaxed text-pretty text-prussian/75 wrap-anywhere [&_strong]:font-semibold [&_strong]:text-prussian">
                 {children}
               </div>
             </div>

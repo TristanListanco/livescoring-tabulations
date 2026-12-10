@@ -6,6 +6,9 @@ import {
   chairPicks,
   cutChair,
   stillToScore,
+  tapPick,
+  placeChange,
+  placesSwapped,
   nextUp,
   partFor,
   screenOrder,
@@ -201,6 +204,49 @@ describe("cuts", () => {
     // The chair who picks is pageant proper's.
     const chairs = [{ ...judge("p"), isChair: true, panel: "preliminary" as const }, { ...judge("q"), isChair: true, panel: "proper" as const }];
     expect(cutChair({ judges: chairs }, only)?.id).toBe("q");
+  });
+});
+
+describe("tapping a tied candidate", () => {
+  const tie = (places: number, ids: string[]) => ({ places, candidates: ids.map((id) => ({ id })) });
+  it("moves a single place, and takes a chosen one off", () => {
+    expect(tapPick(tie(1, ["A", "B"]), ["A"], "B")).toEqual(["B"]);
+    expect(tapPick(tie(1, ["A", "B"]), ["A"], "A")).toEqual([]);
+  });
+  it("fills the next place, and the last one when it's forced", () => {
+    // Two tied for the win: the first tap decides both places.
+    expect(tapPick(tie(2, ["A", "B"]), [], "B")).toEqual(["B", "A"]);
+    // Three for three places: the second tap decides the third.
+    expect(tapPick(tie(3, ["A", "B", "C"]), ["C"], "A")).toEqual(["C", "A", "B"]);
+    // Two places for three: nothing is forced.
+    expect(tapPick(tie(2, ["A", "B", "C"]), ["C"], "A")).toEqual(["C", "A"]);
+  });
+  it("lets a place be taken off to reorder, without putting it straight back", () => {
+    expect(tapPick(tie(2, ["A", "B"]), ["B", "A"], "A")).toEqual(["B"]);
+  });
+  it("goes nowhere once every place is filled", () => {
+    expect(tapPick(tie(2, ["A", "B", "C"]), ["C", "A"], "B")).toBeNull();
+  });
+});
+
+describe("saying what a tap did to the places", () => {
+  const name = (id: string) => `No. ${id}`;
+  const runnersUp = { place: 2 };
+  it("names the place taken, the Winner as such", () => {
+    expect(placeChange(runnersUp, [], ["3"], name, "3")).toBe("No. 3 is 1st Runner-up.");
+    expect(placeChange({ place: 1 }, [], ["3"], name, "3")).toBe("No. 3 is the Winner.");
+  });
+  it("says when the last place fills itself", () => {
+    expect(placeChange(runnersUp, ["3"], ["3", "1", "2"], name, "1")).toBe("No. 1 is 2nd Runner-up. No. 2 takes the last place, 3rd Runner-up.");
+  });
+  it("says who moves up when a place is taken off", () => {
+    expect(placeChange(runnersUp, ["3", "2"], ["2"], name, "3")).toBe("No. 3 is taken off. No. 2 moves up to 1st Runner-up.");
+    expect(placeChange({ place: 1 }, ["3", "2", "1"], ["2", "1"], name, "3")).toBe("No. 3 is taken off. No. 2 and No. 1 move up a place.");
+    // The last one taken off moves no one.
+    expect(placeChange(runnersUp, ["3", "2"], ["3"], name, "2")).toBe("No. 2 is taken off.");
+  });
+  it("says a swap both ways", () => {
+    expect(placesSwapped({ place: 1 }, ["2", "1"], name)).toBe("No. 2 is now the Winner, and No. 1 1st Runner-up.");
   });
 });
 

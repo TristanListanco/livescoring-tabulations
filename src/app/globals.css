@@ -400,6 +400,18 @@ dialog[open]:not(.sidebar-drawer)::backdrop {
 .judge-arrive {
   animation: enter 380ms cubic-bezier(0.16, 1, 0.3, 1);
 }
+/*
+ * A judge set back on the Judges tab: pageant proper's own before the preliminary starts, the preliminary's own once it
+ * has ended. Faded with its colours kept, not drained to grey. At 80%, the row's blue, red and ink still read at 4.5:1
+ * on white; its quieter lines (the hint's 70% ink, a device's 75%) go to full ink first, or they'd fall to 3.8:1. Out of
+ * the layers, so it outranks the colour utilities it overrides.
+ */
+.judge-set-back {
+  opacity: 0.8;
+}
+.judge-set-back :is(.hint, .text-prussian\/75) {
+  color: var(--color-prussian);
+}
 .judge-reveal {
   animation: enter 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
