@@ -2,7 +2,8 @@
 -- special awards.
 --
 -- check_session_reopen: an ended session never goes back to live. A signed-off one can be deliberated again, and Reset
--- scores starts it over once its scores are gone.
+-- scores starts it over once its scores are gone; pageant proper's reset alone leaves an ended pageant live between the
+-- segments (proper_started_at cleared).
 --
 -- check_deliberation: an event judged in parts (rounds under one, as a pageant sub-activity in parts) starts its
 -- deliberation once every judge has scored every entry on every part, not once per entry.
@@ -30,7 +31,8 @@ begin
   language plpgsql
   as $fn$
   begin
-    if old.session_state = 'ended' and new.session_state = 'live' then
+    if old.session_state = 'ended' and new.session_state = 'live'
+       and not (old.proper_started_at is not null and new.proper_started_at is null) then
       raise exception 'Judging has ended, so it can''t be reopened.' using errcode = '55000';
     end if;
     return new;

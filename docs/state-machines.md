@@ -35,7 +35,7 @@ Guard columns below: **S** server action, **D** database trigger or constraint, 
 | reset | any but archived | `resetScores` | **S** needs the password; clears the scores, moves to draft and retries if a score lands in between, then clears once more what a judge signed or noted meanwhile. **D** `check_session_restart` (no scores when moving to draft) |
 | archive | ended, signed-off | `archiveActivity` | **S** needs the password and no open correction; the dialog says when results can't be downloaded. **D** `activities_archived_ended_check`, `forbid_unarchive`, `sign_out_on_archive` |
 
-**Ended is for good:** nothing takes a session from ended back to live (**S** `setSessionState`, **D** `check_session_reopen`, migration 050). A signed-off one can be deliberated again, and Reset scores starts it over.
+**Ended is for good:** nothing takes a session from ended back to live (**S** `setSessionState`, **D** `check_session_reopen`, migration 050). A signed-off one can be deliberated again, and Reset scores starts it over; resetting pageant proper alone leaves an ended pageant live between the segments (the trigger lets that through as `proper_started_at` is cleared).
 
 **Every write only happens from the state it was decided on** (`.eq("session_state", …)`), and it checks that a row changed, so a stale click or a second request changes nothing and says so.
 
