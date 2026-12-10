@@ -275,7 +275,8 @@ export function stillToScore(board: Board): Judge[] {
  * row judges' screens are on, the sub-activity itself in that case.
  */
 export function showingBoard(board: Board, judgeId: string | null = null, pinned: string | null = null): { board: Board; round: Round | null; onScreen: Round | null } {
-  if (board.activity.kind !== "pageant") return { board, round: null, onScreen: null };
+  // An event judged as a whole is all on screen; one judged in parts (see event-parts.ts) shows a part, as a pageant does.
+  if (board.rounds.length === 0) return { board, round: null, onScreen: null };
   const onScreen = board.rounds.find((r) => r.id === board.activity.currentRoundId) ?? null;
   const round =
     onScreen && byCandidate(board.rounds, onScreen)
@@ -287,7 +288,8 @@ export function showingBoard(board: Board, judgeId: string | null = null, pinned
     const shown = roundBoard(board, round);
     return {
       board: { ...shown, activity: { ...shown.activity, liveScoring: roundReleased(round), independentScoring: roundAtOwnPace(round) } },
-      round: { ...round, name: roundLabel(board.rounds, round) },
+      // An event's part goes by its own name: its container ("Parts") is the event itself.
+      round: { ...round, name: board.activity.kind === "pageant" ? roundLabel(board.rounds, round) : round.name },
       onScreen,
     };
   }

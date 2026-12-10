@@ -2,7 +2,7 @@
 
 import { unstable_rethrow } from "next/navigation";
 import { useActionState, useRef, useState, useTransition, type FormEvent } from "react";
-import { criteriaForCheck, parseScoringDraft, type ScoringDraft } from "@/lib/pageant-setup";
+import { blankScoring, checkEventParts, criteriaForCheck, parsePartDrafts, parseScoringDraft, roundShare, type PartDraft, type RoundDraft, type ScoringDraft } from "@/lib/pageant-setup";
 import { UNREACHABLE } from "@/lib/reach";
 import { reportProblem } from "@/lib/report-problem";
 import { newRequestId } from "@/lib/request-id";
@@ -11,7 +11,8 @@ import { createActivity, type FormResult } from "../../actions";
 import { toastOnRedirect } from "../toaster";
 import { parseEntryLine } from "@/lib/entry-details";
 import { checkScoring } from "@/lib/scoring-rules";
-import { blankEventScoring, DEFAULT_RESULT_DECIMALS, ScoringFields } from "../scoring-fields";
+import { blankEventScoring, DEFAULT_RESULT_DECIMALS, ResultDecimalsField, ScoringFields } from "../scoring-fields";
+import { PartsEditor } from "../program-editor";
 import { describedBy, FieldProblem, FieldProblemsProvider, problemId, useFieldProblem } from "../field-errors";
 import { blankEntry, entryLines, EntryRows, namedEntries, type EntryRow } from "../entry-rows";
 import { Section, SectionIndex } from "../section";
@@ -49,8 +50,17 @@ function opened(data: unknown) {
     timer: typeof d.timer === "string" ? d.timer : "",
     entries: openEntries(d.entries, d.entryDetails, d.entryFields),
     signatories: openSignatories(d.signatories),
+    // Judged in parts (see event-parts.ts): the parts, and whether entries or parts come first.
+    inParts: d.inParts === true,
+    parts: parsePartDrafts(d.parts) ?? blankParts(),
+    partOrder: (d.partOrder === "part" ? "part" : "entry") as "entry" | "part",
   };
 }
+
+const blankParts = (): PartDraft[] => [
+  { key: "part-0", name: "", weight: "50", scoring: blankScoring(), timer: "" },
+  { key: "part-1", name: "", weight: "50", scoring: blankScoring(), timer: "" },
+];
 
 /**
  * A draft's entries, as rows. Drafts saved before entries were a list kept the names one per line, with up to three
@@ -97,6 +107,23 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
   const [judgesSeeRanking, setJudgesSeeRanking] = useState(start.judgesSeeRanking);
   const [correctionReasons, setCorrectionReasons] = useState(start.correctionReasons);
   const [independentScoring, setIndependentScoring] = useState(start.independentScoring);
+  const [inParts, setInParts] = useState(start.inParts);
+  const [parts, setParts] = useState<PartDraft[]>(start.parts);
+  const [partOrder, setPartOrder] = useState(start.partOrder);
+  // The parts as the pageant form's parts editor takes them: one sub-activity worth the whole score.
+  const partsRound: RoundDraft = {
+    key: "event",
+    segment: "preliminary",
+    name: "",
+    weight: "100",
+    scoring: blankScoring(),
+    timer: "",
+    cut: false,
+    cutSize: "",
+    cutBasis: null,
+    parts,
+    byCandidate: partOrder === "entry",
+  };
   // Row keys count up within this form (never a module-wide counter, which the server would keep across requests).
   const nextKey = useRef(start.judges.length);
   const [judges, setJudges] = useState<DraftJudge[]>(start.judges);
@@ -111,8 +138,9 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
   const signatoryGap = signatoryProblem(signatories);
   const found = [
     // Picks with no default: each is a decision about the event, not something to skim past.
-    ...(chosen.mode ? [] : [{ field: "scoring-method", message: "Choose how judges score: simple or criteria." }]),
-    ...(chosen.decimals ? [] : [{ field: "scoring-decimals", message: "Choose how many decimal places judges use." }]),
+    // In parts, each part's scoring is checked with the rest when the event is created.
+    ...(chosen.mode || inParts ? [] : [{ field: "scoring-method", message: "Choose how judges score: simple or criteria." }]),
+    ...(chosen.decimals || inParts ? [] : [{ field: "scoring-decimals", message: "Choose how many decimal places judges use." }]),
     ...(liveScoring === null ? [{ field: "judging-live", message: "Choose when the results go out." }] : []),
     // With live scoring there's no chair: only the organizer moves between entries.
     ...(chairIndex < 0 && liveScoring === false ? [{ field: "judge-0-chair", message: "Choose the chair of the board of judges." }] : []),
@@ -143,6 +171,9 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
       judgesSeeRanking,
       correctionReasons,
       independentScoring,
+      inParts,
+      parts,
+      partOrder,
       judges.map((j) => [j.first, j.last, j.preview]),
       chairIndex,
       keptEntries,
@@ -159,6 +190,9 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
       judgesSeeRanking,
       correctionReasons,
       independentScoring,
+      inParts,
+      parts,
+      partOrder,
       judges: await saveJudges(judges),
       chair: chairIndex < 0 ? null : chairIndex,
       entries: keptEntries,
@@ -213,14 +247,13 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
   const error = state && !state.ok ? state.error : null;
 
   // Where each section stands, for the index beside the form on a wide screen.
-  const scoringOk = !(
-    "error" in
-    checkScoring({ ...scoring, criteria: criteriaForCheck(scoring.criteria) }, () => "check", { maxDecimals: 3 })
-  );
+  const scoringOk = inParts
+    ? checkEventParts(parts, { byEntry: partOrder === "entry", liveScoring: liveScoring ?? true, ownPace: false }, () => "check").ok
+    : !("error" in checkScoring({ ...scoring, criteria: criteriaForCheck(scoring.criteria) }, () => "check", { maxDecimals: 3 }));
   const judgesNamed = judges.every((j) => j.first.trim() && j.last.trim());
   const sections = [
     { id: "details", title: "Details", done: name.trim() !== "" },
-    { id: "scoring", title: "Scoring", done: chosen.mode && chosen.decimals && scoringOk },
+    { id: "scoring", title: "Scoring", done: (inParts || (chosen.mode && chosen.decimals)) && scoringOk },
     { id: "judging", title: "When results go out", done: liveScoring !== null },
     { id: "judges", title: "Judges", done: judgesNamed && (liveScoring === true || chairIndex >= 0) },
     { id: "entries", title: "Entries", done: entryCount > 0 },
@@ -266,16 +299,58 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
       </Section>
 
       <Section id="scoring" title="Scoring" description="How judges score each entry. It can't change once the activity is created.">
-        <ScoringFields
-          value={scoring}
-          onChange={setScoring}
-          resultDecimals={resultDecimals}
-          onResultDecimals={setResultDecimals}
-          chosen={chosen}
-          onChoose={(what) => setChosen((c) => ({ ...c, [what]: true }))}
-        />
-        {/* A time limit for each entry, as a pageant's sub-activities have, with either scoring method. */}
-        <TimerField value={timer} onChange={setTimer} ownPace={liveScoring === false && independentScoring} />
+        {/* Judged in parts, e.g. Presentation 80% and Other matter 20%: each part scored on its own, the event's score
+            their weighted total out of 100 (see event-parts.ts). */}
+        <label className="mb-6 flex max-w-xl items-start gap-3">
+          <input type="checkbox" checked={inParts} onChange={(e) => setInParts(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-regal" />
+          <span>
+            <span className="font-semibold">Judge in parts</span>
+            <span className="hint block">Each part has its own scoring and share of the score: Presentation 80% and Other matter 20%, say.</span>
+          </span>
+        </label>
+        {inParts ? (
+          <>
+            <input type="hidden" name="parts" value={JSON.stringify(parts)} />
+            <fieldset>
+              <legend className="label">Judging order</legend>
+              <div className="flex flex-col gap-2">
+                <label className="flex items-center gap-2.5">
+                  <input type="radio" name="part_order" value="entry" checked={partOrder === "entry"} onChange={() => setPartOrder("entry")} className="size-5" />
+                  Entry by entry: each entry is scored on every part before the next
+                </label>
+                <label className="flex items-center gap-2.5">
+                  <input type="radio" name="part_order" value="part" checked={partOrder === "part"} onChange={() => setPartOrder("part")} className="size-5" />
+                  Part by part: each part goes through every entry, then the next part
+                </label>
+              </div>
+            </fieldset>
+            <PartsEditor
+              round={partsRound}
+              name={name.trim() || "the event"}
+              room={100 - roundShare(partsRound)}
+              scope="of the event's score"
+              onChange={setParts}
+              onResults={() => {}}
+              event
+            />
+            <div className="mt-6">
+              <ResultDecimalsField value={resultDecimals} onChange={setResultDecimals} />
+            </div>
+          </>
+        ) : (
+          <>
+            <ScoringFields
+              value={scoring}
+              onChange={setScoring}
+              resultDecimals={resultDecimals}
+              onResultDecimals={setResultDecimals}
+              chosen={chosen}
+              onChoose={(what) => setChosen((c) => ({ ...c, [what]: true }))}
+            />
+            {/* A time limit for each entry, as a pageant's sub-activities have, with either scoring method. */}
+            <TimerField value={timer} onChange={setTimer} ownPace={liveScoring === false && independentScoring} />
+          </>
+        )}
       </Section>
 
       <Section
@@ -291,18 +366,21 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
             <h3 id="deliberation-options" className="mb-3 font-semibold">
               Deliberation
             </h3>
-            <input type="hidden" name="independent_scoring" value={independentScoring ? "on" : "off"} />
-            <label className="flex max-w-xl items-center gap-3">
-              <input
-                type="checkbox"
-                checked={independentScoring}
-                onChange={(e) => setIndependentScoring(e.target.checked)}
-                className="size-5 shrink-0 accent-regal"
-              />
-              <span>Judges score at their own pace</span>
-            </label>
+            {/* In parts, judges score as each entry (or part) is shown: never at their own pace. */}
+            <input type="hidden" name="independent_scoring" value={independentScoring && !inParts ? "on" : "off"} />
+            {!inParts && (
+              <label className="mb-3 flex max-w-xl items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={independentScoring}
+                  onChange={(e) => setIndependentScoring(e.target.checked)}
+                  className="size-5 shrink-0 accent-regal"
+                />
+                <span>Judges score at their own pace</span>
+              </label>
+            )}
             <input type="hidden" name="judges_see_ranking" value={judgesSeeRanking ? "on" : "off"} />
-            <label className="mt-3 flex max-w-xl items-center gap-3">
+            <label className="flex max-w-xl items-center gap-3">
               <input
                 type="checkbox"
                 checked={judgesSeeRanking}

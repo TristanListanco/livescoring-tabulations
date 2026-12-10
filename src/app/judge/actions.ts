@@ -7,6 +7,7 @@ import { applyOwnCorrection, settleCorrection } from "@/lib/correction-settle";
 import { cleanReason, correctionVoters } from "@/lib/corrections";
 import { getActivity, getAdminBoard, getBoard, getCorrections, getJudgeContext, getJudgeSeat, getRoundSignatures, getRounds, getSignatures } from "@/lib/data";
 import { cleanSignature } from "@/lib/deliberation";
+import { combinedBoard } from "@/lib/event-parts";
 import { beginDeliberation, DELIBERATION_HINT } from "@/lib/deliberation-server";
 import { isUuid } from "@/lib/codes";
 import { askedJustNow, judgeForCode, signInJudgeDevice, touchJudge } from "@/lib/devices";
@@ -179,14 +180,16 @@ export const moveToEntry = traced("moveToEntry", async function moveToEntry(entr
   // Only while it's still live: a tap from a screen that hasn't caught up mustn't move a session that has moved on. A
   // pageant's, only over what was on screen as the chair tapped: not after the organizer moved judges on meanwhile.
   const write = db().from("activities").update(show.columns, { count: "exact" }).eq("id", board.activity.id).eq("session_state", "live");
-  const { error, count } = await (board.activity.kind === "pageant" ? asShown(write, board.activity) : write);
+  // An event's parts: only over the part on screens as the chair tapped, not one the organizer put on meanwhile.
+  const { currentRoundId } = board.activity;
+  const { error, count } = await (board.activity.kind === "pageant" ? asShown(write, board.activity) : currentRoundId ? write.eq("current_round_id", currentRoundId) : write);
   if (error) {
     log("error", "entry_not_shown", { code: error.code, error: error.message });
     return { ok: false, error: "That didn't go through. Check your connection and try again." };
   }
   changed(context.activity.publicId);
   if (!count) {
-    if (board.activity.kind !== "pageant") return { ok: false, error: "Judging isn't open right now." };
+    if (board.activity.kind !== "pageant" && !currentRoundId) return { ok: false, error: "Judging isn't open right now." };
     // Tapped twice: the first already showed it.
     const now = await getActivity(context.activityId);
     if (now?.sessionState === "live" && now.currentRoundId === board.activity.currentRoundId && now.currentEntryId === entryId) return { ok: true };
@@ -236,7 +239,9 @@ export const submitScore = traced("submitScore", async function submitScore(entr
   if (roundId !== undefined && roundId !== null && !isUuid(roundId)) return { ok: false, error: "Judging isn't open right now. Wait for the organizer." };
 
   const { activity } = context;
-  const pageant = activity.kind === "pageant";
+  // Scored in a sub-activity (or part): a pageant's, or an event's judged in parts (see event-parts.ts), which always has
+  // one on screen while it's live.
+  const pageant = activity.kind === "pageant" || activity.currentRoundId !== null;
   const rounds = pageant ? await getRounds(activity.id) : [];
 
   // A score sent again after it was saved (its reply lost, the screen retrying) is saved, whatever happened since: the
@@ -363,16 +368,22 @@ export const submitScore = traced("submitScore", async function submitScore(entr
  * of two last scores arriving together, the second sees both; ending only what's still live keeps a repeat harmless.
  */
 async function endWhenEveryScoreIsIn(activityId: string): Promise<void> {
-  const [judges, entries, scores] = await Promise.all([
+  const [judges, entries, scores, rounds] = await Promise.all([
     db().from("judges").select("id", { count: "exact", head: true }).eq("activity_id", activityId),
     // "*" so this works on databases without migration 043's withdrawn_at.
     db().from("entries").select("*").eq("activity_id", activityId),
-    db().from("scores").select("entry_id").eq("activity_id", activityId).is("round_id", null),
+    db().from("scores").select("entry_id, round_id").eq("activity_id", activityId),
+    db().from("rounds").select("id, parent_id").eq("activity_id", activityId),
   ]);
   // Entries still in: a withdrawn one isn't waited for, and the scores it had don't count towards the rest.
   const still = new Set(((entries.data ?? []) as { id: string; withdrawn_at?: string | null }[]).filter((e) => !e.withdrawn_at).map((e) => e.id));
-  const expected = (judges.count ?? 0) * still.size;
-  const counted = ((scores.data ?? []) as { entry_id: string }[]).filter((s) => still.has(s.entry_id)).length;
+  // Judged in parts: a score for each part (the rounds holding no others); otherwise one with no part.
+  const all = (rounds.data ?? []) as { id: string; parent_id: string | null }[];
+  const parts = new Set(all.filter((r) => !all.some((c) => c.parent_id === r.id)).map((r) => r.id));
+  const expected = (judges.count ?? 0) * still.size * Math.max(parts.size, 1);
+  const counted = ((scores.data ?? []) as { entry_id: string; round_id: string | null }[]).filter(
+    (s) => still.has(s.entry_id) && (parts.size ? !!s.round_id && parts.has(s.round_id) : s.round_id === null),
+  ).length;
   if (!expected || counted !== expected) return;
   const { error } = await db()
     .from("activities")
@@ -437,6 +448,12 @@ export const requestCorrection = traced("requestCorrection", async function requ
       if (signed?.signoff) return { ok: false, error: "This part of the pageant is signed off, so its scores are final." };
       if (signed?.signatures.some((s) => s.judgeId === context.judge.id)) return { ok: false, error: "You've signed your scores, so they can't change now." };
     }
+  } else if (sentRoundId) {
+    // An event judged in parts: the part whose score the judge's screen showed (see event-parts.ts).
+    const part = (await getRounds(activity.id)).find((r) => r.id === sentRoundId && r.parentId !== null);
+    if (!part) return { ok: false, error: "Your screen is out of date. Reload it and try again." };
+    rules = withRoundRules(activity, part);
+    roundId = part.id;
   }
   // An event's judge corrects their own (live scoring off), and so does a deliberated sub-activity's; a pageant's
   // judge otherwise asks the rest of their panel.
@@ -483,8 +500,15 @@ export const requestCorrection = traced("requestCorrection", async function requ
     const [signatures, board] = await Promise.all([getSignatures(activity.id), getBoard(activity.id)]);
     if (signatures?.some((s) => s.judgeId === context.judge.id)) return { ok: false, error: "You've signed your scores, so they can't change now." };
     if (board) {
-      broke = tieBrokenBy(board, context.judge.id, entryId, value);
-      stillTied = tieLeft(board, context.judge.id, entryId, value);
+      // In parts, ties are of the totals over every part: this judge's for the entry, once this part's score changes.
+      const ranked = combinedBoard(board);
+      const total = roundId
+        ? (combinedBoard({ ...board, scores: board.scores.map((s) => (s.judgeId === context.judge.id && s.entryId === entryId && s.roundId === roundId ? { ...s, value } : s)) }).scores.find(
+            (s) => s.judgeId === context.judge.id && s.entryId === entryId,
+          )?.value ?? value)
+        : value;
+      broke = tieBrokenBy(ranked, context.judge.id, entryId, total);
+      stillTied = tieLeft(ranked, context.judge.id, entryId, total);
     }
   }
 
@@ -655,7 +679,8 @@ export const signOff = traced("signOff", async function signOff(drawing: string 
   if (corrections?.some((c) => c.status === "open")) return { ok: false, error: "A score correction is still open. Sign once it's settled." };
   // The judges sign the order the results print: every tie in the ranking is broken first (by a corrected score).
   const board = await getBoard(context.activityId);
-  if (board && unbrokenTies(rankEntries(board.entries, board.judges, board.scores, board.activity), board.tieBreaks ?? []).length) {
+  const ranked = board && combinedBoard(board);
+  if (ranked && unbrokenTies(rankEntries(ranked.entries, ranked.judges, ranked.scores, ranked.activity), ranked.tieBreaks ?? []).length) {
     return { ok: false, error: "A tie in the ranking isn't broken yet. Sign once a judge has corrected a score to break it." };
   }
 

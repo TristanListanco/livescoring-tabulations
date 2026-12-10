@@ -1,6 +1,7 @@
 import { rankEntries, scoreProgress, type RankedRow } from "./scoring";
 import { applyTieBreaks, tiesIn, unbrokenTies, type Tie } from "./ties";
 import type { Board, Judge, JudgeSignature } from "./types";
+import { combinedBoard } from "./event-parts";
 
 /**
  * Deliberation, for an event without live scoring: once every judge has scored every entry, the organizer (or the
@@ -11,7 +12,9 @@ import type { Board, Judge, JudgeSignature } from "./types";
  */
 
 /** Why the deliberation can't start yet, or null when it can. */
-export function deliberationGap(board: Board): string | null {
+export function deliberationGap(parted: Board): string | null {
+  // Judged in parts: every judge scores every entry on every part (see combinedBoard).
+  const board = combinedBoard(parted);
   const { activity } = board;
   if (activity.kind !== "event" || activity.liveScoring) return "Only an event without live scoring has a deliberation.";
   if (activity.sessionState !== "live") return "The session isn't running.";
@@ -51,7 +54,8 @@ export function cleanSignature(value: unknown): string | null {
  */
 export type DeliberationResults = { ties: Tie[]; ranking: RankedRow[] | null };
 
-export function deliberationResults(board: Board, signatures: JudgeSignature[] | null): DeliberationResults {
+export function deliberationResults(parted: Board, signatures: JudgeSignature[] | null): DeliberationResults {
+  const board = combinedBoard(parted);
   const breaks = board.tieBreaks ?? [];
   const ranking = rankEntries(board.entries, board.judges, board.scores, board.activity);
   const signed = signatures !== null && unsignedJudges(board.judges, signatures).length === 0;

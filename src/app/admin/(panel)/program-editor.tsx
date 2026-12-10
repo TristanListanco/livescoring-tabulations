@@ -290,13 +290,14 @@ function withShare(round: RoundDraft, share: string): RoundDraft {
  * A sub-activity's parts: each with a name, a share (of the same score as the sub-activity's), scoring and timer. The
  * sub-activity counts for its parts added up. `room`: how much of its group's share is still free.
  */
-function PartsEditor({
+export function PartsEditor({
   round,
   name,
   room,
   scope,
   onChange,
   onResults,
+  event = false,
 }: {
   round: RoundDraft;
   name: string;
@@ -306,6 +307,8 @@ function PartsEditor({
   onChange: (parts: PartDraft[]) => void;
   /** A part's results chosen: after a deliberation, or live. */
   onResults: (key: string, deliberate: boolean) => void;
+  /** An event's parts (see event-parts.ts): their results follow the event's, and they're judged entry by entry, not candidate by candidate. */
+  event?: boolean;
 }) {
   const parts = round.parts ?? [];
   const problems = useFieldProblems();
@@ -391,7 +394,13 @@ function PartsEditor({
                     label={`Remove ${full}`}
                     onClick={() => remove(i)}
                     removes={part.key}
-                    blocked={parts.length <= 2 ? `A sub-activity in parts has at least two. To score ${name} as a whole, untick Score it in parts.` : null}
+                    blocked={
+                      parts.length <= 2
+                        ? event
+                          ? "An event in parts has at least two. To score it as a whole, untick Judge in parts."
+                          : `A sub-activity in parts has at least two. To score ${name} as a whole, untick Score it in parts.`
+                        : null
+                    }
                     onBlocked={(text) => setWhy({ key: part.key, text })}
                   >
                     <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
@@ -450,6 +459,7 @@ function PartsEditor({
                   <FieldProblem fieldId={`${id}weight`} className="basis-full" />
                 </div>
                 {/* In parts, the results are each part's own. */}
+                {!event && (
                 <fieldset className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1">
                   <legend className="mb-1 text-sm font-semibold sm:float-left sm:mr-6 sm:mb-0">
                     Results<span className="sr-only"> of {full}</span>
@@ -463,12 +473,13 @@ function PartsEditor({
                     After a deliberation
                   </label>
                 </fieldset>
+                )}
                 <ScoredFields
                   id={id}
                   name={full}
                   scoring={part.scoring}
                   timer={part.timer}
-                  untimed={untimedWhy(round)}
+                  untimed={event ? (round.byCandidate ? "No timer: judged entry by entry." : null) : untimedWhy(round)}
                   onScoring={(scoring) => patch(part.key, { scoring })}
                   onTimer={(timer) => patch(part.key, { timer })}
                 />

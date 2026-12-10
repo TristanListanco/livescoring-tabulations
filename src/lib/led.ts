@@ -1,5 +1,6 @@
 import { firstNames } from "./names";
 import { judgingOrder, showingBoard } from "./pageant";
+import { combinedBoard, partsContainer } from "./event-parts";
 import { rankEntries, type DisplayRules } from "./scoring";
 import type { Activity, Board, Entry, Judge, Round } from "./types";
 
@@ -72,6 +73,9 @@ export function ledScene(board: Board): LedScene {
  * live results, the tally and the PDFs keep the percentages.
  */
 export function wallBoard(full: Board): { board: Board; round: Round | null } {
+  // An event judged in parts entry by entry: each judge's total over every part, once they've scored them all (see
+  // combinedBoard). Part by part, the part in hand, as a pageant's.
+  if (partsContainer(full)?.candidateOrder) return { board: combinedBoard(full), round: null };
   const { board, round } = showingBoard(full);
   if (!round?.ledOutOfTen || board.activity.scoringMode !== "criteria") return { board, round };
   return { board: { ...board, activity: { ...board.activity, criteriaDisplay: "ten" } }, round };

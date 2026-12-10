@@ -13,6 +13,7 @@ import {
   getAdminBoard,
   getAdminCredentials,
   getBoard,
+  getRounds,
   getCorrections,
   getRoundSignatures,
   getSignatures,
@@ -55,6 +56,7 @@ import { clientAddress, countedTry, LIMITS, TOO_MANY } from "@/lib/sign-in-limit
 import { confirmPassword, passwordMatches } from "@/lib/step-up";
 import { asShown, eventTimer, judgesLocked, showColumns, showEntryColumns, signInGap } from "@/lib/judging";
 import { canApprove, canMove, canMoveSegment, canReset, editable, pausedPageant, segmentPhase, type DeviceStatus, type ResetScope, type SegmentMove } from "@/lib/lifecycle";
+import { combinedBoard } from "@/lib/event-parts";
 import { toLedFinish, toLedFont, toLedTheme, type LedFinish, type LedFont, type LedTheme } from "@/lib/led-style";
 import {
   awaitingSignoff,
@@ -76,7 +78,7 @@ import {
   unitOf,
 } from "@/lib/pageant";
 import { MAX_WITHDRAWN_REASON, reinstateGap, relabelGap, withdrawGap } from "@/lib/withdrawn";
-import { chairGap, checkPageant, deductionPoints, draftFromRounds, MAX_DEDUCTION, MAX_REASON, panelGap, parsePageantDraft, segmentLabel, type CheckedPart, type CheckedRound } from "@/lib/pageant-setup";
+import { chairGap, checkEventParts, checkPageant, deductionPoints, draftFromRounds, MAX_DEDUCTION, MAX_REASON, panelGap, parsePageantDraft, parsePartDrafts, segmentLabel, type CheckedPart, type CheckedRound } from "@/lib/pageant-setup";
 import { formatBound, rankEntries, scoreProgress } from "@/lib/scoring";
 import { unbrokenTies } from "@/lib/ties";
 import { fullName, isPersonName, MAX_NAME_PART } from "@/lib/names";
@@ -708,9 +710,10 @@ const PAUSE_HINT = "Pausing a pageant needs a database update. Run supabase/migr
  * Refused while an earlier cut is waiting to be confirmed, because it decides who is judged.
  */
 export const setCurrentRound = traced("setCurrentRound", async function setCurrentRound(activityId: string, roundId: string | null): Promise<ActionResult> {
-  const found = await managedPageant(activityId);
-  if (!found) return PAGEANT_NOT_FOUND;
-  const { board } = found;
+  // A pageant's sub-activity, or the part of an event judged in parts (see event-parts.ts).
+  if (!(await manage(activityId))) return NOT_FOUND;
+  const board = await getAdminBoard(activityId);
+  if (!board || board.rounds.length === 0) return PAGEANT_NOT_FOUND;
   if (board.activity.sessionState !== "live") return err("Start the session first.");
   // The judges are reviewing one: their screens stay on it until it's signed off.
   const deliberating = deliberatingRound(board);
@@ -774,10 +777,12 @@ export const extendScoring = traced("extendScoring", async function extendScorin
     if (!board) return NOT_FOUND;
     const { activity, rounds } = board;
     const pageant = activity.kind === "pageant";
-    const round = pageant ? rounds.find((r) => r.id === activity.currentRoundId) : undefined;
-    if (activity.sessionState !== "live" || (pageant && !round) || !activity.currentEntryId) return err(pageant ? "Show a candidate first." : "Show an entry first.");
-    const seconds = pageant ? round!.timerSeconds : eventTimer(activity);
-    if (!seconds) return err(`${pageant ? round!.name : activity.name} has no timer.`);
+    // A pageant's sub-activity, or an event's part (see event-parts.ts): its own timer.
+    const inRounds = rounds.length > 0;
+    const round = inRounds ? rounds.find((r) => r.id === activity.currentRoundId) : undefined;
+    if (activity.sessionState !== "live" || (inRounds && !round) || !activity.currentEntryId) return err(pageant ? "Show a candidate first." : "Show an entry first.");
+    const seconds = inRounds ? round!.timerSeconds : eventTimer(activity);
+    if (!seconds) return err(`${inRounds ? round!.name : activity.name} has no timer.`);
     const now = Date.now();
     const from = Math.max(now, activity.scoringClosesAt ? Date.parse(activity.scoringClosesAt) : now);
     const closesAt = how === "restart" ? now + seconds * 1000 : from + 15_000;
@@ -1034,10 +1039,30 @@ async function createFromForm(formData: FormData): Promise<ActionResult | Create
       // Only written with deductions on, so pageants without them create on databases without migration 015.
       ...(checked.violations !== null ? { violations: checked.violations } : {}),
     };
+  } else if (formData.get("parts")) {
+    // Judged in parts (e.g. Presentation 80%, Other matter 20%), each with its own scoring: the event's own scoring is
+    // its whole score out of 100, worked out from the parts (see combinedBoard).
+    let raw: unknown;
+    try {
+      raw = JSON.parse(String(formData.get("parts")));
+    } catch {
+      return err("The parts couldn't be read. Try again.");
+    }
+    const live = formData.get("live_scoring") === "on";
+    const checked = checkEventParts(
+      parsePartDrafts(raw) ?? [],
+      { byEntry: formData.get("part_order") !== "part", liveScoring: live, ownPace: !live && formData.get("independent_scoring") === "on" },
+      newCriterionId,
+    );
+    if (!checked.ok) return err(checked.error);
+    program = [checked.round];
+    columns = { min_score: 0, max_score: 100, decimals: 2 };
   } else {
     const parsed = readScoring(formData);
     if ("error" in parsed) return err(parsed.error);
     columns = scoringColumns(parsed.scoring);
+  }
+  if (!pageant) {
     // Live scoring is off unless the form says on (the database's default is on, so it's written only when off). Judges
     // seeing the ranking while they deliberate is written only when on, so events without it create before migration 032.
     if (formData.get("live_scoring") !== "on") {
@@ -1066,7 +1091,7 @@ async function createFromForm(formData: FormData): Promise<ActionResult | Create
   const location = cleanLocation(formData.get("location"));
   if (location) columns.location = location;
   // An event's scoring timer, written only when set, so events create before migration 038.
-  if (!pageant) {
+  if (!pageant && !program.length) {
     const timer = readTimer(formData.get("timer_seconds"));
     if (timer !== null && typeof timer === "object") return err(timer.error);
     if (timer !== null) columns.timer_seconds = timer;
@@ -1262,6 +1287,9 @@ export const setLiveScoring = traced("setLiveScoring", async function setLiveSco
   // With live scoring there's no chair: only the organizer moves between entries. Turned off again, one is chosen on
   // the Judges tab before the session starts.
   if (on) await db().from("judges").update({ is_chair: false }).eq("activity_id", activityId).eq("is_chair", true);
+  // Judged in parts, its parts' results go out as its own do (see event-parts.ts).
+  const parts = await db().from("rounds").update({ live_scoring: on }).eq("activity_id", activityId);
+  if (parts.error) return dbErr(parts.error);
   changed();
   return ok(on ? "Live scoring is on." : "Live scoring is off. The judges deliberate and sign before the results show.");
 });
@@ -1276,6 +1304,7 @@ export const setEventTimer = traced("setEventTimer", async function setEventTime
   const activity = await getActivity(activityId);
   if (!activity || activity.kind !== "event") return err("Only an event has a timer of its own: a pageant's are its sub-activities'.");
   if (!editable(activity, "rules")) return err("The timer can't change once judging has started.");
+  if ((await getRounds(activityId)).length) return err("Each part of this event has its own timer, set when it was created.");
   const { error } = await db().from("activities").update({ timer_seconds: seconds }).eq("id", activityId).eq("session_state", "draft");
   if (error) return /timer_seconds/.test(error.message) ? needsMigration(TIMER_HINT) : dbErr(error);
   changed();
@@ -1402,6 +1431,8 @@ export const setActivityOption = traced("setActivityOption", async function setA
     if (!editable(activity, "judgeOptions")) return err("Judging has ended, so this can't change.");
     // How judges move through the entries is set before judging starts.
     if (option === "independentScoring" && !editable(activity, "rules")) return err("Judging has started, so this can't change.");
+    // In parts, judges score as each entry (or part) is shown (see checkEventParts).
+    if (option === "independentScoring" && on && (await getRounds(activityId)).length) return err("Judges score an event in parts as you show each entry, not at their own pace.");
   }
   const column = columns[option];
   const { error } = await db().from("activities").update({ [column]: on }).eq("id", activityId);
@@ -1621,15 +1652,16 @@ export const setSessionState = traced("setSessionState", async function setSessi
       const gap = roundDeliberationGap(board, unsigned[0]);
       return err(`Sign off the deliberation of ${roundLabel(board.rounds, unsigned[0])} first.${gap && !/deliberating/.test(gap) ? ` ${gap}` : ""}`);
     }
-    if (board && !board.activity.liveScoring && current.state === "live" && scoreProgress(board).complete) {
+    if (board && !board.activity.liveScoring && current.state === "live" && scoreProgress(combinedBoard(board)).complete) {
       return err("Every entry is scored, so the judges deliberate first. Start the deliberation.");
     }
     if (board && current.state === "deliberation") {
       const signatures = await getSignatures(activityId);
       const waiting = unsignedJudges(board.judges, signatures ?? []);
       if (waiting.length) return err(`${listNames(waiting)} ${waiting.length === 1 ? "hasn't" : "haven't"} signed yet.`);
-      const ranking = rankEntries(board.entries, board.judges, board.scores, board.activity);
-      if (unbrokenTies(ranking, board.tieBreaks ?? []).length) return err("A tie in the ranking isn't broken yet. The chair breaks it on their screen.");
+      const ranked = combinedBoard(board);
+      const ranking = rankEntries(ranked.entries, ranked.judges, ranked.scores, ranked.activity);
+      if (unbrokenTies(ranking, ranked.tieBreaks ?? []).length) return err("A tie in the ranking isn't broken yet. The chair breaks it on their screen.");
       // The organizer signs the results as they end the session: drawn, or "(Sgd.)".
       if (signature === undefined) return err("Sign the results to end the session.");
       const drawn = signature === null ? null : cleanSignature(signature);
@@ -1649,17 +1681,17 @@ export const setSessionState = traced("setSessionState", async function setSessi
   const update: Record<string, string | null> = { session_state: state };
   // When judging first started: kept through a reset of the scores, so the panel of judges stays locked (judgesLocked).
   if (state === "live" && current.state === "draft" && !current.startedAt) update.session_started_at = new Date().toISOString();
-  // When it ended, for the live results ("Ended" with the time); reopening clears it until it ends again.
+  // When it ended, for the live results ("Ended" with the time).
   update.session_ended_at = state === "ended" ? new Date().toISOString() : null;
-  // Signed off: the audience sees the results from now on. Reopening takes it back, and the judges sign again later.
+  // Signed off: the audience sees the results from now on.
   if (signedOff) update.signed_off_at = update.session_ended_at;
-  const reopening = state === "live" && current.state === "ended";
-  if (reopening) {
-    const { error: unsign } = await db().from("judge_signatures").delete().eq("activity_id", activityId);
-    // Before migration 021 there's nothing to take back.
-    if (!unsign) update.signed_off_at = null;
-    // Nor the organizer's signature on them (fails harmlessly before migration 026).
-    await db().from("activity_signoffs").delete().eq("activity_id", activityId);
+  // An event judged in parts starts on its parts: entry by entry, all of them at once (each judge goes through them for
+  // the entry shown); part by part, the first.
+  if (state === "live" && now.kind === "event") {
+    const rounds = await getRounds(activityId);
+    const container = rounds.find((r) => r.parentId === null);
+    const first = container && rounds.filter((r) => r.parentId === container.id).sort((a, b) => a.position - b.position)[0];
+    if (container && first) update.current_round_id = container.candidateOrder ? container.id : first.id;
   }
   // Only from the state this was decided on: if someone else changed the session meanwhile (the chair started the
   // deliberation, another tab ended it), nothing changes and the organizer sees where it stands now.
@@ -1682,7 +1714,7 @@ export const setSessionState = traced("setSessionState", async function setSessi
   }
   changed();
   if (state === "ended") return ok(signedOff ? "The session has ended, signed by every judge and by you. The results are out." : "The session has ended. Judges can no longer submit scores.");
-  return ok(current.state === "ended" ? "The session is open again." : "The session has started. Show the first entry when you're ready.");
+  return ok("The session has started. Show the first entry when you're ready.");
 });
 
 /**
@@ -1863,7 +1895,8 @@ export const setCurrentEntry = traced("setCurrentEntry", async function setCurre
   const [entry, board] = await Promise.all([
     // "*" so this works on databases without migration 043's withdrawn_at.
     entryId === null ? null : db().from("entries").select("*").eq("id", entryId).eq("activity_id", activityId).maybeSingle(),
-    activity.kind === "pageant" || eventTimer(activity) ? getBoard(activityId) : null,
+    // An event judged in parts has a part (or its container) on screen from the start (see event-parts.ts).
+    activity.kind === "pageant" || activity.currentRoundId !== null || eventTimer(activity) ? getBoard(activityId) : null,
   ]);
   if (entryId !== null && !entry?.data) return err("That entry isn't part of this activity.");
   const shown = entry?.data as { name: string; withdrawn_at?: string | null } | undefined;
@@ -1873,10 +1906,17 @@ export const setCurrentEntry = traced("setCurrentEntry", async function setCurre
   // Only while it's still live: a click from a desk that hasn't caught up mustn't move a session that has moved on. A
   // pageant's, only over what it was decided on: not after the chair or another desk has moved judges on meanwhile.
   const write = db().from("activities").update(show.columns, { count: "exact" }).eq("id", activityId).eq("session_state", "live");
-  const { error, count } = await (board?.activity.kind === "pageant" ? asShown(write, board.activity) : write);
+  // An event's parts: only over the part it was decided on, not one another desk put on screens meanwhile.
+  const inParts = board?.activity.kind === "event" && board.activity.currentRoundId !== null;
+  const { error, count } = await (board?.activity.kind === "pageant"
+    ? asShown(write, board.activity)
+    : inParts
+      ? write.eq("current_round_id", board.activity.currentRoundId!)
+      : write);
   if (error) return /current_entry_id/.test(error.message) ? needsMigration(SESSION_HINT) : dbErr(error);
   changed(activity.publicId);
   if (!count) {
+    if (inParts) return err("Judges were moved to another part meanwhile, so nothing changed. Check which part is on their screens.");
     if (board?.activity.kind !== "pageant") return err("The session isn't live any more. Check where it stands now.");
     // Pressed twice: the first already showed it.
     const now = await getActivity(activityId);

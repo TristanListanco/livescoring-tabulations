@@ -9,6 +9,7 @@ import { pdfDrawnOn, renderJudgeSheetsPdf, renderNotesPdf, renderResultsPdf, ren
 import type { ReportOrganizer, StandingsSheet } from "./results-pdf";
 import { scoreProgress } from "./scoring";
 import { asSigned, signedOffOf } from "./withdrawn";
+import { combinedBoard, eventParts } from "./event-parts";
 import { PRELIMINARY, type Activity, type Board, type Deduction, type Round, type Signatory } from "./types";
 
 /**
@@ -268,7 +269,13 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
   }
   if (activity.kind === "pageant") return pageantSheet(board, search, corrections);
 
-  const progress = scoreProgress(board);
+  // An event judged in parts: its results rank the totals over every part (see combinedBoard); its report ID covers each
+  // part's scores, and its judges' sheets give each part.
+  const parts = eventParts(board);
+  const ranked = combinedBoard(board);
+  // The corrections that changed a score: an event's own, or (in parts) any part's.
+  const applied = parts.length ? parts.flatMap((p) => appliedTo(board, corrections, p.id) ?? []) : appliedTo(board, corrections, null);
+  const progress = scoreProgress(ranked);
   if (!progress.complete) return notYet(`Results can be exported once all scores are in (${progress.submitted} of ${progress.possible} so far).`);
   // Without live scoring the results are official once every judge has signed, at the end of the deliberation.
   if (!activity.liveScoring && !activity.signedOffAt) return notYet("The results PDF is ready once every judge has signed, at the end of the deliberation.");
@@ -282,14 +289,17 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
       reportId: id,
       files: sheetsFiles(activity.name),
       pdf: async (timeZone) => {
-        const signatures = await signed();
-        return renderJudgeSheetsPdf(await withBreakdowns(board), {
-          timeZone,
-          reportId: id,
-          ...(await reportPeople(activity)),
-          signatures,
-          corrections: appliedTo(board, corrections, null) ?? [],
-        });
+        const [signatures, full] = await Promise.all([signed(), withBreakdowns(board)]);
+        const people = await reportPeople(activity);
+        if (parts.length) {
+          return renderJudgeSheetsPdf(full, {
+            timeZone,
+            reportId: id,
+            ...people,
+            parts: parts.map((p) => ({ board: roundBoard(full, p), part: p.name, corrections: appliedTo(board, corrections, p.id) ?? [], signatures })),
+          });
+        }
+        return renderJudgeSheetsPdf(full, { timeZone, reportId: id, ...people, signatures, corrections: applied ?? [] });
       },
     };
   }
@@ -299,12 +309,12 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
     files: resultsFiles(activity.name),
     pdf: async (timeZone) => {
       const [signatures, details] = await Promise.all([signed(), getEntryDetails(activity.id)]);
-      return renderResultsPdf(board, {
+      return renderResultsPdf(ranked, {
         timeZone,
         reportId: id,
         ...(await reportPeople(activity)),
         signatures,
-        corrections: appliedTo(board, corrections, null),
+        corrections: applied,
         details,
       });
     },

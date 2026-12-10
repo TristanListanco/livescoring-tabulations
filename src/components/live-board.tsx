@@ -2,6 +2,7 @@
 
 import { runningSegment } from "@/lib/lifecycle";
 import { showingBoard } from "@/lib/pageant";
+import { combinedBoard, hasEventParts } from "@/lib/event-parts";
 import { scoreProgress } from "@/lib/scoring";
 import { SURVEY_URL } from "@/lib/survey";
 import type { Activity, Board } from "@/lib/types";
@@ -44,7 +45,8 @@ export function LiveBoard({ board: full }: { board: Board }) {
       : { pollMs: 4_000, minGapMs: 2_000, idleMaxMs: 12_000, realtime: false },
   );
   const stage = useStage();
-  const { board, round } = showingBoard(full);
+  // An event judged in parts ranks over every part (see combinedBoard), not the part on judges' screens.
+  const { board, round } = hasEventParts(full) ? { board: combinedBoard(full), round: null } : showingBoard(full);
   const { activity } = board;
   const ranked = activity.showRank;
   const progress = scoreProgress(board);

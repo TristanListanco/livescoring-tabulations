@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ShowStatus } from "@/components/show-status";
 import { cutPlan, finalCutRound, judgingOrder, partsOf, programOrder, programProgress, roundBoard, roundLabel, roundPool, roundProgress, roundReleased, standings, type StandingRow } from "@/lib/pageant";
+import { combinedBoard, eventParts } from "@/lib/event-parts";
 import { segmentLabel } from "@/lib/pageant-setup";
 import { formatBound, formatScore, isWithdrawn, judgeSheet, rankEntries, rowAverageText, scoreProgress, scoreText } from "@/lib/scoring";
 import { PRELIMINARY, type Board, type Round } from "@/lib/types";
@@ -60,7 +61,9 @@ export function TallyView({ board, viewer, until }: { board: Board; viewer: stri
 
   const { activity } = board;
   const pageant = activity.kind === "pageant";
-  const { submitted, possible } = pageant ? programProgress(board) : scoreProgress(board);
+  const { submitted, possible } = pageant ? programProgress(board) : scoreProgress(combinedBoard(board));
+  // An event judged in parts: its totals over every part, then each part's scores (see combinedBoard).
+  const parts = eventParts(board);
   // Official once the judges have signed (which ends the session); a correction after that voids their signatures. A
   // pageant's once it has ended: by then every sub-activity that deliberates is signed off.
   const official = pageant ? activity.sessionState === "ended" : activity.signedOffAt !== null;
@@ -91,7 +94,23 @@ export function TallyView({ board, viewer, until }: { board: Board; viewer: stri
 
         {/* Its own layer, so the watermark can sit behind the scores (under every digit) yet above the page. */}
         <div className={`relative isolate mt-8 transition-[filter] duration-150 ${hidden ? "blur-xl" : ""}`}>
-          {pageant ? <PageantTally board={board} official={official} /> : <EntryTally board={board} official={official} noun="Entry" />}
+          {pageant ? (
+            <PageantTally board={board} official={official} />
+          ) : parts.length ? (
+            <div className="space-y-12">
+              <EntryTally board={combinedBoard(board)} official={official} noun="Entry" />
+              {parts.map((part) => (
+                <section key={part.id} aria-label={part.name}>
+                  <h2 className="title-sm mb-4">
+                    {part.name} <span className="font-normal text-prussian/70">· {part.weight}%</span>
+                  </h2>
+                  <EntryTally board={roundBoard(board, part)} official={official} noun="Entry" />
+                </section>
+              ))}
+            </div>
+          ) : (
+            <EntryTally board={board} official={official} noun="Entry" />
+          )}
 
           <div
             aria-hidden
