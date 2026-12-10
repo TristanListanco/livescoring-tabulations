@@ -49,7 +49,8 @@ test.describe.serial("special awards", () => {
       { id: entry.bagwis, activity_id: activity.id, name: "Bagwis", position: 1 },
     ]);
     await rest(`activities?id=eq.${activity.id}`, { session_state: "live" }, "PATCH");
-    // Agila wins overall (90 and 80, against 70 and 70) but Bagwis has more Content: 55 and 57 average 56, against 50.
+    // Agila wins overall (90 and 80, against 70 and 70) but Bagwis has more Content: 55 and 57 average 56, against 50
+    // (shown to the results' 2 places).
     const score = (entryId: string, judgeId: string, content: number, delivery: number) => ({
       activity_id: activity.id,
       entry_id: entryId,
@@ -76,24 +77,24 @@ test.describe.serial("special awards", () => {
 
     await page.goto(`/admin/${activity.id}?tab=session`);
     const standing = page.getByRole("list", { name: "Best in Content standing" });
-    await expect(standing.getByRole("listitem")).toHaveText([/^1\s*No\. 2 Bagwis\s*56$/, /^2\s*No\. 1 Agila\s*50$/], REALTIME);
+    await expect(standing.getByRole("listitem")).toHaveText([/^1\s*No\. 2 Bagwis\s*56\.00$/, /^2\s*No\. 1 Agila\s*50\.00$/], REALTIME);
 
     await page.goto(`/live/${activity.publicId}`);
-    await expect(page.getByRole("list", { name: "Best in Content standing" }).getByRole("listitem")).toHaveText([/^1\s*Bagwis\s*56$/, /^2\s*Agila\s*50$/], REALTIME);
+    await expect(page.getByRole("list", { name: "Best in Content standing" }).getByRole("listitem")).toHaveText([/^1\s*Bagwis\s*56\.00$/, /^2\s*Agila\s*50\.00$/], REALTIME);
   });
 
   test("chosen on the LED tab, the wall shows the award in place of the entry on air", async ({ page }) => {
     test.skip(missing050, "This database doesn't have migration 050 yet.");
     await signInAsSuperAdmin(page);
     await page.goto(`/admin/${activity.id}?tab=led`);
-    await page.getByLabel("On the wall").selectOption({ label: "Special award: Best in Content" });
+    await page.getByLabel("On the wall", { exact: true }).selectOption({ label: "Special award: Best in Content" });
     const wall = await page.context().newPage();
     await wall.goto(`/led/${activity.publicId}`);
     await expect(wall.getByText("Best in Content", { exact: true }).first()).toBeVisible(REALTIME);
     await expect(wall.getByText("Bagwis").first()).toBeVisible();
 
     // Back to the entry on air.
-    await page.getByLabel("On the wall").selectOption({ label: "The entry on air" });
+    await page.getByLabel("On the wall", { exact: true }).selectOption({ label: "The entry on air" });
     await expect(wall.getByText("Best in Content", { exact: true })).toHaveCount(0, REALTIME);
     await wall.close();
   });
