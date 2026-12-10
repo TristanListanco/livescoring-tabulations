@@ -111,8 +111,8 @@ export function LiveBoard({ board: full }: { board: Board }) {
       ) : (
         <Scoreboard board={board} ranked={ranked && !held} scored={scored} stage={stage} footnote={summary} />
       )}
-      {/* Its special awards, once the results are out: not on a venue screen, where the LED wall shows them. */}
-      {full.awards && !stage && <AwardsBoard awards={full.awards} places={full.activity.resultDecimals} />}
+      {/* Its special awards, once the results are out: on a stage, a strip under the board. */}
+      {full.awards && <AwardsBoard awards={full.awards} places={full.activity.resultDecimals} stage={stage} />}
       {/* Once judging has ended, the audience is asked too: not on a venue screen, where no one can follow a link. */}
       {full.activity.sessionState === "ended" && !stage && SURVEY_URL && (
         <p className="mx-auto mt-12 w-full max-w-[120rem] px-6 text-[clamp(0.95rem,1.1vw,1.25rem)] text-powder">
