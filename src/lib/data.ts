@@ -10,6 +10,7 @@ import { nameParts } from "./names";
 import { countFirst, readAll } from "./read-all";
 import { publicRounds, withheldRounds } from "./pageant";
 import { withheldScores } from "./scoring";
+import { awardStandings, parseAwards } from "./awards";
 import { toLedFinish, toLedFont, toLedTheme } from "./led-style";
 import { db, ORGANIZER_BUCKET, photoUrl } from "./supabase/server";
 import type { Correction } from "./corrections";
@@ -34,6 +35,8 @@ export type ActivityRow = {
   led_finish?: string;
   /** Migration 050. */
   led_average_decimals?: number | null;
+  special_awards?: unknown;
+  led_award_id?: string | null;
   owner_id?: string | null;
   session_state?: string;
   /** Migration 020. */
@@ -179,6 +182,9 @@ export function toActivity(row: ActivityRow): Activity {
     ledTheme: toLedTheme(row.led_theme),
     ledFinish: toLedFinish(row.led_finish),
     ledAverageDecimals: row.led_average_decimals === 0 || row.led_average_decimals === 1 || row.led_average_decimals === 2 || row.led_average_decimals === 3 ? row.led_average_decimals : null,
+    // Before migration 050 there are none.
+    specialAwards: parseAwards(row.special_awards),
+    ledAwardId: row.led_award_id ?? null,
     ownerId: row.owner_id ?? null,
     // Pageants always score live; databases without migration 021 do too.
     liveScoring: row.kind === "pageant" ? true : (row.live_scoring ?? true),
@@ -902,7 +908,11 @@ async function loadPublicBoard(publicId: string): Promise<Board | null> {
   // which judge has scored which entry does. A pageant holds back each sub-activity (or part) that deliberates, until
   // it's signed off (see roundReleased).
   if (board.activity.kind === "pageant") return { ...withheldRounds(board), activity, judges, organizer, rounds: publicRounds(board.rounds) };
-  if (resultsReleased(board.activity)) return { ...board, activity, judges, organizer };
+  // Its special awards, once the results are out: their standings alone, never the points behind them (see awards.ts).
+  if (resultsReleased(board.activity)) {
+    const awards = board.activity.kind === "event" && board.activity.specialAwards.length ? awardStandings(await withBreakdowns(board)) : undefined;
+    return { ...board, activity, judges, organizer, ...(awards ? { awards } : {}) };
+  }
   // A broken tie says which entries were level: that waits for the results too.
   return { ...withheldScores(board), activity, judges, organizer, tieBreaks: [] };
 }

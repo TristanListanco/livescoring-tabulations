@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { LedOutput } from "@/components/led/led-graphic";
 import { OperatorPanel, useOperatorAwake } from "@/components/led/operator-panel";
 import { LiveStatusBadge } from "@/components/live-status";
-import { LED_MODE } from "@/lib/led";
+import { LED_MODE, wallAward } from "@/lib/led";
 import type { Board } from "@/lib/types";
 import { showingBoard } from "@/lib/pageant";
 import { useLiveRefresh } from "@/lib/use-live-refresh";
@@ -31,13 +31,14 @@ export function LedView({ board }: { board: Board }) {
   const shown = showingBoard(board).board;
   const onWall = shown.entries.find((e) => e.id === shown.activity.ledEntryId);
   const noun = board.activity.kind === "pageant" ? "candidate" : "entry";
+  const award = wallAward(board);
   return (
     <main className={`fixed inset-0 ${awake ? "" : "cursor-none"}`}>
       <LedOutput board={board} className="h-full w-full" />
       {awake && (
         <OperatorPanel>
           <LiveStatusBadge status={status} labels={{ live: "Connected", polling: "Updating every 3 seconds" }} className="text-mint" />
-          <p>{onWall ? `Showing ${onWall.name}` : `Ready: the first ${noun} shows here when the organizer shows it`}</p>
+          <p>{award ? `Showing ${award.name}` : onWall ? `Showing ${onWall.name}` : `Ready: the first ${noun} shows here when the organizer shows it`}</p>
         </OperatorPanel>
       )}
     </main>

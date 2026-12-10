@@ -1,9 +1,10 @@
 "use client";
 
-import { KEY_GREEN, ledScene, wallAverageRules, wallBoard, wallText, type LedScene, type TileState } from "@/lib/led";
+import { KEY_GREEN, ledScene, wallAverageRules, wallAward, wallBoard, wallText, type LedScene, type TileState } from "@/lib/led";
+import { awardTotalText } from "@/lib/awards";
 import { ledStyle } from "@/lib/led-style";
 import { averageText, scoreText } from "@/lib/scoring";
-import type { Activity, Board, Judge } from "@/lib/types";
+import type { Activity, AwardStanding, Board, Judge } from "@/lib/types";
 import { useId } from "react";
 import { Avatar } from "../avatar";
 import { FitText } from "../fit-text";
@@ -337,10 +338,78 @@ function FullScreen({ board, scene, heading }: { board: Board; scene: LedScene; 
  * its font, colour theme, corners and finish (metal and glass, or flat). A pageant shows the sub-activity being judged: its candidates, its scores (out of
  * 10, if it asks for that on the wall, see wallBoard), and its name under the candidate's.
  */
+/** A special award on the full-screen wall: its name, then its top five, the first highlighted. */
+function AwardFullScreen({ award, activity }: { award: AwardStanding; activity: Activity }) {
+  const rows = award.rows.filter((r) => r.total !== null).slice(0, 5);
+  return (
+    <div key={`award-${award.id}`} className="led-fade flex h-full flex-col gap-[3cqh] px-[5cqw] py-[6cqh]">
+      <FitText className="text-[length:min(2.2cqw,4cqh)] text-powder" minScale={0.6}>
+        {activity.name}
+      </FitText>
+      <FitText className="text-[length:min(5cqw,9cqh)] leading-tight font-bold tracking-tight" minScale={0.5}>
+        {award.name}
+      </FitText>
+      <ol className="flex min-h-0 flex-1 flex-col justify-center gap-[1.6cqh]">
+        {rows.map((r) => (
+          <li
+            key={r.entryId}
+            className={`led-chrome flex items-center gap-[2cqw] px-[2.4cqw] py-[1.6cqh] ${r.rank === 1 ? "bg-mint text-prussian" : "bg-oxford text-mint"}`}
+            style={{ borderRadius: ROUNDED }}
+          >
+            <span className="tabular w-[5cqw] shrink-0 text-[length:min(3.6cqw,6.5cqh)] leading-none font-bold">{r.rank}</span>
+            <div className="min-w-0 flex-1">
+              <FitText className="text-[length:min(3.2cqw,6cqh)] font-semibold" minScale={0.5}>
+                {r.name}
+              </FitText>
+            </div>
+            <span className="tabular shrink-0 text-[length:min(3.6cqw,6.5cqh)] leading-none font-bold">{awardTotalText(r.total, activity.resultDecimals)}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** A special award on the green screen: a bar like the entry's, with the award's name and its top three. */
+function AwardBar({ award, activity }: { award: AwardStanding; activity: Activity }) {
+  const rows = award.rows.filter((r) => r.total !== null).slice(0, 3);
+  return (
+    <div
+      key={`award-${award.id}`}
+      className="led-glass led-fade absolute inset-x-12 bottom-12 flex items-center gap-10 px-10 text-mint [--led-fill:var(--color-prussian)]"
+      style={{ height: PHOTO_BAR, borderRadius: BAR_ROUNDED }}
+    >
+      <div className="w-[460px] shrink-0">
+        <FitText className="text-[20px] font-semibold tracking-[0.06em] text-powder uppercase" minScale={0.7}>
+          Special award
+        </FitText>
+        <FitText className="text-[36px] leading-[1.1] font-bold tracking-[0.01em] uppercase" minScale={0.5}>
+          {award.name}
+        </FitText>
+      </div>
+      <ol className="flex min-w-0 flex-1 gap-8">
+        {rows.map((r) => (
+          <li key={r.entryId} className="flex min-w-0 flex-1 items-baseline gap-3">
+            <span className="tabular shrink-0 text-[40px] font-bold">{r.rank}</span>
+            <div className="min-w-0 flex-1">
+              <FitText className="text-[28px] font-semibold uppercase" minScale={0.5}>
+                {r.name}
+              </FitText>
+            </div>
+            <span className="tabular shrink-0 text-[28px] font-bold">{awardTotalText(r.total, activity.resultDecimals)}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 export function LedOutput({ board: full, className = "" }: { board: Board; className?: string }) {
   const { board, round } = wallBoard(full);
   const scene = ledScene(board);
   const { activity } = board;
+  // A special award the organizer put on the wall, in place of the entry on air.
+  const award = wallAward(full);
   const look = { font: activity.ledFont, theme: activity.ledTheme };
   if (activity.ledFullscreen) {
     return (
@@ -350,7 +419,11 @@ export function LedOutput({ board: full, className = "" }: { board: Board; class
         className={`led-stage relative overflow-hidden bg-prussian text-mint ${LED_FONT_VARIABLES} ${className}`}
         style={{ containerType: "size", ...ledStyle(look, true) }}
       >
-        <FullScreen board={board} scene={scene} heading={round ? `${activity.name} · ${round.name}` : activity.name} />
+        {award ? (
+          <AwardFullScreen award={award} activity={activity} />
+        ) : (
+          <FullScreen board={board} scene={scene} heading={round ? `${activity.name} · ${round.name}` : activity.name} />
+        )}
       </div>
     );
   }
@@ -358,7 +431,7 @@ export function LedOutput({ board: full, className = "" }: { board: Board; class
     <FitStage className={className} background={KEY_GREEN}>
       {/* The look goes on this wrapper: it lays out as its children, but they still take its colours and font. */}
       <div data-led-theme={activity.ledTheme} data-led-finish={activity.ledFinish} className={`contents ${LED_FONT_VARIABLES}`} style={ledStyle(look, false)}>
-        <PhotoBar board={board} scene={scene} subtitle={round?.name ?? activity.name} />
+        {award ? <AwardBar award={award} activity={activity} /> : <PhotoBar board={board} scene={scene} subtitle={round?.name ?? activity.name} />}
       </div>
     </FitStage>
   );

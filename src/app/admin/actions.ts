@@ -57,6 +57,7 @@ import { confirmPassword, passwordMatches } from "@/lib/step-up";
 import { asShown, eventTimer, judgesLocked, showColumns, showEntryColumns, signInGap } from "@/lib/judging";
 import { canApprove, canMove, canMoveSegment, canReset, editable, pausedPageant, segmentPhase, type DeviceStatus, type ResetScope, type SegmentMove } from "@/lib/lifecycle";
 import { combinedBoard } from "@/lib/event-parts";
+import { checkAwards } from "@/lib/awards";
 import { toLedFinish, toLedFont, toLedTheme, type LedFinish, type LedFont, type LedTheme } from "@/lib/led-style";
 import {
   awaitingSignoff,
@@ -1983,10 +1984,26 @@ const MIGRATION_HINT = "The LED wall needs a database update. Run supabase/migra
  */
 export const setLedOptions = traced("setLedOptions", async function setLedOptions(
   activityId: string,
-  options: { fullscreen?: boolean; holdScores?: boolean; anonymous?: boolean; font?: LedFont; theme?: LedTheme; finish?: LedFinish; averageDecimals?: number | null },
+  options: {
+    fullscreen?: boolean;
+    holdScores?: boolean;
+    anonymous?: boolean;
+    font?: LedFont;
+    theme?: LedTheme;
+    finish?: LedFinish;
+    averageDecimals?: number | null;
+    /** A special award to show in place of the entry on air (see awards.ts), or null for the entry. */
+    awardId?: string | null;
+  },
 ): Promise<ActionResult> {
   if (!(await manage(activityId))) return NOT_FOUND;
   const update: Record<string, boolean | string | number | null> = {};
+  if (options.awardId === null) update.led_award_id = null;
+  else if (options.awardId !== undefined) {
+    const activity = await getActivity(activityId);
+    if (!activity?.specialAwards.some((a) => a.id === options.awardId)) return err("That award isn't this event's. Reload and try again.");
+    update.led_award_id = options.awardId;
+  }
   if (typeof options.fullscreen === "boolean") update.led_fullscreen = options.fullscreen;
   if (typeof options.holdScores === "boolean") update.led_hold_scores = options.holdScores;
   if (typeof options.anonymous === "boolean") update.led_anonymous = options.anonymous;
@@ -2001,7 +2018,7 @@ export const setLedOptions = traced("setLedOptions", async function setLedOption
   if (error && /led_(font|theme|shape)/.test(error.message)) {
     return needsMigration("The LED wall's look needs a database update. Run supabase/migrations/014_led_look.sql in the Supabase SQL editor.");
   }
-  if (error && /led_average_decimals/.test(error.message)) {
+  if (error && /led_average_decimals|led_award_id/.test(error.message)) {
     return needsMigration("The LED wall's average places need a database update. Run supabase/migrations/050_parts_awards_no_reopen.sql in the Supabase SQL editor.");
   }
   if (error && /led_finish/.test(error.message)) {
@@ -2014,6 +2031,31 @@ export const setLedOptions = traced("setLedOptions", async function setLedOption
   changed();
   return ok();
 });
+
+/**
+ * An event's special awards (see awards.ts): each a name and the criteria it counts, checked against the event's. They
+ * change no scores, so they can change until it's archived. The LED wall stops showing one that's gone.
+ */
+export const setSpecialAwards = traced("setSpecialAwards", async function setSpecialAwards(activityId: string, awards: unknown): Promise<ActionResult> {
+  if (!(await manage(activityId))) return NOT_FOUND;
+  const [activity, rounds] = await Promise.all([getActivity(activityId), getRounds(activityId)]);
+  if (!activity) return NOT_FOUND;
+  if (activity.kind !== "event") return err("Only an event has special awards.");
+  if (activity.archivedAt) return err("This event is archived, so its awards can't change.");
+  const checked = checkAwards(awards, { activity, rounds }, newCriterionId);
+  if (!checked.ok) return err(checked.error);
+  const onWall = activity.ledAwardId !== null && checked.awards.some((a) => a.id === activity.ledAwardId);
+  const { error } = await db()
+    .from("activities")
+    .update({ special_awards: checked.awards, ...(onWall ? {} : { led_award_id: null }) })
+    .eq("id", activityId)
+    .is("archived_at", null);
+  if (error) return /special_awards|led_award_id/.test(error.message) ? needsMigration(AWARDS_HINT) : dbErr(error);
+  changed(activity.publicId);
+  return ok(checked.awards.length ? "Special awards saved." : "No special awards.");
+});
+
+const AWARDS_HINT = "Special awards need a database update. Run supabase/migrations/050_parts_awards_no_reopen.sql in the Supabase SQL editor.";
 
 // Judges ----------------------------------------------------------------------
 

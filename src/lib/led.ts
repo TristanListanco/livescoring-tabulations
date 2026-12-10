@@ -2,7 +2,7 @@ import { firstNames } from "./names";
 import { judgingOrder, showingBoard } from "./pageant";
 import { combinedBoard, partsContainer } from "./event-parts";
 import { rankEntries, type DisplayRules } from "./scoring";
-import type { Activity, Board, Entry, Judge, Round } from "./types";
+import type { Activity, AwardStanding, Board, Entry, Judge, Round } from "./types";
 
 /** The green screen overlay is drawn on a fixed 1920×1080 stage and scaled to fit the screen. */
 export const STAGE_W = 1920;
@@ -79,6 +79,15 @@ export function wallBoard(full: Board): { board: Board; round: Round | null } {
   const { board, round } = showingBoard(full);
   if (!round?.ledOutOfTen || board.activity.scoringMode !== "criteria") return { board, round };
   return { board: { ...board, activity: { ...board.activity, criteriaDisplay: "ten" } }, round };
+}
+
+/**
+ * The special award the wall shows in place of the entry on air (see awards.ts): the one the organizer chose, once the
+ * results are out (the public board carries the standings then) and every judge has given the points it counts.
+ */
+export function wallAward(board: Pick<Board, "activity" | "awards">): AwardStanding | null {
+  const id = board.activity.ledAwardId;
+  return (id && board.awards?.find((a) => a.id === id && a.complete)) || null;
 }
 
 /**

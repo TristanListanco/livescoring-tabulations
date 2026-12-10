@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { correctionView, withoutValues, type Correction } from "@/lib/corrections";
-import { activityChangedAt, getActivityAccessCodes, getActivityNotes, getActivitySignatories, getAdminBoard, getBoard, getCorrections, getEntryDetails, getRoundSignatures, getSignatures, listActivityDevices, listAdmins, resultsReleased, withEntryDetails } from "@/lib/data";
+import { activityChangedAt, getActivityAccessCodes, getActivityNotes, getActivitySignatories, getAdminBoard, getBoard, getCorrections, getEntryDetails, getRoundSignatures, getSignatures, listActivityDevices, listAdmins, resultsReleased, withBreakdowns, withEntryDetails } from "@/lib/data";
+import { awardStandings } from "@/lib/awards";
 import { deliberationResults } from "@/lib/deliberation";
 import { combinedBoard } from "@/lib/event-parts";
 import { chairMovesEntries, judgesLocked, startReady } from "@/lib/judging";
@@ -128,6 +129,9 @@ export default async function ActivityPage({ params, searchParams }: PageProps<"
   const deskBoard = held ? withheldScores(board) : pageant ? withheldRounds(board) : board;
   const heldRound = (roundId: string | null) => pageant && !!roundId && !board.rounds.some((r) => r.id === roundId && roundReleased(r));
   const deskCorrection = (c: Correction) => (held || heldRound(c.roundId) ? withoutValues(correctionView(board, c)) : correctionView(board, c));
+  // An event's special awards, ranked on the points behind its scores (see awards.ts): held back with the results.
+  const awards =
+    (tab === "session" || tab === "led") && activity.kind === "event" && activity.specialAwards.length ? (held ? null : awardStandings(await withBreakdowns(board))) : undefined;
 
   const scoredBy = new Map<string, number>();
   const scoredFor = new Map<string, number>();
@@ -247,6 +251,7 @@ export default async function ActivityPage({ params, searchParams }: PageProps<"
               hasNotes={(notes?.length ?? 0) > 0}
               signatures={signatures}
               roundSignatures={roundSignatures}
+              awards={awards}
             />
           )}
           {tab === "entries" && (
@@ -262,7 +267,8 @@ export default async function ActivityPage({ params, searchParams }: PageProps<"
             />
           )}
           {tab === "segments" && pageant && <SegmentsTab board={deskBoard} />}
-          {tab === "led" && <LedTab board={await withEntryDetails(deskBoard)} ledUrl={ledUrl} />}
+          {/* With its special awards, for the preview of one on the wall. */}
+          {tab === "led" && <LedTab board={{ ...(await withEntryDetails(deskBoard)), ...(awards ? { awards } : {}) }} ledUrl={ledUrl} />}
           {tab === "settings" && !archived && (
             <SettingsTab
               activity={activity}

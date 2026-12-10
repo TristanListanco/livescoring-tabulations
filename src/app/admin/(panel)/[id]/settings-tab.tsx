@@ -20,6 +20,7 @@ import { ArchiveButton } from "../archive-controls";
 import { DECIMAL_OPTIONS, RESULT_DECIMAL_OPTIONS } from "../scoring-fields";
 import { RankingSwitch } from "./ranking-switch";
 import { CriteriaTable, PageantScoring } from "./pageant-scoring";
+import { SpecialAwards } from "./special-awards";
 import { eventParts, partsContainer } from "@/lib/event-parts";
 
 /**
@@ -550,6 +551,13 @@ export function SettingsTab({
         {/* Each part has its own timer. */}
         {activity.kind === "event" && !inParts && editable(activity, "rules") && <EventTimer activity={activity} />}
       </Section>
+
+      {activity.kind === "event" && (
+        <Section title="Special awards" description="Entries ranked on a few criteria, their points added up: on the desk, the results PDF, the live results and the LED wall.">
+          {/* Remounted once saved, so it starts from what was kept. */}
+          <SpecialAwards key={JSON.stringify(activity.specialAwards)} activity={activity} rounds={rounds} />
+        </Section>
+      )}
 
       {/* How judging runs, in one list: each a switch, locked (and left showing which way it's set) once it can't change. */}
       <Section title={activity.kind === "pageant" ? "Pageant settings" : "Event settings"}>
