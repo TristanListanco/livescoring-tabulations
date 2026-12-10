@@ -18,6 +18,7 @@ export function activityFixture(overrides: Partial<Activity> = {}): Activity {
     ledFont: "default",
     ledTheme: "navy",
     ledFinish: "glass",
+    ledAverageDecimals: null,
     ownerId: null,
     scoringMode: "simple",
     criteria: [],

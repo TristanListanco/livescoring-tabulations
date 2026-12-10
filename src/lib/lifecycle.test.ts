@@ -52,7 +52,6 @@ describe("SESSION_MOVES", () => {
     start: ["setup", "setup-after-reset"],
     deliberate: ["live"],
     end: ["live", "deliberation"],
-    reopen: ["ended"],
     redeliberate: ["signed-off"],
     reset: ["setup", "setup-after-reset", "live", "deliberation", "ended", "signed-off"],
     archive: ["ended", "signed-off"],
@@ -62,10 +61,11 @@ describe("SESSION_MOVES", () => {
       for (const [phase, activity] of Object.entries(PHASES)) expect([move, phase, canMove(activity, move)]).toEqual([move, phase, allowed[move].includes(phase as Phase)]);
     }
   });
-  it("never goes back to live from a deliberation, nor reopens signed results, nor changes anything archived", () => {
-    expect(canMove(PHASES.deliberation, "reopen")).toBe(false);
-    expect(canMove(PHASES.deliberation, "start")).toBe(false);
-    expect(canMove(PHASES["signed-off"], "reopen")).toBe(false);
+  it("never goes back to live once judging has ended or from a deliberation, and changes nothing archived", () => {
+    for (const phase of ["deliberation", "ended", "signed-off"] as const) {
+      const toLive = (Object.keys(SESSION_MOVES) as Move[]).filter((m) => SESSION_MOVES[m].to === "live" && canMove(PHASES[phase], m));
+      expect([phase, toLive]).toEqual([phase, []]);
+    }
     for (const move of Object.keys(SESSION_MOVES) as Move[]) expect(canMove(PHASES.archived, move)).toBe(false);
   });
 });

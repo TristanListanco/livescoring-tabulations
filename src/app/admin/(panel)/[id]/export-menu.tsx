@@ -28,7 +28,7 @@ export type ExportOption = {
 };
 
 /**
- * An activity's downloads in one menu: each sheet as a PDF and, where it has one, as CSV (see exports.ts). `context`
+ * An activity's downloads in one menu: each sheet as a PDF (see exports.ts). `context`
  * names what they're of for screen readers, where a page has several menus ("Q&A"). The time zone goes along, so a
  * sheet's printed time matches the venue's clock.
  *
@@ -138,17 +138,8 @@ export function ExportMenu({
   );
 }
 
-/** A sheet's results as PDF and CSV, and (with `judges`) its judges' score sheets and scores too. */
+/** A sheet's results as a PDF, and (with `judges`) its judges' score sheets too. */
 export function sheetOptions(query: string, { judges = false, noun = "Results" }: { judges?: boolean; noun?: string } = {}): ExportOption[] {
   const and = query ? `${query}&` : "";
-  return [
-    { label: `${noun} (PDF)`, query },
-    { label: `${noun} (CSV)`, query: `${and}format=csv` },
-    ...(judges
-      ? [
-          { label: "Judges' score sheets (PDF)", query: `${and}sheet=judges` },
-          { label: "Judges' scores (CSV)", query: `${and}sheet=judges&format=csv` },
-        ]
-      : []),
-  ];
+  return [{ label: `${noun} (PDF)`, query }, ...(judges ? [{ label: "Judges' score sheets (PDF)", query: `${and}sheet=judges` }] : [])];
 }

@@ -26,7 +26,7 @@ export default async function VerifyPage({ params }: PageProps<"/verify/[publicI
         <h1 className="title">Check a results sheet</h1>
         <p className="mt-2 text-lg font-semibold">{activity.name}</p>
         <p className="mt-4 max-w-[65ch] text-prussian/80">
-          Every results sheet carries a report ID worked out from every score on it. Type it, or choose the sheet&apos;s CSV, to see whether it matches
+          Every results sheet carries a report ID worked out from every score on it. Type it to see whether it matches
           these results as they stand now. Nothing here shows a score.
         </p>
         <SheetCheck publicId={activity.publicId} />

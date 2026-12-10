@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ledScene, sampleRound, wallBoard, wallText } from "./led";
+import { ledScene, sampleRound, wallAverageRules, wallBoard, wallText } from "./led";
 import { averageText, scoreText } from "./scoring";
 import { activityFixture, roundFixture } from "./test-fixtures";
 import type { Board } from "./types";
@@ -165,5 +165,14 @@ describe("the LED tab's sample", () => {
     const number = roundFixture({ id: "number", segment: "proper", parentId: "production", position: 0, liveScoring: false });
     const intro = roundFixture({ id: "intro", segment: "proper", parentId: "production", position: 1 });
     expect(sampleRound([talent, production, number, intro])?.id).toBe("intro");
+  });
+});
+
+describe("the wall's average", () => {
+  it("goes to its own decimal places when the organizer chose them, and as the results otherwise", () => {
+    const activity = activityFixture({ resultDecimals: 1 });
+    expect(averageText(9.256, wallAverageRules(activity))).toBe("9.3");
+    expect(averageText(9.256, wallAverageRules({ ...activity, ledAverageDecimals: 2 }))).toBe("9.26");
+    expect(averageText(9.256, wallAverageRules({ ...activity, ledAverageDecimals: 0 }))).toBe("9");
   });
 });

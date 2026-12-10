@@ -628,7 +628,7 @@ test.describe.serial("a pageant", () => {
     await expect(page.getByText(/scores? (is|are) missing/)).toHaveCount(0);
   });
 
-  test("each sub-activity, the cuts and the preliminary have their own results, as PDF and CSV", async ({ page }) => {
+  test("each sub-activity, the cuts and the preliminary have their own results, as PDFs", async ({ page }) => {
     await openDesk(page);
     const slug = NAME.toLowerCase().replace(/\s+/g, "-");
     for (const [of, link, file] of [
@@ -647,14 +647,5 @@ test.describe.serial("a pageant", () => {
       expect(download.suggestedFilename()).toBe(file);
       expect(readFileSync(await download.path()).subarray(0, 5).toString()).toBe("%PDF-");
     }
-    // The same sheets as CSV: a sub-activity's results, and the final results with each candidate's place.
-    const qa = await exportFile(page, "Results (CSV) for Q&A", "Export Q&A");
-    expect(qa.suggestedFilename()).toBe(`${slug}-qa-results.csv`);
-    expect(readFileSync(await qa.path(), "utf8")).toContain("Rank,No.,Candidate,Details,");
-    expect(readFileSync(await qa.path(), "utf8")).toContain("Cebu City");
-    const final = await exportFile(page, "Results (CSV) for the final results", "Export the final results");
-    expect(final.suggestedFilename()).toBe(`${slug}-final-results.csv`);
-    expect(readFileSync(await final.path(), "utf8")).toContain("Place,Rank,No.,Candidate,");
-    expect(readFileSync(await final.path(), "utf8")).toMatch(/\nWinner,\d+,3,Cora,/);
   });
 });

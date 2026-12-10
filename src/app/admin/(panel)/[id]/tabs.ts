@@ -42,7 +42,7 @@ export const askedTab = (requested: string | string[] | undefined) => (typeof re
  * An activity's tabs, and the one open: the one asked for if it has it, otherwise Judges before the session (the
  * organizer needs the judges' codes) and Session after. An event without live scoring has no LED wall: its scores stay
  * with the judges until they've signed. Archived: read-only, so only its results (on the Session tab, the judges' notes
- * too), with checking a CSV and deleting it under them.
+ * too), with deleting it under them.
  */
 export function activityTabs(activity: Pick<Activity, "kind" | "archivedAt" | "sessionState" | "liveScoring">, asked: string | undefined) {
   // An LED wall only where scores go out live (see scoresGoOutLive in lifecycle.ts).

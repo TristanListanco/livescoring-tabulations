@@ -54,7 +54,7 @@ import { sampleForm, type SampleKind } from "@/lib/sample-activity";
 import { clientAddress, countedTry, LIMITS, TOO_MANY } from "@/lib/sign-in-limits";
 import { confirmPassword, passwordMatches } from "@/lib/step-up";
 import { asShown, eventTimer, judgesLocked, showColumns, showEntryColumns, signInGap } from "@/lib/judging";
-import { canApprove, canMove, canMoveSegment, canReset, editable, pausedPageant, phaseOf, segmentPhase, type DeviceStatus, type ResetScope, type SegmentMove } from "@/lib/lifecycle";
+import { canApprove, canMove, canMoveSegment, canReset, editable, pausedPageant, segmentPhase, type DeviceStatus, type ResetScope, type SegmentMove } from "@/lib/lifecycle";
 import { toLedFinish, toLedFont, toLedTheme, type LedFinish, type LedFont, type LedTheme } from "@/lib/led-style";
 import {
   awaitingSignoff,
@@ -1571,17 +1571,16 @@ export const setSessionState = traced("setSessionState", async function setSessi
   const now = await getActivity(activityId);
   if (!now) return NOT_FOUND;
   const current = { state: now.sessionState, startedAt: now.sessionStartedAt };
+  // An ended session stays ended: nothing reopens it (a signed-off one is deliberated again; scores can be reset).
+  if (state === "live" && current.state === "ended") return err("Judging has ended, so it can't be reopened.");
   // Which move this is, and whether it exists from where the session stands (see SESSION_MOVES in lifecycle.ts).
-  const move = state === "ended" ? "end" : current.state === "ended" ? "reopen" : "start";
+  const move = state === "ended" ? "end" : "start";
   // Started already (a second click, or a request sent again): nothing to do, and it says so as the first did.
   if (move === "start" && current.state === "live") return ok("The session has started. Show the first entry when you're ready.");
   if (!canMove(now, move)) {
     if (now.archivedAt) return err("An archived activity can't be changed.");
     if (move === "end") return err("The session isn't running.");
     if (current.state === "deliberation") return err("The judges are deliberating. The session ends once they've all signed.");
-    // The judges and the organizer signed these results: they're reopened only by deliberating again, which asks for
-    // the password as ending did.
-    if (phaseOf(now) === "signed-off") return err("The judges signed these results, so deliberate again instead. It asks for your password.");
     return err("That isn't a change the session can make now.");
   }
   if (move === "start") {
@@ -1604,14 +1603,6 @@ export const setSessionState = traced("setSessionState", async function setSessi
     // Every judge whose screen opens is signed in first: a pageant's preliminary board, or an event's every judge.
     const notIn = board && signInGap(board.judges, await listActivityDevices(activityId), board.activity.kind === "pageant" ? "preliminary" : "session");
     if (notIn) return err(notIn);
-  }
-  // An event with live scoring that ended with every score in (by itself, see endWhenEveryScoreIsIn) is over for good:
-  // its scores are final, so there's nothing to reopen for. One ended early, with scores missing, can still be reopened.
-  if (state === "live" && current.state === "ended") {
-    const board = await getBoard(activityId);
-    if (board && board.activity.kind === "event" && board.activity.liveScoring && scoreProgress(board).complete) {
-      return err("Every judge scored every entry, so judging has ended for good.");
-    }
   }
   // Without live scoring, a fully scored session ends through the deliberation, once every judge has signed.
   let signedOff = false;
@@ -1952,10 +1943,10 @@ const MIGRATION_HINT = "The LED wall needs a database update. Run supabase/migra
  */
 export const setLedOptions = traced("setLedOptions", async function setLedOptions(
   activityId: string,
-  options: { fullscreen?: boolean; holdScores?: boolean; anonymous?: boolean; font?: LedFont; theme?: LedTheme; finish?: LedFinish },
+  options: { fullscreen?: boolean; holdScores?: boolean; anonymous?: boolean; font?: LedFont; theme?: LedTheme; finish?: LedFinish; averageDecimals?: number | null },
 ): Promise<ActionResult> {
   if (!(await manage(activityId))) return NOT_FOUND;
-  const update: Record<string, boolean | string> = {};
+  const update: Record<string, boolean | string | number | null> = {};
   if (typeof options.fullscreen === "boolean") update.led_fullscreen = options.fullscreen;
   if (typeof options.holdScores === "boolean") update.led_hold_scores = options.holdScores;
   if (typeof options.anonymous === "boolean") update.led_anonymous = options.anonymous;
@@ -1963,10 +1954,15 @@ export const setLedOptions = traced("setLedOptions", async function setLedOption
   if (options.font !== undefined && toLedFont(options.font) === options.font) update.led_font = options.font;
   if (options.theme !== undefined && toLedTheme(options.theme) === options.theme) update.led_theme = options.theme;
   if (options.finish !== undefined && toLedFinish(options.finish) === options.finish) update.led_finish = options.finish;
+  // The wall's average to 0 to 3 places, or null for as the results.
+  if (options.averageDecimals === null || [0, 1, 2, 3].includes(options.averageDecimals as number)) update.led_average_decimals = options.averageDecimals ?? null;
   if (Object.keys(update).length === 0) return ok();
   const { error } = await db().from("activities").update(update).eq("id", activityId);
   if (error && /led_(font|theme|shape)/.test(error.message)) {
     return needsMigration("The LED wall's look needs a database update. Run supabase/migrations/014_led_look.sql in the Supabase SQL editor.");
+  }
+  if (error && /led_average_decimals/.test(error.message)) {
+    return needsMigration("The LED wall's average places need a database update. Run supabase/migrations/050_parts_awards_no_reopen.sql in the Supabase SQL editor.");
   }
   if (error && /led_finish/.test(error.message)) {
     return needsMigration("The LED wall's finish needs a database update. Run supabase/migrations/046_led_finish.sql in the Supabase SQL editor.");

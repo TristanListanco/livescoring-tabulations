@@ -7,15 +7,13 @@ import { awaitingSignoff, cutChair, cutPlan, finalCutRound, judgesForRounds, par
 // Drawn on a worker thread, so a big PDF doesn't hold up other requests to this server (see pdf.ts).
 import { pdfDrawnOn, renderJudgeSheetsPdf, renderNotesPdf, renderResultsPdf, renderStandingsPdf } from "./pdf";
 import type { ReportOrganizer, StandingsSheet } from "./results-pdf";
-import { judgeScoresTable, renderCsv, resultsTable, standingsTable, type CsvTable } from "./results-csv";
 import { scoreProgress } from "./scoring";
 import { asSigned, signedOffOf } from "./withdrawn";
 import { PRELIMINARY, type Activity, type Board, type Deduction, type Round, type Signatory } from "./types";
 
 /**
- * An activity's downloads: its results, judges' score sheets and notes as PDFs, and the results and judges' scores as
- * CSV too (?format=csv). Each sheet is worked out once (see sheetFor), then drawn as a PDF or written as CSV, so both
- * carry the same scores and the same report ID.
+ * An activity's downloads: its results, judges' score sheets and notes, as PDFs only. Each sheet is worked out once (see
+ * sheetFor), then drawn, so a sheet and the check page (see sheetsNow) agree on its report ID.
  */
 
 function slug(name: string): string {
@@ -29,11 +27,11 @@ function slug(name: string): string {
 
 const base = (...parts: string[]) => parts.map(slug).filter(Boolean).join("-") || "activity";
 
-/** "finals-results.pdf", "finals-results.csv". */
-const resultsFiles = (...parts: string[]) => ({ pdf: `${base(...parts)}-results.pdf`, csv: `${base(...parts)}-results.csv` });
+/** "finals-results.pdf". */
+const resultsFiles = (...parts: string[]) => ({ pdf: `${base(...parts)}-results.pdf` });
 
-/** The judges' score sheets that go with a results sheet: "finals-judges-score-sheets.pdf", "finals-judges-scores.csv". */
-const sheetsFiles = (...parts: string[]) => ({ pdf: `${base(...parts)}-judges-score-sheets.pdf`, csv: `${base(...parts)}-judges-scores.csv` });
+/** The judges' score sheets that go with a results sheet: "finals-judges-score-sheets.pdf". */
+const sheetsFiles = (...parts: string[]) => ({ pdf: `${base(...parts)}-judges-score-sheets.pdf` });
 
 /** ?sheet=judges: each judge's score sheet rather than the results. */
 const wantsJudgeSheets = (search: URLSearchParams) => search.get("sheet") === "judges";
@@ -80,14 +78,13 @@ async function reportPeople(activity: Activity): Promise<{ organizer: ReportOrga
   return { organizer, signatories: signatories ?? [], checkUrl: `${origin.replace(/^https?:\/\//, "")}/verify/${activity.publicId}` };
 }
 
-/** One download, worked out: what it's called, its report ID, and how to draw it as a PDF or (when it has one) its CSV rows. */
+/** One download, worked out: what it's called, its report ID, and how to draw it as a PDF. */
 type Sheet = {
-  /** Which sheet, in a CSV's header and the checker's answer: "Results", "Swimsuit results", "Judges' scores". */
+  /** Which sheet, in the checker's answer: "Results", "Swimsuit results", "Judges' scores". */
   label: string;
   reportId: string | null;
-  files: { pdf: string; csv: string | null };
+  files: { pdf: string };
   pdf: (timeZone: string | undefined) => Promise<Buffer>;
-  csv: (() => Promise<CsvTable>) | null;
 };
 
 /** A pageant's sheets (see sheetFor): a sub-activity's results, a part's, a cut's, the final results, the preliminary's standings. */
@@ -120,7 +117,7 @@ function pageantSheet(board: Board, search: URLSearchParams, corrections: Correc
       return {
         label: `${label} judges' scores`,
         reportId: id,
-        files: { pdf: sheetsFiles(activity.name, label).pdf, csv: null },
+        files: { pdf: sheetsFiles(activity.name, label).pdf },
         pdf: async (timeZone) => {
           const full = await withBreakdowns(board);
           const parts = await Promise.all(
@@ -133,7 +130,6 @@ function pageantSheet(board: Board, search: URLSearchParams, corrections: Correc
           );
           return renderJudgeSheetsPdf(full, { timeZone, reportId: id, ...(await people()), part: label, parts });
         },
-        csv: null,
       };
     }
 
@@ -154,7 +150,6 @@ function pageantSheet(board: Board, search: URLSearchParams, corrections: Correc
             corrections: appliedTo(board, corrections, round.id) ?? [],
             signatures: await signed(),
           }),
-        csv: async () => judgeScoresTable(await part(), "Candidate"),
       };
     }
 
@@ -171,7 +166,6 @@ function pageantSheet(board: Board, search: URLSearchParams, corrections: Correc
         reportId: id,
         files: resultsFiles(activity.name, round.name),
         pdf: async (timeZone) => renderStandingsPdf(signedBy(board, [round]), sheet, { timeZone, reportId: id, ...(await people()) }),
-        csv: async () => standingsTable(board, sheet),
       };
     }
 
@@ -186,7 +180,6 @@ function pageantSheet(board: Board, search: URLSearchParams, corrections: Correc
         const [who, details, signatures] = await Promise.all([people(), getEntryDetails(activity.id), signed()]);
         return renderResultsPdf(part, { timeZone, reportId: id, ...who, part: label, corrections: appliedTo(board, corrections, round.id), details, signatures });
       },
-      csv: async () => resultsTable(part, "Candidate", await getEntryDetails(activity.id)),
     };
   }
 
@@ -224,7 +217,6 @@ function pageantSheet(board: Board, search: URLSearchParams, corrections: Correc
       reportId: id,
       files: resultsFiles(activity.name, plan.final ? "final" : `top ${round.cutEntryIds.length}`),
       pdf: async (timeZone) => renderStandingsPdf(signedBy(board, plan.weights.map((w) => w.round)), sheet, { timeZone, reportId: id, ...(await people()) }),
-      csv: async () => standingsTable(board, sheet),
     };
   }
 
@@ -246,7 +238,6 @@ function pageantSheet(board: Board, search: URLSearchParams, corrections: Correc
       reportId: id,
       files: resultsFiles(activity.name, "preliminary"),
       pdf: async (timeZone) => renderStandingsPdf(signedBy(board, prelim), sheet, { timeZone, reportId: id, ...(await people()) }),
-      csv: async () => standingsTable(board, sheet),
     };
   }
 
@@ -267,9 +258,8 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
     return {
       label: "Judges' notes",
       reportId: null,
-      files: { pdf: `${base(activity.name)}-judges-notes.pdf`, csv: null },
+      files: { pdf: `${base(activity.name)}-judges-notes.pdf` },
       pdf: async (timeZone) => renderNotesPdf(board, notes, { timeZone, organizer: await reportOrganizer(activity.ownerId) }),
-      csv: null,
     };
   }
   // A correction still being voted on may change a score: nothing is printed until it's settled.
@@ -301,7 +291,6 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
           corrections: appliedTo(board, corrections, null) ?? [],
         });
       },
-      csv: async () => judgeScoresTable(await withBreakdowns(board)),
     };
   }
   return {
@@ -319,27 +308,14 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
         details,
       });
     },
-    csv: async () => resultsTable(board, "Entry", await getEntryDetails(activity.id)),
   };
 }
 
-/** When a CSV was exported, in the browser's time zone (as a PDF prints it). */
-function exportedAt(timeZone: string | undefined): string {
-  let zone = timeZone;
-  try {
-    if (zone) new Intl.DateTimeFormat("en", { timeZone: zone });
-  } catch {
-    zone = undefined;
-  }
-  return new Intl.DateTimeFormat("en", { dateStyle: "long", timeStyle: "short", timeZone: zone }).format(new Date());
-}
-
 /**
- * Every sheet an activity's results give now, for checking a copy someone has (see checkSheet): each one's name, its
- * report ID and, for one with a CSV, the fingerprint of its rows (worked out only when asked for). The same sheets the
- * downloads draw, so a copy matches only while the scores it was made from stand.
+ * Every sheet an activity's results give now, for checking a copy someone has (see checkSheet): each one's name and
+ * report ID. The same sheets the downloads draw, so a copy matches only while the scores it was made from stand.
  */
-export async function sheetsNow(board: Board): Promise<{ label: string; reportId: string | null; fingerprint: () => Promise<string | null> }[]> {
+export async function sheetsNow(board: Board): Promise<{ label: string; reportId: string | null }[]> {
   const corrections = await getCorrections(board.activity.id);
   const queries =
     board.activity.kind === "pageant"
@@ -353,34 +329,18 @@ export async function sheetsNow(board: Board): Promise<{ label: string; reportId
   for (const query of queries) {
     const sheet = await sheetFor(board, new URLSearchParams(query), corrections);
     if (sheet instanceof Response) continue;
-    const { label, reportId, csv } = sheet;
-    sheets.push({
-      label,
-      reportId,
-      fingerprint: async () => (csv ? renderCsv({ activity: board.activity.name, sheet: label, reportId, exportedAt: "" }, await csv()).fingerprint : null),
-    });
+    sheets.push({ label: sheet.label, reportId: sheet.reportId });
   }
   return sheets;
 }
 
-/** A download for the export route: the sheet the query asks for, as a PDF or (?format=csv) CSV, or why not. */
+/** A download for the export route: the sheet the query asks for, as a PDF, or why not. */
 export async function exportResponse(board: Board, search: URLSearchParams): Promise<Response> {
   const timeZone = search.get("tz") ?? undefined;
   const corrections = search.get("sheet") === "notes" ? null : await getCorrections(board.activity.id);
   const sheet = await sheetFor(board, search, corrections);
   if (sheet instanceof Response) return sheet;
 
-  if (search.get("format") === "csv") {
-    if (!sheet.csv || !sheet.files.csv) return new Response(`${sheet.label} download as a PDF only.`, { status: 400 });
-    const { text } = renderCsv({ activity: board.activity.name, sheet: sheet.label, reportId: sheet.reportId, exportedAt: exportedAt(timeZone) }, await sheet.csv());
-    return new Response(text, {
-      headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${sheet.files.csv}"`,
-        "Cache-Control": "no-store",
-      },
-    });
-  }
   const pdf = await sheet.pdf(timeZone);
   return new Response(new Uint8Array(pdf), {
     headers: {
@@ -389,6 +349,8 @@ export async function exportResponse(board: Board, search: URLSearchParams): Pro
       "Cache-Control": "no-store",
       // Where it was drawn, for a browser's developer tools and the tests: on the worker, as it should be.
       "Server-Timing": `pdf;desc=${pdfDrawnOn()}`,
+      // The report ID printed on it, for the tests and anything that files the download.
+      ...(sheet.reportId ? { "X-Report-Id": sheet.reportId } : {}),
     },
   });
 }

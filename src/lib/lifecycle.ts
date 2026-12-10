@@ -14,7 +14,7 @@ import type { Activity, Segment } from "./types";
  *   the scoring rules stay as they were (the same judges score again, by the same rules); the order can change.
  * - live: judges are scoring.
  * - deliberation: every entry is scored (an event without live scoring); judges review, correct and sign.
- * - ended: judging is over. Scores are final; it can be reopened, or (with every score in) archived.
+ * - ended: judging is over, for good: it's never reopened. Scores are final; it can be archived (with every score in).
  * - signed-off: ended through the deliberation, signed by every judge and the organizer. Its results are out.
  * - archived: put away for good; only read, exported and deleted.
  */
@@ -42,9 +42,8 @@ export function phaseOf(activity: Pick<Lifecycle, "sessionState"> & Partial<Life
  * the move exists from here.
  * - start: the session opens and judges' screens with it.
  * - deliberate: an event without live scoring, every entry scored, goes to the judges' review.
- * - end: judging stops (a deliberation ends once everyone has signed).
- * - reopen: an ended session runs again. Not once it's signed off (deliberate again instead), and not an event with
- *   live scoring that ended with every score in (its scores are final; the server checks that, from the scores).
+ * - end: judging stops, for good (a deliberation ends once everyone has signed). Nothing takes it back to live: a
+ *   signed-off session can be deliberated again, and scores can be reset.
  * - redeliberate: a signed-off session goes back to the judges, who sign again.
  * - reset: every score goes, and the session is back to not started. Any time until it's archived.
  * - archive: an ended session is put away for good.
@@ -53,7 +52,6 @@ export const SESSION_MOVES = {
   start: { from: ["setup", "setup-after-reset"], to: "live" },
   deliberate: { from: ["live"], to: "deliberation" },
   end: { from: ["live", "deliberation"], to: "ended" },
-  reopen: { from: ["ended"], to: "live" },
   redeliberate: { from: ["signed-off"], to: "deliberation" },
   reset: { from: ["setup", "setup-after-reset", "live", "deliberation", "ended", "signed-off"], to: "setup-after-reset" },
   archive: { from: ["ended", "signed-off"], to: "archived" },

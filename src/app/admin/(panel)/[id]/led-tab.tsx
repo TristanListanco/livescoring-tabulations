@@ -21,6 +21,7 @@ type LedOptions = {
   font: LedFont;
   theme: LedTheme;
   finish: LedFinish;
+  averageDecimals: number | null;
 };
 
 /** A choice's radio, unseen over its whole label: the label is drawn as the control, and a tap anywhere on it is the radio's. */
@@ -114,9 +115,37 @@ function useSample(board: Board, playing: boolean, round: Round | null): Board {
  * seconds. Whether scores wait for every judge, and whether judges stay anonymous, are with the
  * activity's other settings (they change the live results too).
  */
-function WallSettings({ options, onChange, disabled }: { options: LedOptions; onChange: (next: Partial<LedOptions>) => void; disabled: boolean }) {
+function WallSettings({
+  options,
+  onChange,
+  disabled,
+  live,
+  resultDecimals,
+}: {
+  options: LedOptions;
+  onChange: (next: Partial<LedOptions>) => void;
+  disabled: boolean;
+  /** Scores go out live (the event, or one of its sub-activities): the wall shows an average as they come in. */
+  live: boolean;
+  resultDecimals: number;
+}) {
   return (
     <div className="space-y-6">
+      {live && (
+        <Segmented
+          legend="Average on the wall"
+          name="led-average"
+          options={[
+            { value: "results", label: `As results (${resultDecimals})` },
+            { value: "1", label: "1 place" },
+            { value: "2", label: "2 places" },
+            { value: "3", label: "3 places" },
+          ]}
+          value={options.averageDecimals === null ? "results" : String(options.averageDecimals)}
+          onChange={(v) => onChange({ averageDecimals: v === "results" ? null : Number(v) })}
+          disabled={disabled}
+        />
+      )}
       <Segmented
         legend="Display"
         name="led-display"
@@ -178,6 +207,7 @@ export function LedTab({ board, ledUrl }: { board: Board; ledUrl: string }) {
       font: activity.ledFont,
       theme: activity.ledTheme,
       finish: activity.ledFinish,
+      averageDecimals: activity.ledAverageDecimals,
     },
     (current, change) => ({ ...current, ...change }),
   );
@@ -208,6 +238,7 @@ export function LedTab({ board, ledUrl }: { board: Board; ledUrl: string }) {
       ledFont: options.font,
       ledTheme: options.theme,
       ledFinish: options.finish,
+      ledAverageDecimals: options.averageDecimals as Board["activity"]["ledAverageDecimals"],
     },
   };
 
@@ -223,7 +254,13 @@ export function LedTab({ board, ledUrl }: { board: Board; ledUrl: string }) {
       {/* Wide enough, the preview stands beside the settings (and stays in view) so each change shows next to its control. */}
       <div className="grid gap-8 xl:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] xl:items-start xl:gap-10">
         <div className="space-y-4">
-          <WallSettings options={options} onChange={changeOptions} disabled={pending} />
+          <WallSettings
+            options={options}
+            onChange={changeOptions}
+            disabled={pending}
+            live={activity.kind === "event" ? activity.liveScoring : board.rounds.some((r) => r.liveScoring)}
+            resultDecimals={activity.resultDecimals}
+          />
           <FormMessage state={error ? { ok: false, error } : null} small />
         </div>
 

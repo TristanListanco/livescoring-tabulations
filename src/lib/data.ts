@@ -32,6 +32,8 @@ export type ActivityRow = {
   led_font?: string;
   led_theme?: string;
   led_finish?: string;
+  /** Migration 050. */
+  led_average_decimals?: number | null;
   owner_id?: string | null;
   session_state?: string;
   /** Migration 020. */
@@ -176,6 +178,7 @@ export function toActivity(row: ActivityRow): Activity {
     ledFont: toLedFont(row.led_font),
     ledTheme: toLedTheme(row.led_theme),
     ledFinish: toLedFinish(row.led_finish),
+    ledAverageDecimals: row.led_average_decimals === 0 || row.led_average_decimals === 1 || row.led_average_decimals === 2 || row.led_average_decimals === 3 ? row.led_average_decimals : null,
     ownerId: row.owner_id ?? null,
     // Pageants always score live; databases without migration 021 do too.
     liveScoring: row.kind === "pageant" ? true : (row.live_scoring ?? true),
@@ -636,7 +639,7 @@ export const getAdminBoard = cache(async (id: string): Promise<Board | null> => 
  * them: the boards the judges' screens and public pages use never carry them.
  */
 export function withBreakdowns(board: Board): Promise<Board> {
-  // Once per board: checking a CSV builds every sheet of a pageant in turn, and each judges' sheet wants them.
+  // Once per board: checking a report ID builds every sheet of a pageant in turn, and each judges' sheet wants them.
   let loaded = breakdowns.get(board);
   if (!loaded) breakdowns.set(board, (loaded = readBreakdowns(board)));
   return loaded;

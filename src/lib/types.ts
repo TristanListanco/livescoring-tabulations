@@ -129,6 +129,11 @@ export type Activity = {
   ledFont: LedFont;
   ledTheme: LedTheme;
   ledFinish: LedFinish;
+  /**
+   * The LED wall's average to its own decimal places while scores come in live, e.g. 2 with results to 1 (migration
+   * 050). Null: as the results.
+   */
+  ledAverageDecimals: ResultDecimals | null;
   /** The organizer who owns the activity; null when only the super admin manages it. */
   ownerId: string | null;
   scoringMode: ScoringMode;
