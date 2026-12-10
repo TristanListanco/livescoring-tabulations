@@ -73,6 +73,13 @@ export function EditOrganizer({
 
         <Section title="Password">
           <PasswordField label="New password" optional />
+          <label htmlFor="confirm" className="label mt-4">
+            Your password
+          </label>
+          <input id="confirm" name="confirm" type="password" autoComplete="current-password" aria-describedby="confirm-hint" className="field max-w-md" />
+          <p id="confirm-hint" className="hint mt-1">
+            Asked only when you set a new password for them.
+          </p>
         </Section>
 
         {/* Under the cards rather than in one, so it reads as saving the whole account (name, email and password). */}
@@ -104,8 +111,8 @@ export function EditOrganizer({
           title={`Delete ${organizer.name}?`}
           tone="danger"
           confirmLabel="Delete organizer"
-          requireText={organizer.email}
-          onConfirm={() => deleteOrganizer(organizer.id)}
+          passwordLabel="Your password"
+          onConfirm={(password) => deleteOrganizer(organizer.id, password)}
         >
           {organizer.name} will be signed out and can&apos;t sign in again.{" "}
           {activities.length > 0

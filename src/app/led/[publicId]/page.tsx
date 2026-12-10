@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { KEY_GREEN } from "@/lib/led";
-import { getPublicBoard, withEntryDetails } from "@/lib/data";
+import { getLiveBoard, withEntryDetails } from "@/lib/data";
 import type { Board } from "@/lib/types";
 import { LedView } from "./led-view";
 import { hasLedWall } from "@/lib/lifecycle";
@@ -17,14 +17,14 @@ const hasWall = (board: Board | null): board is Board =>
   !!board && hasLedWall(board.activity);
 
 export async function generateMetadata({ params }: PageProps<"/led/[publicId]">): Promise<Metadata> {
-  const board = await getPublicBoard((await params).publicId);
+  const board = await getLiveBoard((await params).publicId);
   return hasWall(board)
     ? { title: `${board.activity.name} LED wall`, description: `The LED wall and broadcast graphic for ${board.activity.name}.` }
     : { title: "LED wall not found" };
 }
 
 export default async function LedPage({ params }: PageProps<"/led/[publicId]">) {
-  const board = await getPublicBoard((await params).publicId);
+  const board = await getLiveBoard((await params).publicId);
   if (!hasWall(board)) notFound();
   // The wall shows each entry's details under its name; the live results page doesn't, so they're added here alone.
   return <LedView board={await withEntryDetails(board)} />;

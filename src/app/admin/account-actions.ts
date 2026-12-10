@@ -11,7 +11,8 @@ import { MAX_PASSWORD_LENGTH, passwordProblem } from "@/lib/password-rules";
 import { photoExtension, photoFile, type Photo } from "@/lib/photo-file";
 import { removeActivityPhotos } from "@/lib/photo-storage";
 import { endOtherAdminSessions, requireAdmin, requireSuperAdmin, startOrganizerSession } from "@/lib/session";
-import { clientAddress, LIMITS, recordFailure, TOO_MANY, tooManyFailures } from "@/lib/sign-in-limits";
+import { clientAddress, countedTry, LIMITS, TOO_MANY } from "@/lib/sign-in-limits";
+import { confirmPassword } from "@/lib/step-up";
 import { db, ORGANIZER_BUCKET } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/types";
 import type { FormResult } from "./actions";
@@ -97,12 +98,17 @@ export const createOrganizer = traced("createOrganizer", async function createOr
 });
 
 export const updateOrganizer = traced("updateOrganizer", async function updateOrganizer(adminId: string, _prev: FormResult, formData: FormData): Promise<FormResult> {
-  await requireSuperAdmin();
+  const session = await requireSuperAdmin();
   if (!isUuid(adminId)) return err("Organizer not found.");
   const profile = readProfile(formData);
   if ("error" in profile) return err(profile.error);
   const password = readPassword(formData, false);
   if (password !== null && typeof password !== "string") return err(password.error);
+  // Setting their password hands over their account: your own password first.
+  if (password) {
+    const refused = await confirmPassword(session, formData.get("confirm"));
+    if (refused) return refused;
+  }
 
   const update: Record<string, string> = { ...profile, updated_at: new Date().toISOString() };
   if (password) update.password_hash = await hashPassword(password);
@@ -128,16 +134,16 @@ export const updateOrganizer = traced("updateOrganizer", async function updateOr
 export const changeOwnPassword = traced("changeOwnPassword", async function changeOwnPassword(_prev: FormResult, formData: FormData): Promise<FormResult> {
   const session = await requireAdmin();
   if (session.kind !== "organizer") return err("The super admin's password is ADMIN_PASSWORD, where the app is hosted.");
-  const address = await clientAddress();
+  // The same keys as signing in, so a wrong password here is one there too.
+  const address = `admin-ip:${await clientAddress()}`;
   const accountKey = `admin:${session.admin.email}`;
-  if (await tooManyFailures([[address, LIMITS.adminAddress], [accountKey, LIMITS.adminAccount]])) return err(TOO_MANY);
+  const counted = await countedTry([[address, LIMITS.adminAddress], [accountKey, LIMITS.adminAccount]]);
+  if (!counted) return err(TOO_MANY);
   const current = String(formData.get("current") ?? "");
   const account = await getAdminCredentials(session.admin.id);
   if (!account) return err("Your account wasn't found. Sign in again.");
-  if (!current || current.length > MAX_PASSWORD_LENGTH || !(await verifyPassword(current, account.passwordHash))) {
-    await recordFailure([address, accountKey]);
-    return err("That isn't your current password.");
-  }
+  if (!current || current.length > MAX_PASSWORD_LENGTH || !(await verifyPassword(current, account.passwordHash))) return err("That isn't your current password.");
+  await counted.succeeded();
   const password = readPassword(formData, true);
   if (typeof password !== "string") return err(password?.error ?? "Enter a new password.");
   if (password === current) return err("Choose a new password, not the one you have now.");
@@ -182,8 +188,8 @@ export const setOrganizerPhoto = traced("setOrganizerPhoto", async function setO
  * Delete an organizer and their activities. Their activities are private to them, so they are deleted
  * rather than handed to the super admin.
  */
-export const deleteOrganizer = traced("deleteOrganizer", async function deleteOrganizer(adminId: string): Promise<ActionResult> {
-  await requireSuperAdmin();
+export const deleteOrganizer = traced("deleteOrganizer", async function deleteOrganizer(adminId: string, password: string): Promise<ActionResult> {
+  const session = await requireSuperAdmin();
   if (!isUuid(adminId)) return err("Organizer not found.");
   const { data: current } = await db().from("admins").select("photo_path").eq("id", adminId).maybeSingle();
   if (!current) return err("Organizer not found.");
@@ -197,6 +203,9 @@ export const deleteOrganizer = traced("deleteOrganizer", async function deleteOr
         : `Judges are waiting on their activity ${inUse.name}. Delete the organizer once it has ended, or its judges' devices are signed out.`,
     );
   }
+  // It can't be undone: your own password again.
+  const refused = await confirmPassword(session, password);
+  if (refused) return refused;
 
   // Signed out first, everywhere: an activity they created while theirs were being deleted would outlive them,
   // handed to the super admin when the account goes.

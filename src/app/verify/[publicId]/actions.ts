@@ -3,7 +3,7 @@
 import { FINGERPRINT, readExport } from "@/lib/csv";
 import { checkableActivity, getAdminBoard } from "@/lib/data";
 import { sheetsNow } from "@/lib/exports";
-import { sha256 } from "@/lib/results-csv";
+import { fingerprintOf, KEYED, sha256 } from "@/lib/results-csv";
 import type { ActionResult } from "@/lib/types";
 
 /** A CSV of one activity's results is well under this; anything bigger isn't one. */
@@ -30,7 +30,13 @@ export async function checkSheet(publicId: string, _previous: ActionResult | nul
     const read = readExport(await file.text());
     const fingerprint = read?.header.get(FINGERPRINT);
     if (!read || !fingerprint) return no("That isn't a CSV downloaded from Tabulous: it has no fingerprint.");
-    if (sha256(read.rows) !== fingerprint) return no("This file was changed after it was downloaded: its rows no longer match its fingerprint.");
+    if (!fingerprint.startsWith(KEYED)) {
+      // From before fingerprints were keyed: its rows still match its own fingerprint or not, but anyone could have made
+      // such a file, so it isn't matched against the results.
+      if (sha256(read.rows) !== fingerprint) return no("This file was changed after it was downloaded: its rows no longer match its fingerprint.");
+      return no("This CSV was downloaded before fingerprints were signed, so it can't be matched against the results here. Check the report ID at the top of the sheet instead.");
+    }
+    if (fingerprintOf(read.rows) !== fingerprint) return no("This file was changed after it was downloaded: its rows no longer match its fingerprint.");
     for (const sheet of sheets) {
       if ((await sheet.fingerprint()) === fingerprint) return { ok: true, message: `It matches “${sheet.label}”, every number as ${activity.name}'s results stand now.` };
     }

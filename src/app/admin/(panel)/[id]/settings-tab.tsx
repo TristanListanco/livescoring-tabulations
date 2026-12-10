@@ -447,7 +447,8 @@ function OwnerPicker({ activity, organizers }: { activity: Activity; organizers:
           triggerDisabled={!chosen}
           title={`Hand ${activity.name} to ${chosen?.name ?? "this organizer"}?`}
           confirmLabel="Hand over"
-          onConfirm={() => toastOnRedirect(setActivityOwner(activity.id, owner), `${activity.name} handed to ${chosen?.name ?? "the organizer"}`)}
+          passwordLabel="Your password"
+          onConfirm={(password) => toastOnRedirect(setActivityOwner(activity.id, owner, password), `${activity.name} handed to ${chosen?.name ?? "the organizer"}`)}
         >
           They&apos;ll manage it from their own admin panel. After this you&apos;ll only see its name in your list: you won&apos;t be able to open it,
           change it or export its results.
@@ -633,8 +634,8 @@ export function SettingsTab({
               title="Delete this activity?"
               tone="danger"
               confirmLabel="Delete activity"
-              requireText={activity.name}
-              onConfirm={() => toastOnRedirect(deleteActivity(activity.id), `${activity.name} deleted`)}
+              passwordLabel="Your password"
+              onConfirm={(password) => toastOnRedirect(deleteActivity(activity.id, password), `${activity.name} deleted`)}
             >
               This permanently deletes <strong>{activity.name}</strong> with its judges, entries, scores and photos. Judge codes and the live results
               link stop working.

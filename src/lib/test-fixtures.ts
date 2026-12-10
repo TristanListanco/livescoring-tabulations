@@ -37,6 +37,8 @@ export function activityFixture(overrides: Partial<Activity> = {}): Activity {
     currentEntryId: null,
     previousEntryId: null,
     entryShownAt: null,
+    previousRoundId: null,
+    previousClosesAt: null,
     kind: "event",
     preliminaryWeight: 0,
     currentRoundId: null,

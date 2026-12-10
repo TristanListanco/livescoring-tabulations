@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { BOM, csvBlock, csvRow, FINGERPRINT, LINE } from "./csv";
 import type { EntryDetailsSheet, StandingsSheet } from "./results-pdf";
 import { averageText, formatScore, isWithdrawn, judgeSheet, rankEntries, scoreText } from "./scoring";
@@ -10,7 +10,21 @@ import type { Board } from "./types";
 /** The sheet's rows: column names, then each row's cells, ready to write. */
 export type CsvTable = { columns: string[]; rows: (string | number | null)[][] };
 
+/** A CSV fingerprint from before they were keyed: plain SHA-256 of the rows, which anyone can work out. */
 export const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
+
+/** What marks a keyed fingerprint (see fingerprintOf), against a plain one from before. */
+export const KEYED = "k1-";
+
+/**
+ * The fingerprint of a sheet's rows, keyed by the server's secret: only this server can make one, so a file whose rows
+ * someone wrote themselves can't pass as a sheet, and can't be used to try out guesses at what isn't shown (a pageant's
+ * deductions, say) by asking the check page whether they match.
+ */
+export function fingerprintOf(rows: string): string {
+  const key = createHmac("sha256", process.env.SESSION_SECRET ?? "").update("tabulous csv fingerprint").digest();
+  return KEYED + createHmac("sha256", key).update(rows, "utf8").digest("hex");
+}
 
 /**
  * A sheet as CSV: the header (the activity, which sheet, its report ID as on the PDF, when it was exported and the
@@ -22,7 +36,7 @@ export function renderCsv(
   table: CsvTable,
 ): { text: string; fingerprint: string } {
   const rows = csvBlock(table.columns, table.rows);
-  const fingerprint = sha256(rows);
+  const fingerprint = fingerprintOf(rows);
   const header = [
     ["Activity", meta.activity],
     ["Sheet", meta.sheet],

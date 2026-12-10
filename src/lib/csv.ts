@@ -70,5 +70,9 @@ export function readExport(text: string): { header: Map<string, string>; rows: s
         return [field, value.join(",")] as const;
       }),
   );
-  return { header, rows: body.slice(at + LINE.length * 2).replace(/(\r\n)+$/, "") };
+  // Trailing line breaks off by hand: a pattern for them backtracks over a long run of them, and this text is anyone's.
+  const rows = body.slice(at + LINE.length * 2);
+  let end = rows.length;
+  while (end >= LINE.length && rows.startsWith(LINE, end - LINE.length)) end -= LINE.length;
+  return { header, rows: rows.slice(0, end) };
 }

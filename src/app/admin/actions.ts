@@ -30,7 +30,7 @@ import { detailsFor, GENERAL_DETAILS, MAX_ENTRY_FIELDS, MAX_FIELD_NAME, parseEnt
 import { getAlertActivityIds, getOpenAssistance, getWaitingDevices, type AssistanceRequest, type WaitingDevice } from "@/lib/assistance";
 import { settleCorrection } from "@/lib/correction-settle";
 import { correctionVoters } from "@/lib/corrections";
-import { hashPassword, needsRehash, verifyPassword } from "@/lib/password";
+import { HashingBusy, hashPassword, needsRehash, verifyPassword } from "@/lib/password";
 import { MAX_PASSWORD_LENGTH } from "@/lib/password-rules";
 import { checkScoring, cleanGuide, type Scoring, type ScoringInput } from "@/lib/scoring-rules";
 import {
@@ -51,7 +51,8 @@ import { inUseMessage } from "@/lib/in-use";
 import { accountInUse } from "@/lib/in-use-server";
 import { testToolsAllowed } from "@/lib/environment";
 import { sampleForm, type SampleKind } from "@/lib/sample-activity";
-import { clientAddress, LIMITS, recordFailure, TOO_MANY, tooManyFailures } from "@/lib/sign-in-limits";
+import { clientAddress, countedTry, LIMITS, TOO_MANY } from "@/lib/sign-in-limits";
+import { confirmPassword, passwordMatches } from "@/lib/step-up";
 import { asShown, eventTimer, judgesLocked, showColumns, showEntryColumns, signInGap } from "@/lib/judging";
 import { canApprove, canMove, canMoveSegment, canReset, editable, pausedPageant, phaseOf, segmentPhase, type DeviceStatus, type ResetScope, type SegmentMove } from "@/lib/lifecycle";
 import { toLedFinish, toLedFont, toLedTheme, type LedFinish, type LedFont, type LedTheme } from "@/lib/led-style";
@@ -74,7 +75,7 @@ import {
   segmentClosed,
   unitOf,
 } from "@/lib/pageant";
-import { MAX_WITHDRAWN_REASON, reinstateGap, withdrawGap } from "@/lib/withdrawn";
+import { MAX_WITHDRAWN_REASON, reinstateGap, relabelGap, withdrawGap } from "@/lib/withdrawn";
 import { chairGap, checkPageant, deductionPoints, draftFromRounds, MAX_DEDUCTION, MAX_REASON, panelGap, parsePageantDraft, segmentLabel, type CheckedPart, type CheckedRound } from "@/lib/pageant-setup";
 import { formatBound, rankEntries, scoreProgress } from "@/lib/scoring";
 import { unbrokenTies } from "@/lib/ties";
@@ -309,27 +310,6 @@ export async function archivedActivities(): Promise<{ id: string; name: string }
 }
 
 /**
- * The signed-in admin's password, asked again before something that can't be undone (ending a session, deliberating
- * again, archiving). Wrong ones count against the account (LIMITS.adminConfirm): a session someone else got hold of
- * can't be used to guess it. Null when it's right; the refusal otherwise.
- */
-async function confirmPassword(session: AdminSession, password: unknown): Promise<ActionResult | null> {
-  const key = `confirm:${session.kind === "super" ? "super" : session.admin.id}`;
-  if (await tooManyFailures([[key, LIMITS.adminConfirm]])) return err(TOO_MANY);
-  if (typeof password === "string" && (await passwordMatches(session, password))) return null;
-  await recordFailure([key]);
-  return err("That password isn't right.");
-}
-
-/** Whether this is the signed-in admin's password: the super admin's, or the organizer's own. */
-async function passwordMatches(session: AdminSession, password: string): Promise<boolean> {
-  if (!password) return false;
-  if (session.kind === "super") return checkSuperAdminPassword(password);
-  const account = await getAdminCredentials(session.admin.id);
-  return !!account && (await verifyPassword(password, account.passwordHash));
-}
-
-/**
  * Opens an activity's private tally on this browser (see tally-access.ts; an event without live scoring, or a pageant): with the signed-in admin's own password, every
  * time, counted against the same limits as signing in. Every opening and every refusal is logged with who and on what
  * device, so a leak can be traced.
@@ -341,15 +321,17 @@ export const openTally = traced("openTally", async function openTally(activityId
   if (activity.kind === "event" && activity.liveScoring) return err("This event scores live: its live results already show every score.");
   if (activity.archivedAt) return err("The private tally closed when this activity was archived.");
   const admin = session.kind === "super" ? "super" : session.admin.id;
-  const address = await clientAddress();
+  // The same keys as signing in, so a wrong password here is one there too.
+  const address = `admin-ip:${await clientAddress()}`;
   const accountKey = session.kind === "super" ? "admin:super" : `admin:${session.admin.email}`;
-  if (await tooManyFailures([[address, LIMITS.adminAddress], [accountKey, LIMITS.adminAccount]])) return err(TOO_MANY);
+  const counted = await countedTry([[address, LIMITS.adminAddress], [accountKey, LIMITS.adminAccount]]);
+  if (!counted) return err(TOO_MANY);
   const password = String(formData.get("password") ?? "").slice(0, MAX_PASSWORD_LENGTH + 1);
   if (!(await passwordMatches(session, password))) {
-    await recordFailure([address, accountKey]);
     log("warn", "tally_refused", { activity: activityId, admin });
     return err("That password isn't right.");
   }
+  await counted.succeeded();
   await unlockTally(session, activityId);
   log("info", "tally_opened", { activity: activityId, admin, device: deviceLabel((await headers()).get("user-agent")) });
   redirect(tallyPath(activityId));
@@ -462,12 +444,10 @@ export const login = traced("login", async function login(_prev: FormResult, for
   const address = `admin-ip:${await clientAddress()}`;
 
   if (formData.get("as") === "super") {
-    const keys = [address, "admin:super"];
-    if (await tooManyFailures([[address, LIMITS.adminAddress], ["admin:super", LIMITS.adminAccount]])) return err(TOO_MANY);
-    if (!checkSuperAdminPassword(password)) {
-      await recordFailure(keys);
-      return err("That password isn't right.");
-    }
+    const counted = await countedTry([[address, LIMITS.adminAddress], ["admin:super", LIMITS.adminAccount]]);
+    if (!counted) return err(TOO_MANY);
+    if (!checkSuperAdminPassword(password)) return err("That password isn't right.");
+    await counted.succeeded();
     await startSuperAdminSession();
     redirect("/admin");
   }
@@ -477,16 +457,23 @@ export const login = traced("login", async function login(_prev: FormResult, for
     .toLowerCase()
     .slice(0, 254);
   const accountKey = `admin:${email}`;
-  if (await tooManyFailures([[address, LIMITS.adminAddress], [accountKey, LIMITS.adminAccount]])) return err(TOO_MANY);
+  const counted = await countedTry([[address, LIMITS.adminAddress], [accountKey, LIMITS.adminAccount]]);
+  if (!counted) return err(TOO_MANY);
   const account = email ? await getAdminCredentials(email) : null;
   decoyHash ??= hashPassword("decoy password");
   // No organizer's password is longer than MAX_PASSWORD_LENGTH (see password-rules), so a longer one is wrong: only
   // that much is hashed, as hashing megabytes on every try would slow the server for everyone.
-  const valid = await verifyPassword(password.slice(0, MAX_PASSWORD_LENGTH + 1), account?.passwordHash ?? (await decoyHash));
-  if (!account || !valid) {
-    await recordFailure([address, accountKey]);
-    return err("That email and password don't match an organizer account.");
+  let valid: boolean;
+  try {
+    valid = await verifyPassword(password.slice(0, MAX_PASSWORD_LENGTH + 1), account?.passwordHash ?? (await decoyHash), { signedIn: false });
+  } catch (error) {
+    if (!(error instanceof HashingBusy)) throw error;
+    // Not a wrong password: it was never checked.
+    await counted.succeeded();
+    return err("The server is busy signing people in. Try again in a moment.");
   }
+  if (!account || !valid) return err("That email and password don't match an organizer account.");
+  await counted.succeeded();
   await startOrganizerSession(account.admin.id, await rehashed(account.admin.id, account.passwordHash, password));
   redirect("/admin");
 });
@@ -1532,12 +1519,15 @@ export const setShowRank = traced("setShowRank", async function setShowRank(acti
  * Hand one of the super admin's own activities to an organizer. From then on it is private to them: the
  * super admin can no longer open it, so this goes back to the activity list.
  */
-export const setActivityOwner = traced("setActivityOwner", async function setActivityOwner(activityId: string, ownerId: string): Promise<ActionResult> {
-  await requireSuperAdmin();
+export const setActivityOwner = traced("setActivityOwner", async function setActivityOwner(activityId: string, ownerId: string, password: string): Promise<ActionResult> {
+  const session = await requireSuperAdmin();
   if (!(await manage(activityId))) return NOT_FOUND;
   if (!isUuid(ownerId)) return err("Choose an organizer from the list.");
   const { data: organizer } = await db().from("admins").select("id").eq("id", ownerId).maybeSingle();
   if (!organizer) return err("That organizer account no longer exists.");
+  // It can't be taken back: the password again.
+  const refused = await confirmPassword(session, password);
+  if (refused) return refused;
   const { error } = await db().from("activities").update({ owner_id: ownerId }).eq("id", activityId).is("owner_id", null);
   if (error) return dbErr(error);
   changed();
@@ -2105,6 +2095,15 @@ export const setChair = traced("setChair", async function setChair(judgeId: stri
   return ok(`${judge.name} is now ${title}.`);
 });
 
+/**
+ * A photo swap, written only while the photo is still the one read before the upload: two swaps at once (a double tap,
+ * two windows) would otherwise each upload a file and leave all but the last in storage, with nothing pointing at it.
+ */
+function samePhoto<Q extends { eq: (column: string, value: string) => Q; is: (column: string, value: null) => Q }>(query: Q, before: string | null): Q {
+  return before ? query.eq("photo_path", before) : query.is("photo_path", null);
+}
+const PHOTO_CHANGED = err("The photo was changed meanwhile. Try again.");
+
 export const setJudgePhoto = traced("setJudgePhoto", async function setJudgePhoto(judgeId: string, formData: FormData): Promise<ActionResult> {
   const activityId = await parentActivity("judges", judgeId);
   if (!activityId || !(await manage(activityId))) return err("Judge not found.");
@@ -2116,12 +2115,13 @@ export const setJudgePhoto = traced("setJudgePhoto", async function setJudgePhot
 
   let path: string | null = null;
   if (photo) path = await uploadPhoto(activityId, judgeId, photo);
-  const { error } = await db().from("judges").update({ photo_path: path }).eq("id", judgeId);
-  if (error) {
+  const before = (judge as { photo_path: string | null } | null)?.photo_path ?? null;
+  const { error, count } = await samePhoto(db().from("judges").update({ photo_path: path }, { count: "exact" }).eq("id", judgeId), before);
+  if (error || !count) {
     removeFiles([path]);
-    return dbErr(error);
+    return error ? dbErr(error) : PHOTO_CHANGED;
   }
-  removeFiles([(judge as { photo_path: string | null } | null)?.photo_path]);
+  removeFiles([before]);
   changed();
   return ok();
 });
@@ -2170,10 +2170,20 @@ export const addEntries = traced("addEntries", async function addEntries(activit
   return ok(names.length === 1 ? `${names[0]} added.` : `${names.length} entries added.`);
 });
 
+/** Why entries' names or details can't change now that judges have signed (see relabelGap), or null. */
+async function relabelGapOf(activityId: string, entryId: string | null): Promise<string | null> {
+  const board = await getBoard(activityId);
+  if (!board) return null;
+  const signatures = board.activity.kind === "event" && board.activity.sessionState === "deliberation" ? ((await getSignatures(activityId))?.length ?? 0) : 0;
+  return relabelGap(board, entryId, signatures);
+}
+
 export const renameEntry = traced("renameEntry", async function renameEntry(entryId: string, _prev: FormResult, formData: FormData): Promise<FormResult> {
   const activityId = await parentActivity("entries", entryId);
   if (!activityId || !(await manage(activityId))) return err("Entry not found.");
   if (!editable({ sessionState: (await sessionOf(activityId)).state }, "entries")) return ENTRIES_ENDED;
+  const signedGap = await relabelGapOf(activityId, entryId);
+  if (signedGap) return err(signedGap);
   const name = cleanName(formData.get("name"));
   if (!name) return err("Entries need a name.");
   // Its details too, for the activity's fields (`detail-<field id>`), or the first line of details for one without any
@@ -2196,6 +2206,8 @@ export const setEntryFields = traced("setEntryFields", async function setEntryFi
   const managed = await manageActivity(activityId);
   if (!managed) return NOT_FOUND;
   if (!editable(managed.activity, "entries")) return ENTRIES_ENDED;
+  const signedGap = await relabelGapOf(activityId, null);
+  if (signedGap) return err(signedGap);
   const kept = new Set((await entryFieldsOf(activityId)).map((f) => f.id));
   const ids = formData.getAll("field-id").map(String);
   const fields: EntryField[] = formData
@@ -2265,12 +2277,14 @@ async function storeEntryPhoto(entryId: string, formData: FormData): Promise<Act
   const { data: entry } = await db().from("entries").select("*").eq("id", entryId).maybeSingle();
   let path: string | null = null;
   if (photo) path = await uploadPhoto(activityId, entryId, photo);
-  const { error } = await db().from("entries").update({ photo_path: path }).eq("id", entryId);
-  if (error) {
+  const before = (entry as { photo_path?: string | null } | null)?.photo_path ?? null;
+  const { error, count } = await samePhoto(db().from("entries").update({ photo_path: path }, { count: "exact" }).eq("id", entryId), before);
+  if (error || !count) {
     removeFiles([path]);
+    if (!error) return PHOTO_CHANGED;
     return /photo_path/.test(error.message) ? needsMigration(PHOTOS_AND_PLACES_HINT) : dbErr(error);
   }
-  removeFiles([(entry as { photo_path?: string | null } | null)?.photo_path]);
+  removeFiles([before]);
   return ok();
 }
 
@@ -2552,12 +2566,16 @@ async function resetSegment(activity: Activity, segment: "preliminary" | "proper
   );
 }
 
-export const deleteActivity = traced("deleteActivity", async function deleteActivity(activityId: string): Promise<ActionResult> {
+export const deleteActivity = traced("deleteActivity", async function deleteActivity(activityId: string, password: string): Promise<ActionResult> {
   // An archived activity can still be deleted: it's the one change it allows.
-  if (!(await manage(activityId, { archived: true }))) return NOT_FOUND;
+  const session = await manage(activityId, { archived: true });
+  if (!session) return NOT_FOUND;
   // Not mid-show: the Settings tab hides the button while live or deliberating, and this holds even if a stale page still shows it.
   const { data: live } = await db().from("activities").select("id").eq("id", activityId).in("session_state", ["live", "deliberation"]).maybeSingle();
   if (live) return err("The session is running. End it on the Session tab before deleting the activity.");
+  // It can't be undone: the password again, as for archiving.
+  const refused = await confirmPassword(session, password);
+  if (refused) return refused;
   return removeActivity(activityId);
 });
 
@@ -2625,6 +2643,8 @@ async function removeActivity(activityId: string): Promise<ActionResult> {
 const DRAFTS_HINT = "Saving drafts needs a database update. Run supabase/migrations/012_pageant_parts_and_drafts.sql in the Supabase SQL editor.";
 /** Judge photos ride along as small images, so a draft with a full panel stays well under this. */
 const MAX_DRAFT_CHARS = 6_000_000;
+/** The most drafts an account keeps. */
+const MAX_DRAFTS = 50;
 
 export type DraftResult = { ok: true; id: string; savedAt: string } | { ok: false; error: string };
 
@@ -2676,6 +2696,10 @@ export const saveDraft = traced("saveDraft", async function saveDraft(
         : "This draft was created or deleted in another window, so it wasn't saved again here.",
     };
   }
+  // Drafts are a few at a time, each up to MAX_DRAFT_CHARS: a cap keeps one account from filling the shared database.
+  const counting = db().from("activity_drafts").select("id", { count: "exact", head: true });
+  const { count: drafts } = await (session.kind === "organizer" ? counting.eq("owner_id", session.admin.id) : counting.is("owner_id", null));
+  if ((drafts ?? 0) >= MAX_DRAFTS) return { ok: false, error: `You have ${MAX_DRAFTS} drafts. Delete some you no longer need, then save this one.` };
   const owner_id = session.kind === "organizer" ? session.admin.id : null;
   const { data: created, error } = await db().from("activity_drafts").insert({ ...row, owner_id }).select("id").single();
   if (error) return failed(error);

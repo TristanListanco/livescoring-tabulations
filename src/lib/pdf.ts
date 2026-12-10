@@ -16,15 +16,22 @@ import * as here from "./results-pdf";
  * restarts. Production builds load their code normally.)
  */
 
-/** Long enough for any real PDF; a render still going after this is stuck, and its worker is replaced. */
+/**
+ * Long enough for any real PDF, counted from when it starts; one still going after this is stuck, and its worker is
+ * replaced.
+ */
 const TIMEOUT_MS = 60_000;
 
-type Job = { kind: PdfKind; args: unknown[]; resolve: (pdf: Buffer) => void; reject: (error: Error) => void; timer: NodeJS.Timeout };
+type Job = { kind: PdfKind; args: unknown[]; resolve: (pdf: Buffer) => void; reject: (error: Error) => void };
 
 let worker: Worker | null = null;
 let workerUnavailable = false;
 let nextId = 0;
-const waiting = new Map<number, Job>();
+/** PDFs waiting their turn: the worker is sent one at a time, so each one's time limit runs from when it starts. */
+const queue: Job[] = [];
+let running: { id: number; job: Job; target: Worker; timer: NodeJS.Timeout } | null = null;
+/** Workers stopped because a PDF took too long: that says nothing about whether one can run here. */
+const stoppedForTime = new WeakSet<Worker>();
 
 // In development this module is reloaded with every change: the worker from before goes with the code it ran.
 const shared = globalThis as typeof globalThis & { pdfWorker?: Worker };
@@ -47,48 +54,71 @@ function startWorker(): Worker | null {
   started.unref();
   started.on("message", (reply: PdfReply) => {
     replied = true;
-    const job = waiting.get(reply.id);
-    if (!job) return;
-    waiting.delete(reply.id);
-    clearTimeout(job.timer);
+    if (running?.target !== started || running.id !== reply.id) return;
+    const { job, timer } = running;
+    running = null;
+    clearTimeout(timer);
     if ("pdf" in reply) job.resolve(Buffer.from(reply.pdf.buffer, reply.pdf.byteOffset, reply.pdf.byteLength));
     else job.reject(new Error(reply.error));
+    next();
   });
   started.on("error", (error) => log("error", "pdf_worker_failed", { error: messageOf(error) }));
   started.on("exit", () => {
     if (worker === started) worker = null;
-    // One that never drew a PDF can't run here (it couldn't load, say): this server draws them itself from now on.
-    if (!replied) workerUnavailable = true;
-    for (const [id, job] of waiting) {
-      waiting.delete(id);
-      clearTimeout(job.timer);
+    // One that never drew a PDF, and wasn't stopped for taking too long, can't run here (it couldn't load, say): this
+    // server draws them itself from now on.
+    if (!replied && !stoppedForTime.has(started)) workerUnavailable = true;
+    if (running?.target === started) {
+      const { job, timer } = running;
+      running = null;
+      clearTimeout(timer);
       if (workerUnavailable) drawHere(job.kind, job.args).then(job.resolve, job.reject);
       else job.reject(new Error("The PDF worker stopped."));
     }
+    next();
   });
   worker = shared.pdfWorker = started;
   return started;
 }
 
-function draw(kind: PdfKind, args: unknown[]): Promise<Buffer> {
+/** Send the next PDF waiting to the worker, once the one before is done. */
+function next() {
+  if (running) return;
+  const job = queue.shift();
+  if (!job) return;
   const target = startWorker();
-  if (!target) return drawHere(kind, args);
+  if (!target) {
+    drawHere(job.kind, job.args).then(job.resolve, job.reject);
+    return next();
+  }
+  const id = nextId++;
+  const timer = setTimeout(() => {
+    if (running?.id !== id) return;
+    running = null;
+    job.reject(new Error("The PDF took too long."));
+    // Stuck on it: this worker goes, and the next PDF gets a new one.
+    stoppedForTime.add(target);
+    if (worker === target) worker = null;
+    void target.terminate();
+    next();
+  }, TIMEOUT_MS);
+  running = { id, job, target, timer };
+  try {
+    target.postMessage({ id, kind: job.kind, args: job.args } satisfies PdfJob);
+  } catch {
+    // Something in it can't be copied to the worker: this one is drawn here.
+    running = null;
+    clearTimeout(timer);
+    drawHere(job.kind, job.args).then(job.resolve, job.reject);
+    next();
+  }
+}
+
+function draw(kind: PdfKind, args: unknown[]): Promise<Buffer> {
+  if (workerUnavailable) return drawHere(kind, args);
   return new Promise((resolve, reject) => {
-    const id = nextId++;
-    const timer = setTimeout(() => {
-      waiting.delete(id);
-      reject(new Error("The PDF took too long."));
-      void target.terminate();
-    }, TIMEOUT_MS);
-    waiting.set(id, { kind, args, resolve, reject, timer });
-    try {
-      target.postMessage({ id, kind, args } satisfies PdfJob);
-    } catch {
-      // Something in it can't be copied to the worker: this one is drawn here.
-      waiting.delete(id);
-      clearTimeout(timer);
-      drawHere(kind, args).then(resolve, reject);
-    }
+    queue.push({ kind, args, resolve, reject });
+    next();
   });
 }
 

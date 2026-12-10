@@ -1,13 +1,16 @@
 import "server-only";
 import { headers } from "next/headers";
 import { isUuid, newPairingCode } from "./codes";
-import { getDevice, toSessionState } from "./data";
+import { findJudgeIdByCode, getDevice, toSessionState } from "./data";
 import { deviceLabel } from "./device-label";
 import { pausedPageant } from "./lifecycle";
 import { judgeSession, startJudgeSession } from "./session";
+import { clientAddress, countedTry, LIMITS, TOO_MANY } from "./sign-in-limits";
 import { db } from "./supabase/server";
 
 const MAX_PENDING_PER_JUDGE = 5;
+/** The least time between a judge's new device requests asked for again (see askedJustNow). */
+const NEW_DEVICE_GAP_MS = 5_000;
 
 /** Tell open screens (the organizer's, the judge's) that this judge's devices changed. The device rows stay private. */
 export async function touchJudge(judgeId: string) {
@@ -73,7 +76,8 @@ export async function signInJudgeDevice(judgeId: string): Promise<{ error: strin
   }
   await startJudgeSession(judgeId, (data as { id: string }).id);
 
-  // A QR code passed around shouldn't bury the organizer in requests: keep only the newest few waiting.
+  // A QR code passed around shouldn't bury the organizer in requests: keep only the newest few waiting. The rest go,
+  // rather than piling up as turned away: their browsers are asked for the code again.
   const { data: pending } = await db()
     .from("judge_devices")
     .select("id")
@@ -81,7 +85,7 @@ export async function signInJudgeDevice(judgeId: string): Promise<{ error: strin
     .eq("status", "pending")
     .order("created_at", { ascending: false });
   const stale = (pending as { id: string }[] | null)?.slice(MAX_PENDING_PER_JUDGE).map((d) => d.id) ?? [];
-  if (stale.length) await db().from("judge_devices").update({ status: "revoked", decided_at: new Date().toISOString() }).in("id", stale);
+  if (stale.length) await db().from("judge_devices").delete().in("id", stale).eq("status", "pending");
 
   await touchJudge(judgeId);
   return null;
@@ -92,4 +96,32 @@ export async function approvedDevice(judgeId: string, deviceId: string | null): 
   if (!deviceId) return false;
   const device = await getDevice(deviceId);
   return !!device && device.judgeId === judgeId && device.status === "approved";
+}
+
+/**
+ * The judge a typed code (or a judge link's) belongs to: null when none, TOO_MANY when this address has guessed too
+ * often (see sign-in-limits). A browser already signed in as that judge isn't held to its address's limit: a pause
+ * signs every device out, and a judge signing in again mid-show isn't kept out by someone guessing on the same Wi-Fi.
+ * A guess for any other judge is counted as before, so this lets no one guess more.
+ */
+export async function judgeForCode(code: string): Promise<string | null | typeof TOO_MANY> {
+  const session = await judgeSession();
+  const found = session ? await findJudgeIdByCode(code) : undefined;
+  if (found && found === session?.judgeId) return found;
+  const counted = await countedTry([[`judge-ip:${await clientAddress()}`, LIMITS.judgeAddress]]);
+  if (!counted) return TOO_MANY;
+  const judgeId = found !== undefined ? found : await findJudgeIdByCode(code);
+  if (judgeId) await counted.succeeded();
+  return judgeId;
+}
+
+/**
+ * Whether one of this judge's devices was asked for in the last few seconds. Asking again (requestApproval) needs only a
+ * kept cookie, so a script could ask over and over, and every request has the organizer's screens reload: it waits
+ * this long. A code typed or scanned isn't held to it, so two phones on one judge's QR code both get in.
+ */
+export async function askedJustNow(judgeId: string): Promise<boolean> {
+  const { data } = await db().from("judge_devices").select("created_at").eq("judge_id", judgeId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const at = (data as { created_at: string } | null)?.created_at;
+  return !!at && Date.now() - Date.parse(at) < NEW_DEVICE_GAP_MS;
 }

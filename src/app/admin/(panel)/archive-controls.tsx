@@ -52,7 +52,7 @@ export function ArchiveButton({
   );
 }
 
-/** Delete an archived activity: the one change it still allows. As on Settings, typing its name confirms, and a toast says it's gone. */
+/** Delete an archived activity: the one change it still allows. As on Settings, your password confirms, and a toast says it's gone. */
 export function DeleteArchivedButton({ activityId, name, className = "btn btn-danger-quiet" }: { activityId: string; name: string; className?: string }) {
   return (
     <ConfirmDialog
@@ -65,8 +65,8 @@ export function DeleteArchivedButton({ activityId, name, className = "btn btn-da
       title="Delete this activity?"
       tone="danger"
       confirmLabel="Delete activity"
-      requireText={name}
-      onConfirm={() => toastOnRedirect(deleteActivity(activityId), `${name} deleted`)}
+      passwordLabel="Your password"
+      onConfirm={(password) => toastOnRedirect(deleteActivity(activityId, password), `${name} deleted`)}
     >
       This permanently deletes <strong>{name}</strong> with its judges, entries, scores and photos. Its results can&apos;t be downloaded after this,
       and the live results link stops working.

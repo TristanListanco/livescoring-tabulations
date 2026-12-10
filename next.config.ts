@@ -61,6 +61,9 @@ const nextConfig: NextConfig = {
     // skeleton: switching between activities and tabs is instant. Each checks as it opens whether its activity changed
     // (see LiveSince and CatchUp) and reloads only if it did; every change made from the panel empties the cache.
     staleTimes: { dynamic: 300 },
+    // Cached boards stay in the server's memory, bounded, and aren't also written to .next/cache: under `next start`
+    // there's one file per change to an activity, and nothing ever deletes them.
+    isrFlushToDisk: false,
     serverActions: {
       // New activities upload every judge photo in one request. Photos are resized to ~30 KB in the browser first.
       bodySizeLimit: "8mb",

@@ -488,7 +488,7 @@ export function SessionTab({
 
   const { index, entry, previous, next } = entryNeighbors(entries, current);
   // Who has scored what, from the scores, or while they're withheld from which judge has scored which entry.
-  const marks: { entryId: string; judgeId: string }[] = between ? [] : whole ? candidateMarks(board, whole) : (shown.scored ?? scores);
+  const marks: { entryId: string; judgeId: string }[] = between ? [] : whole ? candidateMarks(board, whole) : [...(shown.scored ?? []), ...scores];
   const scoredBy = new Set(marks.filter((s) => s.entryId === entry?.id).map((s) => s.judgeId));
   const stillScoring = judges.filter((j) => !scoredBy.has(j.id));
   const allIn = entry !== null && judges.length > 0 && stillScoring.length === 0;

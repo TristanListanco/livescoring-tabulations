@@ -16,18 +16,33 @@ export { MIN_PASSWORD_LENGTH } from "./password-rules";
 /**
  * Hashing a password is slow on purpose (scrypt, 128 MB) and runs on Node's small shared pool of worker threads, which
  * also looks up the database's address for every request. At most two at a time, so a burst of sign-in attempts waits
- * its turn instead of holding up judges' scores. A finished check hands its place straight to the next one waiting.
+ * its turn instead of holding up judges' scores. A finished check hands its place straight to the next one waiting:
+ * a signed-in admin's first (their password asked again before ending a session, say), then sign-ins, of which only a
+ * few wait. Past that, a sign-in is turned away at once (HashingBusy) rather than queued behind a flood of them.
  */
 const MAX_HASHING = 2;
+const MAX_WAITING_SIGN_INS = 8;
 let hashing = 0;
-const waiting: (() => void)[] = [];
-export async function oneOfFew<T>(work: () => Promise<T>): Promise<T> {
+const waiting = { signedIn: [] as (() => void)[], signIns: [] as (() => void)[] };
+
+/** Too many sign-ins are already waiting for a password check: try again in a moment. */
+export class HashingBusy extends Error {
+  constructor() {
+    super("Too many password checks are waiting.");
+  }
+}
+
+export async function oneOfFew<T>(work: () => Promise<T>, { signedIn = true }: { signedIn?: boolean } = {}): Promise<T> {
   if (hashing < MAX_HASHING) hashing++;
-  else await new Promise<void>((take) => waiting.push(take));
+  else {
+    const queue = signedIn ? waiting.signedIn : waiting.signIns;
+    if (!signedIn && queue.length >= MAX_WAITING_SIGN_INS) throw new HashingBusy();
+    await new Promise<void>((take) => queue.push(take));
+  }
   try {
     return await work();
   } finally {
-    const next = waiting.shift();
+    const next = waiting.signedIn.shift() ?? waiting.signIns.shift();
     if (next) next();
     else hashing--;
   }
@@ -40,12 +55,14 @@ export async function hashPassword(password: string): Promise<string> {
   return ["scrypt", N, R, P, salt.toString("base64url"), key.toString("base64url")].join("$");
 }
 
-export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+/** `signedIn: false` for a sign-in, which waits behind signed-in checks and may be turned away (see oneOfFew). */
+export async function verifyPassword(password: string, stored: string, { signedIn = true }: { signedIn?: boolean } = {}): Promise<boolean> {
   const [scheme, n, r, p, saltText, hashText] = stored.split("$");
   if (scheme !== "scrypt" || !saltText || !hashText) return false;
   const expected = Buffer.from(hashText, "base64url");
-  const key = await oneOfFew(() =>
-    scrypt(password, Buffer.from(saltText, "base64url"), expected.length, { N: Number(n), r: Number(r), p: Number(p), maxmem: MAXMEM }),
+  const key = await oneOfFew(
+    () => scrypt(password, Buffer.from(saltText, "base64url"), expected.length, { N: Number(n), r: Number(r), p: Number(p), maxmem: MAXMEM }),
+    { signedIn },
   );
   return key.length === expected.length && timingSafeEqual(key, expected);
 }

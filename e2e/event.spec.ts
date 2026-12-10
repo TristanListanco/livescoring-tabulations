@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { devices, expect, test, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
-import { boardOrder, choosePhoto, deleteActivityNamed, deleteOrganizerByEmail, expectAccessible, exportFile, judgeCodes, openJudgeLink, screenPath, signInAsOrganizer, signInAsSuperAdmin, snap, submitScore, tapScore, fillEntries, pickScoring } from "./helpers";
+import { ADMIN_PASSWORD, boardOrder, choosePhoto, deleteActivityNamed, deleteOrganizerByEmail, expectAccessible, exportFile, judgeCodes, openJudgeLink, screenPath, signInAsOrganizer, signInAsSuperAdmin, snap, submitScore, tapScore, fillEntries, pickScoring } from "./helpers";
 
 // One event from account setup to teardown, against a real database. Each step builds on the last.
 // The organizer drives judging: judges wait for the session to start and score the entry they're shown.
@@ -515,7 +516,8 @@ test.describe.serial("a full event", () => {
     // What it is and its report ID, as on the PDF; a fingerprint of its rows; then the rows.
     expect(text.startsWith("\uFEFFActivity,")).toBe(true);
     expect(text).toMatch(/Report ID,LS-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}/);
-    expect(text).toMatch(/Fingerprint \(SHA-256\),[0-9a-f]{64}/);
+    // Keyed by the server's secret, so only it can make one.
+    expect(text).toMatch(/Fingerprint \(SHA-256\),k1-[0-9a-f]{64}/);
     expect(text).toContain("Rank,No.,Entry,Ana Cruz,Ben Torres,Average");
 
     // Anyone holding it (an accounting firm verifying the results, say) can check it at the address on the results sheet:
@@ -536,6 +538,13 @@ test.describe.serial("a full event", () => {
     await check.getByLabel("Or its CSV").setInputFiles({ name: "changed.csv", mimeType: "text/csv", buffer: Buffer.from(text.replace("Agila", "Agila (edited)")) });
     await check.getByRole("button", { name: "Check", exact: true }).click();
     await expect(answer("alert")).toContainText("was changed after it was downloaded");
+    // One from before fingerprints were keyed (plain SHA-256 of its rows) is checked only against itself: anyone could
+    // have made it, so it's never matched against the results.
+    const rows = text.slice(text.indexOf("\r\n\r\n") + 4, -2);
+    const legacy = text.replace(/k1-[0-9a-f]{64}/, createHash("sha256").update(rows).digest("hex"));
+    await check.getByLabel("Or its CSV").setInputFiles({ name: "older.csv", mimeType: "text/csv", buffer: Buffer.from(legacy) });
+    await check.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(answer("alert")).toContainText("downloaded before fingerprints were signed");
     await expectAccessible(check);
     await check.close();
 
@@ -609,6 +618,7 @@ test.describe.serial("a full event", () => {
     await page.goto(`${adminPath}?tab=settings`);
     await page.getByRole("button", { name: "Delete activity" }).click();
     dialog = page.getByRole("dialog");
+    // A test site's own tool (deleting mid-session too), which asks for the name: a real site asks for the password.
     await dialog.getByRole("textbox").fill(NAME);
     await dialog.getByRole("button", { name: "Delete activity" }).click();
     await expect(page).toHaveURL(/\/admin$/);
@@ -623,7 +633,7 @@ test.describe.serial("a full event", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(organizer.name);
       await page.getByRole("button", { name: "Delete organizer" }).click();
       const dialog = page.getByRole("dialog");
-      await dialog.getByRole("textbox").fill(organizer.email);
+      await dialog.getByLabel("Your password").fill(ADMIN_PASSWORD);
       await dialog.getByRole("button", { name: "Delete organizer" }).click();
       await expect(page).toHaveURL(/\/admin\/organizers$/);
       await expect(page.getByRole("link", { name: organizer.name })).toHaveCount(0);

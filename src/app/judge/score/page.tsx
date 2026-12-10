@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { correctionView, correctionVoters, withoutValues } from "@/lib/corrections";
-import { getBoard, getCorrections, getJudgeNotes, getJudgeSeat, getOwnBreakdown, getOwnBreakdowns, getRoundSignatures, getSignatures } from "@/lib/data";
+import { getAdminBoard, getBoard, getCorrections, getJudgeNotes, getJudgeSeat, getOwnBreakdown, getOwnBreakdowns, getRoundSignatures, getSignatures } from "@/lib/data";
 import { deliberationGap } from "@/lib/deliberation";
 import { byCandidate, chairPicks, cutChair, cutPlan, onPanel, partsOf, programOrder, roundBoard, roundDeliberating, showingBoard, stillToScore, unitOf } from "@/lib/pageant";
 import { runningSegment, segmentPhase } from "@/lib/lifecycle";
@@ -255,13 +255,16 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
   // their board not confirmed yet. Who's tied, and the chair's picks so far: never anyone's scores or totals. Once the
   // organizer confirms it, the chair is told so, until judges are moved on to another sub-activity.
   const onScreenUnit = board.rounds.find((r) => r.id === activity.currentRoundId);
-  const chairsCuts =
-    activity.kind === "pageant" && activity.sessionState === "live" && gate.status === "approved" && context.judge.isChair
-      ? programOrder(board.rounds)
-          // Not on a database without migration 048, where the organizer breaks it on the desk.
-          .filter((r) => r.cutSize !== null && r.cutTies !== undefined && cutChair(board, r)?.id === context.judge.id)
-          .map((r) => ({ round: r, plan: cutPlan(board, r) }))
-      : [];
+  const chairing = activity.kind === "pageant" && activity.sessionState === "live" && gate.status === "approved" && context.judge.isChair;
+  // The cut as confirmCut sees it, deductions and all, so a tie they make is the chair's to break. Only who's tied
+  // reaches the screen (below), never a total or a deduction.
+  const cutBoard = chairing ? ((await getAdminBoard(context.activityId)) ?? board) : board;
+  const chairsCuts = chairing
+    ? programOrder(board.rounds)
+        // Not on a database without migration 048, where the organizer breaks it on the desk.
+        .filter((r) => r.cutSize !== null && r.cutTies !== undefined && cutChair(board, r)?.id === context.judge.id)
+        .map((r) => ({ round: r, plan: cutPlan(cutBoard, r) }))
+    : [];
   const tiedCut =
     chairsCuts.find(({ round, plan }) => round.cutEntryIds === null && plan.ready && plan.ties.length > 0) ??
     chairsCuts.find(

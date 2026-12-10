@@ -50,4 +50,12 @@ describe("an exported CSV, read back", () => {
   it("isn't one without its header", () => {
     expect(readExport(rows)).toBeNull();
   });
+
+  it("takes off any number of trailing line breaks at once, however long the run (a file anyone can send)", () => {
+    const flood = LINE.repeat(200_000) + "x";
+    const started = performance.now();
+    expect(readExport(LINE + LINE + flood)?.rows).toBe(flood);
+    expect(readExport(file(rows) + LINE.repeat(50))?.rows).toBe(rows);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
 });
