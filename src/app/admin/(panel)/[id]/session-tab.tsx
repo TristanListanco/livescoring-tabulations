@@ -585,19 +585,23 @@ export function SessionTab({
    * shown, in its display, with its scores as its settings let them through.
    */
   const heldBack = !activity.liveScoring && !activity.signedOffAt;
-  // As the live results show it: a rank only once every judge is in (see liveStandings).
-  const standing = entry && !heldBack ? liveStandings(rankEntries(entries, judges, scores, activity), judges.length).find((r) => r.entry.id === entry.id) : undefined;
+  // As the live results show it: a rank only once every judge is in (see liveStandings). An event in parts by its total
+  // over every part (see combinedBoard), not the part in hand.
+  const ranks = counted ?? { entries, judges, scores, activity };
+  const totalWord = eventParts(board).length ? "total" : "average";
+  const standing =
+    entry && !heldBack ? liveStandings(rankEntries(ranks.entries, ranks.judges, ranks.scores, ranks.activity), ranks.judges.length).find((r) => r.entry.id === entry.id) : undefined;
   const liveNow = heldBack
     ? "A tick for each score in; the scores show once the judges have signed"
     : !standing
       ? activity.showRank
-        ? `Every ${noun}, ranked by average`
+        ? `Every ${noun}, ranked by ${totalWord}`
         : `Every ${noun}, in running order`
       : standing.count === 0
         ? `${standing.entry.name}: no scores yet`
         : [
             activity.showRank && standing.rank ? `Rank ${standing.rank}` : null,
-            `${averageText(standing.average, activity)} average`,
+            `${averageText(standing.average, ranks.activity)} ${totalWord}`,
             standing.count < judges.length ? `${standing.count} of ${judges.length} judges` : null,
           ]
             .filter(Boolean)

@@ -9,7 +9,7 @@ import { pdfDrawnOn, renderJudgeSheetsPdf, renderNotesPdf, renderResultsPdf, ren
 import type { ReportOrganizer, StandingsSheet } from "./results-pdf";
 import { scoreProgress } from "./scoring";
 import { asSigned, signedOffOf } from "./withdrawn";
-import { combinedBoard, eventParts } from "./event-parts";
+import { combinedBoard, eventParts, partPoints } from "./event-parts";
 import { awardStandings } from "./awards";
 import { PRELIMINARY, type Activity, type Board, type Deduction, type Round, type Signatory } from "./types";
 
@@ -323,6 +323,8 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
         corrections: applied,
         details,
         awards,
+        // In parts, a column each, its points of its share, before the total.
+        parts: partPoints(board),
       });
     },
   };

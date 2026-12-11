@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ShowStatus } from "@/components/show-status";
 import { cutPlan, finalCutRound, judgingOrder, partsOf, programOrder, programProgress, roundBoard, roundLabel, roundPool, roundProgress, roundReleased, standings, type StandingRow } from "@/lib/pageant";
-import { combinedBoard, eventParts } from "@/lib/event-parts";
+import { combinedBoard, eventParts, partPoints } from "@/lib/event-parts";
 import { segmentLabel } from "@/lib/pageant-setup";
 import { formatBound, formatScore, isWithdrawn, judgeSheet, rankEntries, rowAverageText, scoreProgress, scoreText } from "@/lib/scoring";
 import { PRELIMINARY, type Board, type Round } from "@/lib/types";
@@ -64,6 +64,7 @@ export function TallyView({ board, viewer, until }: { board: Board; viewer: stri
   const { submitted, possible } = pageant ? programProgress(board) : scoreProgress(combinedBoard(board));
   // An event judged in parts: its totals over every part, then each part's scores (see combinedBoard).
   const parts = eventParts(board);
+  const results = partPoints(board);
   // Official once the judges have signed (which ends the session); a correction after that voids their signatures. A
   // pageant's once it has ended: by then every sub-activity that deliberates is signed off.
   const official = pageant ? activity.sessionState === "ended" : activity.signedOffAt !== null;
@@ -98,6 +99,15 @@ export function TallyView({ board, viewer, until }: { board: Board; viewer: stri
             <PageantTally board={board} official={official} />
           ) : parts.length ? (
             <div className="space-y-12">
+              {/* Each part's points of its share, then the total, as the results show them (see partPoints). */}
+              {results && (
+                <section aria-labelledby="results-heading">
+                  <h2 id="results-heading" className="title-sm">
+                    Results
+                  </h2>
+                  <StandingsTable weights={results.weights} rows={results.rows} places={activity.resultDecimals} label="Results by part" points />
+                </section>
+              )}
               <EntryTally board={combinedBoard(board)} official={official} noun="Entry" />
               {parts.map((part) => (
                 <section key={part.id} aria-label={part.name}>
@@ -230,9 +240,24 @@ const percent = (n: number) => `${formatBound(Math.round(n * 100) / 100)}%`;
  * Standings, as the cut dialog and the results PDFs rank them: each sub-activity counted (its average as a percentage
  * of its maximum, at its share), any deductions, and the total, with the cut's line when there is one.
  */
-function StandingsTable({ weights, rows, places, line, label }: { weights: { round: Round; weight: number }[]; rows: StandingRow[]; places: number; line?: number; label: string }) {
+function StandingsTable({
+  weights,
+  rows,
+  places,
+  line,
+  label,
+  points = false,
+}: {
+  weights: { round: Round; weight: number }[];
+  rows: StandingRow[];
+  places: number;
+  line?: number;
+  label: string;
+  /** An event's parts: each its points of its share (see partPoints), and a total out of 100, rather than percentages. */
+  points?: boolean;
+}) {
   const deducting = rows.some((r) => r.hasDeduction);
-  const pct = (v: number | null | undefined) => (v === null || v === undefined ? empty : `${v.toFixed(places)}%`);
+  const pct = (v: number | null | undefined) => (v === null || v === undefined ? empty : `${v.toFixed(places)}${points ? "" : "%"}`);
   return (
     <div tabIndex={0} role="region" aria-label={label} className="mt-3 overflow-x-auto">
       <table className="w-full min-w-[36rem] text-left">
@@ -240,7 +265,7 @@ function StandingsTable({ weights, rows, places, line, label }: { weights: { rou
           <tr>
             <th className="py-2 pr-3 font-semibold">Rank</th>
             <th className="px-3 py-2 font-semibold">No.</th>
-            <th className="px-3 py-2 font-semibold">Candidate</th>
+            <th className="px-3 py-2 font-semibold">{points ? "Entry" : "Candidate"}</th>
             {weights.map((w) => (
               <th key={w.round.id} className="px-3 py-2 text-right font-semibold">
                 {w.round.name} <span className="font-normal">{percent(w.weight)}</span>
@@ -258,7 +283,7 @@ function StandingsTable({ weights, rows, places, line, label }: { weights: { rou
               <td className="px-3 py-2.5 font-semibold">{row.entry.name}</td>
               {weights.map((w) => (
                 <td key={w.round.id} className="px-3 py-2.5 text-right">
-                  {pct(row.parts.get(w.round.id))}
+                  {pct((points ? row.points : row.parts).get(w.round.id))}
                 </td>
               ))}
               {deducting && <td className="px-3 py-2.5 text-right">{row.hasDeduction ? `−${row.deducted.toFixed(places)}` : empty}</td>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combinedBoard, eventParts, hasEventParts, partsContainer } from "./event-parts";
+import { combinedBoard, eventParts, hasEventParts, partPoints, partsContainer } from "./event-parts";
 import { ledScene, wallBoard } from "./led";
 import { partWeights, standingsBy } from "./pageant";
 import { rankEntries } from "./scoring";
@@ -66,6 +66,59 @@ describe("an event judged in parts", () => {
   it("marks a judge as having scored, while scores are held, once every part is in", () => {
     const held = { ...board([]), scored: [{ entryId: "A", judgeId: "j1", roundId: "presentation" }, { entryId: "A", judgeId: "j1", roundId: "other" }, { entryId: "B", judgeId: "j1", roundId: "other" }] };
     expect(combinedBoard(held).scored).toEqual([{ entryId: "A", judgeId: "j1", roundId: null }]);
+  });
+});
+
+describe("an event judged in three parts, each scored its own way", () => {
+  // A counts for 60, by criteria out of 100; B and C for 20 each, simple from 1 to 10.
+  const a = roundFixture({
+    id: "a",
+    segment: "preliminary",
+    parentId: "parts",
+    weight: 60,
+    scoringMode: "criteria",
+    min: 0,
+    max: 100,
+    criteria: [
+      { id: "content", name: "Content", max: 60 },
+      { id: "delivery", name: "Delivery", max: 40 },
+    ],
+  });
+  const b = roundFixture({ id: "b", segment: "preliminary", parentId: "parts", weight: 20, position: 1 });
+  const c = roundFixture({ id: "c", segment: "preliminary", parentId: "parts", weight: 20, position: 2 });
+  const three = (scores: Score[]): Board => ({ ...board(scores), judges: [judge("j1"), judge("j2"), judge("j3")], rounds: [container, a, b, c] });
+  const scores = [
+    ...[["j1", 80, 8, 7], ["j2", 90, 9, 10]].flatMap(([j, x, y, z]) => [score("A", j as string, "a", x as number), score("A", j as string, "b", y as number), score("A", j as string, "c", z as number)]),
+    ...[["j1", 77, 7, 9], ["j2", 78, 8, 9]].flatMap(([j, x, y, z]) => [score("B", j as string, "a", x as number), score("B", j as string, "b", y as number), score("B", j as string, "c", z as number)]),
+    // j3 has scored A on its first part only: counted in neither its parts nor its total yet.
+    score("A", "j3", "a", 100),
+  ];
+
+  it("shows each part's points of its share, adding up to the total over every part", () => {
+    const { weights, rows } = partPoints(three(scores))!;
+    expect(weights.map((w) => [w.round.id, w.weight])).toEqual([
+      ["a", 60],
+      ["b", 20],
+      ["c", 20],
+    ]);
+    const points = (id: string) => [...rows.find((r) => r.entry.id === id)!.points.values()];
+    // A: 60 × 85% = 51, 20 × 85% = 17, 20 × 85% = 17. B: 60 × 77.5% = 46.5, 20 × 75% = 15, 20 × 90% = 18.
+    expect(points("A")).toEqual([51, 17, 17]);
+    expect(points("B")).toEqual([46.5, 15, 18]);
+    expect(rows.map((r) => [r.entry.id, r.total])).toEqual([
+      ["A", 85],
+      ["B", 79.5],
+    ]);
+    // The ranking's own totals, over each judge's total, agree.
+    const combined = combinedBoard(three(scores));
+    expect(rankEntries(combined.entries, combined.judges, combined.scores, combined.activity).map((r) => [r.entry.id, r.average])).toEqual([
+      ["A", 85],
+      ["B", 79.5],
+    ]);
+  });
+
+  it("is nothing for an event judged as a whole", () => {
+    expect(partPoints({ ...board([]), rounds: [] })).toBeNull();
   });
 });
 
