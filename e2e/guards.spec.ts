@@ -39,6 +39,28 @@ test("an unknown judge code is rejected", async ({ page }) => {
   await expect(page.getByRole("alert").filter({ hasText: "doesn't match any judge" })).toBeVisible();
 });
 
+test("a form that won't send says why in the app's own tip, not the browser's bubble", async ({ page }) => {
+  const tip = page.locator("#field-tip");
+  await page.goto("/admin/login");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const email = page.getByLabel("Email");
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText(await email.evaluate((el: HTMLInputElement) => el.validationMessage));
+  await expect(tip).not.toHaveClass(/field-tip-light/);
+  await expect(email).toBeFocused();
+  await expect(email).toHaveAttribute("aria-describedby", "field-tip");
+  await email.fill("someone@example.com");
+  await expect(tip).toHaveCount(0);
+  await expect(email).not.toHaveAttribute("aria-describedby");
+
+  // On the navy sign-in, the tip is light; the form still doesn't send.
+  await page.goto("/judge");
+  await page.getByRole("button", { name: "Start judging" }).click();
+  await expect(tip).toHaveClass(/field-tip-light/);
+  await expect(page.getByLabel("Judge code")).toBeFocused();
+  await expect(page).toHaveURL(/\/judge$/);
+});
+
 test("unknown results and LED links show the not-found page", async ({ page }) => {
   for (const path of ["/live/doesnotexist", "/led/doesnotexist"]) {
     await page.goto(path);

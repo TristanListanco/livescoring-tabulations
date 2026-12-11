@@ -61,8 +61,8 @@ export function SignedInDevices({ sessions }: { sessions: AdminSessionInfo[] }) 
       </ul>
       <div className="mt-4 flex flex-wrap items-center gap-4">
         {others.length > 1 && (
-          <button type="button" className="btn btn-danger-quiet" disabled={pending} onClick={() => signOut(null)}>
-            Sign out of every other device
+          <button type="button" className="btn btn-danger-quiet min-w-0" disabled={pending} onClick={() => signOut(null)}>
+            <span className="truncate">Sign out of every other device</span>
           </button>
         )}
         <FormMessage state={result} />

@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { devices, expect, test, type Page } from "@playwright/test";
-import { expectAccessible, openJudgeLink, showJudgeBar, signInAsSuperAdmin, supabaseAdmin, tapScore } from "./helpers";
+import { expectAccessible, lacksMigration051, openJudgeLink, showJudgeBar, signInAsSuperAdmin, supabaseAdmin, tapScore } from "./helpers";
 
 // An event without live scoring can let judges score at their own pace (migration 034): each picks any entry, in any
 // order, without waiting for the organizer or the chair to show it. The chair still starts the deliberation once every
@@ -91,17 +91,18 @@ test.describe.serial("judges at their own pace", () => {
     await anaPhone.getByRole("dialog").getByRole("button", { name: /Kidlat/ }).click();
     await score(anaPhone, "Kidlat", "9");
 
-    // She comes back to Agila to correct it, while judging is still open.
+    // She comes back to Agila, while judging is still open.
     await showJudgeBar(anaPhone);
     await anaPhone.getByRole("button", { name: /Show your scores/ }).click();
     await anaPhone.getByRole("dialog").getByRole("button", { name: /Agila/ }).click();
-    await anaPhone.getByRole("button", { name: "Correct this score" }).click();
-    await tapScore(anaPhone, "8.5");
-    await anaPhone.getByRole("button", { name: "Review correction" }).click();
-    const fix = anaPhone.getByRole("dialog", { name: "Change your score for Agila?" });
-    await fix.getByLabel("Why does it need correcting?").fill("Typed 8 for 8.5.");
-    await fix.getByRole("button", { name: "Change score" }).click();
-    await expect(anaPhone.getByText("Corrected from 8.00.")).toBeVisible(REALTIME);
+    // Before the deliberation she changes it with no reason asked (once the database has migration 051).
+    if (!(await lacksMigration051())) {
+      await anaPhone.getByRole("button", { name: "Change this score" }).click();
+      await tapScore(anaPhone, "8.5");
+      await anaPhone.getByRole("button", { name: "Review change" }).click();
+      await anaPhone.getByRole("dialog", { name: "Change your score for Agila?" }).getByRole("button", { name: "Change score" }).click();
+      await expect(anaPhone.getByText("Your score for Agila is changed.")).toBeVisible(REALTIME);
+    }
     await anaPhone.getByRole("button", { name: "Next: Bagwis" }).click();
     await score(anaPhone, "Bagwis", "7");
     await expect(anaPhone.getByRole("heading", { level: 1 })).toHaveText("You've scored every entry");

@@ -43,7 +43,6 @@ function opened(data: unknown) {
       decimals: data === undefined || data === null ? false : (d.chosen as { decimals?: unknown } | undefined)?.decimals !== false,
     },
     judgesSeeRanking: d.judgesSeeRanking === true,
-    correctionReasons: d.correctionReasons === true,
     independentScoring: d.independentScoring === true,
     location: typeof d.location === "string" ? d.location : "",
     // Seconds per entry, as typed; blank for no timer.
@@ -105,7 +104,6 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
   const [liveScoring, setLiveScoring] = useState<boolean | null>(start.liveScoring);
   const [chosen, setChosen] = useState(start.chosen);
   const [judgesSeeRanking, setJudgesSeeRanking] = useState(start.judgesSeeRanking);
-  const [correctionReasons, setCorrectionReasons] = useState(start.correctionReasons);
   const [independentScoring, setIndependentScoring] = useState(start.independentScoring);
   const [inParts, setInParts] = useState(start.inParts);
   const [parts, setParts] = useState<PartDraft[]>(start.parts);
@@ -169,7 +167,6 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
       liveScoring,
       chosen,
       judgesSeeRanking,
-      correctionReasons,
       independentScoring,
       inParts,
       parts,
@@ -188,7 +185,6 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
       liveScoring,
       chosen,
       judgesSeeRanking,
-      correctionReasons,
       independentScoring,
       inParts,
       parts,
@@ -388,16 +384,6 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
                 className="size-5 shrink-0 accent-regal"
               />
               <span>Judges see the overall ranking while they deliberate</span>
-            </label>
-            <input type="hidden" name="correction_reasons" value={correctionReasons ? "on" : "off"} />
-            <label className="mt-3 flex max-w-xl items-center gap-3">
-              <input
-                type="checkbox"
-                checked={correctionReasons}
-                onChange={(e) => setCorrectionReasons(e.target.checked)}
-                className="size-5 shrink-0 accent-regal"
-              />
-              <span>Judges pick a reason from a list when they correct a score</span>
             </label>
           </div>
         )}

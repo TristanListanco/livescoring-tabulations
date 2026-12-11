@@ -162,6 +162,29 @@ export function supabaseAdmin() {
   return url && key ? { url, headers: { apikey: key, Authorization: `Bearer ${key}` } } : null;
 }
 
+/**
+ * Whether this database lacks migration 051, which lets a judge change a score before the deliberation: CI's (built
+ * from schema.sql) has it; the testing project gets it once merged. It tries on a throwaway event.
+ * shortcut: drop this and its callers' other path once every database has 051.
+ */
+export async function lacksMigration051() {
+  const api = supabaseAdmin()!;
+  const send = (path: string, body: unknown, method = "POST") =>
+    fetch(`${api.url}/rest/v1/${path}`, { method, headers: { ...api.headers, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(body) });
+  const [activity, judge, entry] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  try {
+    await send("activities", { id: activity, name: "E2E 051 probe", public_id: crypto.randomUUID().slice(0, 10), min_score: 1, max_score: 10, decimals: 0, live_scoring: false });
+    await send("judges", { id: judge, activity_id: activity, name: "Probe", position: 0 });
+    await send("entries", { id: entry, activity_id: activity, name: "Probe", position: 0 });
+    await send(`activities?id=eq.${activity}`, { session_state: "live", current_entry_id: entry }, "PATCH");
+    const scored = await send("scores", { activity_id: activity, judge_id: judge, entry_id: entry, value: 5 });
+    if (!scored.ok) throw new Error(`The 051 probe couldn't score: ${await scored.text()}`);
+    return !(await send(`scores?judge_id=eq.${judge}`, { value: 6 }, "PATCH")).ok;
+  } finally {
+    await fetch(`${api.url}/rest/v1/activities?id=eq.${activity}`, { method: "DELETE", headers: api.headers });
+  }
+}
+
 /** Remove a test activity straight from the database, in case a test failed before deleting it. */
 export async function deleteActivityNamed(name: string) {
   const api = supabaseAdmin();
@@ -181,6 +204,25 @@ export async function deleteDraftsNamed(name: string) {
   const api = supabaseAdmin();
   if (!api) return;
   await fetch(`${api.url}/rest/v1/activity_drafts?name=eq.${encodeURIComponent(name)}`, { method: "DELETE", headers: api.headers });
+}
+
+/**
+ * Nothing on the page as it stands scrolls sideways on a phone zoomed in (320px wide, as a 430px iPhone at 135%): a page
+ * wider than the screen opens zoomed out on iOS, to be pinched back. The window comes back to its size after.
+ */
+export async function expectNoSideScroll(page: Page, width = 320) {
+  const was = page.viewportSize();
+  await page.setViewportSize({ width, height: was?.height ?? 800 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  if (was) await page.setViewportSize(was);
+}
+
+/** A deliberated event's live results page, as a path: its desk doesn't link it, so it's read from the database. */
+export async function livePathOf(activityId: string): Promise<string> {
+  const api = supabaseAdmin();
+  if (!api) throw new Error("The e2e tests need NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY.");
+  const rows = (await (await fetch(`${api.url}/rest/v1/activities?id=eq.${activityId}&select=public_id`, { headers: api.headers })).json()) as { public_id: string }[];
+  return `/live/${rows[0].public_id}`;
 }
 
 /** The address behind the Session tab's live results link, as a path. */

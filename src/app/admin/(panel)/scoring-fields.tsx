@@ -306,9 +306,12 @@ export function ScoringEditor({
                   set({ decimals: o.value });
                 }}
               />
-              {/* Each choice keeps its words together: a narrow form wraps whole choices, not "3 decimal / places". */}
-              <span className="font-semibold whitespace-nowrap">{o.label}</span>
-              <span className="tabular text-sm whitespace-nowrap opacity-75">e.g. {o.example}</span>
+              {/* Each choice keeps its words together: a narrow form wraps whole choices, not "3 decimal / places", and
+                  narrower still, the example drops under its name rather than run off the screen. */}
+              <span className="flex flex-wrap items-baseline gap-x-2.5">
+                <span className="font-semibold whitespace-nowrap">{o.label}</span>
+                <span className="tabular text-sm whitespace-nowrap opacity-75">e.g. {o.example}</span>
+              </span>
             </label>
           ))}
         </div>

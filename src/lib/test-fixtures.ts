@@ -27,7 +27,6 @@ export function activityFixture(overrides: Partial<Activity> = {}): Activity {
     criteriaDisplay: "percent",
     liveScoring: true,
     judgesSeeRanking: false,
-    correctionReasons: false,
     independentScoring: false,
     location: null,
     timerSeconds: null,

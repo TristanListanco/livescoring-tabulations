@@ -7,9 +7,9 @@ import { awaitingSignoff, cutChair, cutPlan, finalCutRound, judgesForRounds, par
 // Drawn on a worker thread, so a big PDF doesn't hold up other requests to this server (see pdf.ts).
 import { pdfDrawnOn, renderJudgeSheetsPdf, renderNotesPdf, renderResultsPdf, renderStandingsPdf } from "./pdf";
 import type { ReportOrganizer, StandingsSheet } from "./results-pdf";
-import { scoreProgress } from "./scoring";
+import { formatBound, scoreProgress } from "./scoring";
 import { asSigned, signedOffOf } from "./withdrawn";
-import { combinedBoard, eventParts, partPoints } from "./event-parts";
+import { combinedBoard, eventParts, judgeTotals, partPoints } from "./event-parts";
 import { awardStandings } from "./awards";
 import { PRELIMINARY, type Activity, type Board, type Deduction, type Round, type Signatory } from "./types";
 
@@ -297,7 +297,14 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
             timeZone,
             reportId: id,
             ...people,
-            parts: parts.map((p) => ({ board: roundBoard(full, p), part: p.name, corrections: appliedTo(board, corrections, p.id) ?? [], signatures })),
+            // Each part's sheet says its share; then each judge's totals over every part.
+            parts: parts.map((p) => ({
+              board: roundBoard(full, p),
+              part: `${p.name} (${formatBound(Math.round(p.weight * 100) / 100)}%)`,
+              corrections: appliedTo(board, corrections, p.id) ?? [],
+              signatures,
+            })),
+            totals: judgeTotals(board),
           });
         }
         return renderJudgeSheetsPdf(full, { timeZone, reportId: id, ...people, signatures, corrections: applied ?? [] });

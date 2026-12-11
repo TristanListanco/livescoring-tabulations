@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { combinedBoard, eventParts, hasEventParts, partPoints, partsContainer } from "./event-parts";
+import { combinedBoard, eventParts, hasEventParts, partPoints, judgeTotals, partProgress, partsAddUp, partsContainer } from "./event-parts";
 import { ledScene, wallBoard } from "./led";
 import { partWeights, standingsBy } from "./pageant";
-import { rankEntries } from "./scoring";
+import { rankEntries, withheldScores } from "./scoring";
 import { activityFixture, roundFixture } from "./test-fixtures";
 import type { Board, Score } from "./types";
 
@@ -115,6 +115,57 @@ describe("an event judged in three parts, each scored its own way", () => {
       ["A", 85],
       ["B", 79.5],
     ]);
+  });
+
+  it("fills in an entry's parts as they're scored, with no total or rank until a judge has scored it on every part", () => {
+    // B scored on its first part only, by j1 and j2: 60 × 77.5% = 46.5, the others still empty.
+    const firstPart = scores.filter((s) => s.entryId === "A" || s.roundId === "a");
+    const { rows } = partPoints(three(firstPart))!;
+    const b = rows.find((r) => r.entry.id === "B")!;
+    expect([...b.points.values()]).toEqual([46.5, null, null]);
+    expect([b.total, b.rank]).toEqual([null, null]);
+    // A has totals from j1 and j2, so its parts count them alone, not j3's first part.
+    expect([...rows.find((r) => r.entry.id === "A")!.points.values()]).toEqual([51, 17, 17]);
+  });
+
+  it("gives each judge's own points on each part and their total, in running order, for their score sheets", () => {
+    const { weights, byJudge } = judgeTotals(three(scores))!;
+    expect(weights.map((w) => w.round.id)).toEqual(["a", "b", "c"]);
+    const of = (j: string) => byJudge.get(j)!.map((r) => [r.entry.id, [...r.points.values()], r.total]);
+    // j1: A 60 × 80% = 48, 20 × 80% = 16, 20 × 70% = 14 (78); B 46.2, 14 and 18 (78.2).
+    expect(of("j1")).toEqual([
+      ["A", [48, 16, 14], 78],
+      ["B", [46.2, 14, 18], 78.2],
+    ]);
+    // j3 scored A on its first part only: that part's points, and no total.
+    expect(of("j3")).toEqual([
+      ["A", [60, null, null], null],
+      ["B", [null, null, null], null],
+    ]);
+    // Each judge's total is their column in the results.
+    const combined = combinedBoard(three(scores));
+    expect(combined.scores.find((s) => s.entryId === "B" && s.judgeId === "j1")!.value).toBe(78.2);
+  });
+
+  it("ranks and totals as the results do, in their order", () => {
+    const { rows } = partPoints(three(scores))!;
+    const combined = combinedBoard(three(scores));
+    const ranked = rankEntries(combined.entries, combined.judges, combined.scores, combined.activity);
+    expect(rows.map((r) => [r.entry.id, r.total, r.rank])).toEqual(ranked.map((r) => [r.entry.id, r.average, r.rank]));
+  });
+
+  it("knows when a row's parts, each rounded on its own, don't add up to its total as shown", () => {
+    const { rows } = partPoints(three(scores))!;
+    expect(partsAddUp(rows, 2)).toBe(true);
+    const off = { ...rows[0], points: new Map([["a", 52], ["b", 17], ["c", 17]]) };
+    expect(partsAddUp([off, rows[1]], 0)).toBe(false);
+  });
+
+  it("counts each part's score as it comes in, held back or not", () => {
+    // 3 judges × 2 entries × 3 parts; j1 and j2 have scored everything, j3 one part.
+    expect(partProgress(three(scores))).toEqual({ submitted: 13, possible: 18 });
+    expect(partProgress(withheldScores(three(scores)))).toEqual({ submitted: 13, possible: 18 });
+    expect(partProgress({ ...board([]), rounds: [] })).toBeNull();
   });
 
   it("is nothing for an event judged as a whole", () => {

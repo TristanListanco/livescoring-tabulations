@@ -31,11 +31,13 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
   // At their own pace, a judge can open any entry they've scored: the points and corrections behind each come along.
   // An event's, read with the rest; a pageant sub-activity's is known once the sub-activity is (below).
   const eventOwnPace = found.activity.kind === "event" && atOwnPace(found.activity) && found.activity.sessionState === "live";
+  // Before its deliberation, an event without live scoring lets a judge open any entry they've scored to score it again.
+  const eventRescore = found.activity.kind === "event" && !found.activity.liveScoring && found.activity.sessionState === "live";
   const [board, allCorrections, givenOnScreen, breakdowns, signatures, assistance] = await Promise.all([
     getBoard(context.activityId),
     getCorrections(context.activityId),
     onScreen ? getOwnBreakdown(context.judge.id, onScreen, found.activity.currentRoundId) : null,
-    (deliberating || eventOwnPace) && found.activity.scoringMode === "criteria" ? getOwnBreakdowns(context.judge.id) : {},
+    (deliberating || eventOwnPace || eventRescore) && found.activity.scoringMode === "criteria" ? getOwnBreakdowns(context.judge.id) : {},
     deliberating ? getSignatures(context.activityId) : null,
     getJudgeAssistance(context.judge.id),
   ]);
@@ -83,7 +85,10 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
   const underReview = round && !offPanel && gate.status === "approved" && roundDeliberating(round) ? round : null;
   // At their own pace (an event, or the sub-activity on screens: see showingBoard), any of its entries to open.
   const ownPace = atOwnPace(showing.activity) && showing.activity.sessionState === "live" && !offPanel;
-  const paced = round && ownPace && gate.status === "approved" ? round : null;
+  // Any entry this judge has scored opens again: at their own pace, or (an event in parts) to score it again in the part
+  // in hand before the deliberation.
+  const reopens = ownPace || (eventRescore && !offPanel);
+  const paced = round && reopens && gate.status === "approved" ? round : null;
   const [roundSigned, roundBreakdowns] = underReview
     ? await Promise.all([getRoundSignatures(underReview.id), underReview.scoringMode === "criteria" ? getOwnBreakdowns(context.judge.id, underReview.id) : {}])
     : paced?.scoringMode === "criteria"
@@ -137,8 +142,8 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
               .filter((c) => c.judgeId === context.judge.id && c.entryId === board.activity.currentEntryId && c.roundId === (round?.id ?? null) && c.status !== "withdrawn")
               .map((c) => correctionView(board, c))
               .at(-1) ?? null,
-          // At their own pace, their latest correction on each entry, for whichever they open.
-          mineByEntry: ownPace
+          // At their own pace, or before the deliberation, their latest correction on each entry, for whichever they open.
+          mineByEntry: reopens
             ? Object.fromEntries(
                 allCorrections
                   .filter((c) => c.judgeId === context.judge.id && c.roundId === (round?.id ?? null) && c.status !== "withdrawn")
@@ -337,7 +342,7 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
         offPanel={offPanel}
         segmentFresh={segmentFresh}
         assistance={assistance}
-        ownBreakdowns={ownPace ? ((round ? roundBreakdowns : breakdowns) ?? {}) : null}
+        ownBreakdowns={reopens ? ((round ? roundBreakdowns : breakdowns) ?? {}) : null}
         parts={parts}
         reviewParts={reviewPart ? { list: reviewParts.map((p) => ({ id: p.id, name: p.name })), current: reviewPart.id } : null}
         cutTie={cutTie}

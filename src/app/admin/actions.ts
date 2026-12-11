@@ -1069,7 +1069,6 @@ async function createFromForm(formData: FormData): Promise<ActionResult | Create
     if (formData.get("live_scoring") !== "on") {
       columns.live_scoring = false;
       if (formData.get("judges_see_ranking") === "on") columns.judges_see_ranking = true;
-      if (formData.get("correction_reasons") === "on") columns.correction_reasons = true;
       if (formData.get("independent_scoring") === "on") columns.independent_scoring = true;
     }
   }
@@ -1171,7 +1170,7 @@ async function createFromForm(formData: FormData): Promise<ActionResult | Create
       // Before migration 021: no live_scoring column, and three decimal places break the old check.
       if (error && /live_scoring|activities_decimals_check/.test(error.message)) return needsMigration(DELIBERATION_HINT);
       if (error && /judges_see_ranking/.test(error.message)) return needsMigration(OPTIONS_HINT);
-      if (error && /correction_reasons|entry_fields/.test(error.message)) return needsMigration(REASONS_HINT);
+      if (error && /entry_fields/.test(error.message)) return needsMigration(REASONS_HINT);
       if (error && /independent_scoring/.test(error.message)) return needsMigration(OWN_PACE_HINT);
       if (error && /location/.test(error.message)) return needsMigration(LOCATION_HINT);
       if (error && /timer_seconds/.test(error.message)) return needsMigration(TIMER_HINT);
@@ -1405,20 +1404,17 @@ const REASONS_HINT = "This needs a database update. Run supabase/migrations/033_
  * - judgesSeeRanking: in the deliberation, judges see each entry's rank and average (an event without live scoring),
  *   until the session ends;
  * - privacyScreen: judges' phones and tablets hide the screen when tilted off axis while judging, until it's archived;
- * - correctionReasons: a judge correcting their own score picks the reason from a list (an event without live scoring),
- *   until the session ends;
  * - independentScoring: judges score at their own pace, in any order (an event without live scoring), until the
  *   session starts.
  */
 export const setActivityOption = traced("setActivityOption", async function setActivityOption(
   activityId: string,
-  option: "judgesSeeRanking" | "privacyScreen" | "correctionReasons" | "independentScoring",
+  option: "judgesSeeRanking" | "privacyScreen" | "independentScoring",
   on: boolean,
 ): Promise<ActionResult> {
   const columns = {
     judgesSeeRanking: "judges_see_ranking",
     privacyScreen: "privacy_screen",
-    correctionReasons: "correction_reasons",
     independentScoring: "independent_scoring",
   } as const;
   if (typeof on !== "boolean" || !Object.hasOwn(columns, option)) return err("Choose on or off.");
@@ -1437,11 +1433,10 @@ export const setActivityOption = traced("setActivityOption", async function setA
   }
   const column = columns[option];
   const { error } = await db().from("activities").update({ [column]: on }).eq("id", activityId);
-  const hint = option === "correctionReasons" ? REASONS_HINT : option === "independentScoring" ? OWN_PACE_HINT : OPTIONS_HINT;
+  const hint = option === "independentScoring" ? OWN_PACE_HINT : OPTIONS_HINT;
   if (error) return new RegExp(column).test(error.message) ? needsMigration(hint) : dbErr(error);
   changed();
   if (option === "judgesSeeRanking") return ok(on ? "Judges see the ranking while they deliberate." : "Judges see only their own scores while they deliberate.");
-  if (option === "correctionReasons") return ok(on ? "Judges pick a reason from a list." : "Judges type their reason.");
   if (option === "independentScoring") return ok(on ? "Judges score at their own pace." : "Judges score the entry on screen.");
   return ok(on ? "The privacy screen is on." : "The privacy screen is off.");
 });

@@ -4,10 +4,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ShowStatus } from "@/components/show-status";
 import { cutPlan, finalCutRound, judgingOrder, partsOf, programOrder, programProgress, roundBoard, roundLabel, roundPool, roundProgress, roundReleased, standings, type StandingRow } from "@/lib/pageant";
-import { combinedBoard, eventParts, partPoints } from "@/lib/event-parts";
+import { combinedBoard, eventParts, PARTS_ROUNDING_NOTE, partPoints } from "@/lib/event-parts";
 import { segmentLabel } from "@/lib/pageant-setup";
 import { formatBound, formatScore, isWithdrawn, judgeSheet, rankEntries, rowAverageText, scoreProgress, scoreText } from "@/lib/scoring";
 import { PRELIMINARY, type Board, type Round } from "@/lib/types";
+import type { JudgeNote } from "@/lib/data";
 import { JUDGING_OVER, useLiveRefresh } from "@/lib/use-live-refresh";
 
 const lockFormat = new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" });
@@ -49,7 +50,7 @@ function watermark(text: string): string {
  * out of view, and it carries the viewer's name and the time. A browser can't stop a screenshot outright; the watermark
  * makes one traceable. It locks itself when the unlock runs out.
  */
-export function TallyView({ board, viewer, until }: { board: Board; viewer: string; until: number }) {
+export function TallyView({ board, notes = null, viewer, until }: { board: Board; notes?: JudgeNote[] | null; viewer: string; until: number }) {
   const router = useRouter();
   const status = useLiveRefresh(board.activity.id, board.activity.sessionState === "ended" ? JUDGING_OVER : {});
   const hidden = useSyncExternalStore(onVisibility, isHidden, () => false);
@@ -106,6 +107,7 @@ export function TallyView({ board, viewer, until }: { board: Board; viewer: stri
                     Results
                   </h2>
                   <StandingsTable weights={results.weights} rows={results.rows} places={activity.resultDecimals} label="Results by part" points />
+                  <p className="hint mt-2 text-sm">{PARTS_ROUNDING_NOTE}</p>
                 </section>
               )}
               <EntryTally board={combinedBoard(board)} official={official} noun="Entry" />
@@ -121,6 +123,7 @@ export function TallyView({ board, viewer, until }: { board: Board; viewer: stri
           ) : (
             <EntryTally board={board} official={official} noun="Entry" />
           )}
+          {notes && notes.length > 0 && <NotesTally board={board} notes={notes} />}
 
           <div
             aria-hidden
@@ -134,6 +137,47 @@ export function TallyView({ board, viewer, until }: { board: Board; viewer: stri
 }
 
 const empty = <span className="text-prussian/40">—</span>;
+
+/**
+ * The judges' notes on each entry, in running order, each judge's as they last saved it: for the organizer alone, during
+ * the show as after it (the results don't print them; the notes PDF does).
+ */
+function NotesTally({ board, notes }: { board: Board; notes: JudgeNote[] }) {
+  const entries = [...board.entries].sort((a, b) => a.position - b.position).map((entry, i) => ({ entry, number: entry.number ?? i + 1 }));
+  const judges = [...board.judges].sort((a, b) => a.position - b.position);
+  const noted = entries.flatMap(({ entry, number }) => {
+    const mine = judges.flatMap((judge) => {
+      const note = notes.find((n) => n.entryId === entry.id && n.judgeId === judge.id);
+      return note ? [{ judge, body: note.body }] : [];
+    });
+    return mine.length ? [{ entry, number, mine }] : [];
+  });
+  return (
+    <section aria-labelledby="tally-notes" className="mt-12">
+      <h2 id="tally-notes" className="title-sm">
+        Judges&apos; notes
+      </h2>
+      <p className="hint mt-1 text-sm">What each judge noted, as they last saved it. For you alone: the results don&apos;t print them.</p>
+      <div className="mt-4 space-y-3">
+        {noted.map(({ entry, number, mine }) => (
+          <article key={entry.id} aria-label={entry.name} className="card px-5 py-4">
+            <h3 className="font-semibold">
+              <span className="tabular font-normal text-prussian/70">No. {number}</span> {entry.name}
+            </h3>
+            <dl className="mt-2 space-y-2">
+              {mine.map(({ judge, body }) => (
+                <div key={judge.id}>
+                  <dt className="text-sm font-semibold text-prussian/70">{judge.name}</dt>
+                  <dd className="break-words whitespace-pre-wrap">{body}</dd>
+                </div>
+              ))}
+            </dl>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 /**
  * Every score on a board, by entry (each judge's score, the average so far, how many are in), and for criteria scoring

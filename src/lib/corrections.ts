@@ -38,8 +38,8 @@ export type Correction = {
 export const MAX_CORRECTION_REASON = 300;
 
 /**
- * Why a judge corrects their own score, when the organizer has them pick from a list (correctionReasons): the usual
- * reasons, then Other, where they type it. What they pick is kept as the reason, word for word.
+ * Why a judge corrects their own score in the deliberation, picked from a list: the usual reasons, then Other, where
+ * they type it. What they pick is kept as the reason, word for word.
  */
 export const CORRECTION_REASONS = [
   "I typed the wrong number.",

@@ -49,7 +49,6 @@ export type ActivityRow = {
   /** Migration 032. */
   judges_see_ranking?: boolean;
   /** Migration 033. */
-  correction_reasons?: boolean;
   /** Migration 034. */
   independent_scoring?: boolean;
   /** Migration 035. */
@@ -189,7 +188,6 @@ export function toActivity(row: ActivityRow): Activity {
     // Pageants always score live; databases without migration 021 do too.
     liveScoring: row.kind === "pageant" ? true : (row.live_scoring ?? true),
     judgesSeeRanking: row.judges_see_ranking ?? false,
-    correctionReasons: row.correction_reasons ?? false,
     independentScoring: row.independent_scoring ?? false,
     location: row.location ?? null,
     timerSeconds: row.kind === "pageant" ? null : (row.timer_seconds ?? null),

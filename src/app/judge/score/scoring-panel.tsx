@@ -22,7 +22,7 @@ import { cleanSignature } from "@/lib/deliberation";
 import type { ActionResult, Activity, Criterion, Entry, Judge, JudgeSignature } from "@/lib/types";
 import { useDeviceSetting } from "@/lib/use-device-setting";
 import { useLiveRefresh } from "@/lib/use-live-refresh";
-import { leavePortal, moveToEntry, requestApproval, requestCorrection, signOff, startDeliberation, submitScore, voteOnCorrection, withdrawCorrection } from "../actions";
+import { leavePortal, moveToEntry, requestApproval, requestCorrection, rescore, signOff, startDeliberation, submitScore, voteOnCorrection, withdrawCorrection } from "../actions";
 import { ordinal } from "@/lib/ties";
 import { NotesBeside, NotesInline, useWideScreen, type NoteStore } from "./entry-notes";
 import { PrivacyScreen } from "./privacy-screen";
@@ -381,8 +381,16 @@ export function ScoringPanel({
   const [chosen, setChosen] = useState<string | null>(null);
   const nextUnscored = entries.find((e) => !scores.has(e.id)) ?? null;
   const pick = chosen && entries.some((e) => e.id === chosen) ? chosen : (nextUnscored?.id ?? null);
+  // Before its deliberation, an event without live scoring lets a judge score again any entry they've scored, with no
+  // reason asked (see rescore). Not at their own pace, they open one from their scores (`reopened`) and come back after.
+  const rescoring = !pageant && !activity.liveScoring && activity.sessionState === "live" && gate.status === "approved" && !offPanel;
+  const [reopened, setReopened] = useState<string | null>(null);
+  const reopenedId = rescoring && !ownPace && reopened && reopened !== activity.currentEntryId && scores.has(reopened) ? reopened : null;
+  const reopen = (entryId: string) => setReopened(entryId === activity.currentEntryId ? null : entryId);
   // Off the panel of the sub-activity on screen: nothing to score until their part comes up.
-  const view: JudgeView = offPanel ? { kind: "waiting" } : judgeView(ownPace ? { ...activity, currentEntryId: pick } : activity, entries, scores);
+  const view: JudgeView = offPanel
+    ? { kind: "waiting" }
+    : judgeView(ownPace ? { ...activity, currentEntryId: pick } : reopenedId ? { ...activity, currentEntryId: reopenedId } : activity, entries, scores);
   // Candidate by candidate: the parts still to score the candidate shown in, besides the one in hand.
   const partsLeft = parts ? parts.list.filter((p) => !p.scored && p.id !== round?.id) : null;
   // A short message at the top: a score saved (`entryId`), a vote cast. ToastKeeper holds it, above the panel.
@@ -427,7 +435,7 @@ export function ScoringPanel({
 
   const currentId = approved && (view.kind === "scoring" || view.kind === "scored") ? view.entry.id : null;
   // The points behind the score on screen (criteria): the page's, or, until it has them, the ones just saved here.
-  const pointsOnScreen = view.kind === "scored" ? ((ownPace ? ownBreakdowns?.[view.entry.id] : breakdown) ?? justSavedPoints.get(view.entry.id) ?? null) : null;
+  const pointsOnScreen = view.kind === "scored" ? ((ownPace || reopenedId ? ownBreakdowns?.[view.entry.id] : breakdown) ?? justSavedPoints.get(view.entry.id) ?? null) : null;
   // Correcting a score: the keypad comes back, starting from what they gave. While judging, the entry on screen; in the
   // deliberation, any entry they choose.
   const [correctingFor, setCorrectingFor] = useState<string | null>(null);
@@ -489,6 +497,17 @@ export function ScoringPanel({
     notes && approved && !offPanel
       ? { get: (id) => savedNotes.get(id) ?? notes[id] ?? "", stored: (id, body) => setSavedNotes((m) => new Map(m).set(id, body)) }
       : null;
+  // The judge's scores, listed: at their own pace each entry opens; before the deliberation each scored one does, to
+  // score it again; with notes, the start of each entry's note under its name.
+  const listProps = {
+    entries,
+    scores,
+    currentId,
+    decimals: activity.decimals,
+    onPick: ownPace ? setChosen : rescoring ? reopen : undefined,
+    canPick: ownPace ? undefined : (id: string) => scores.has(id),
+    notes: noteStore?.get,
+  };
   const wide = useWideScreen();
   const noteEntry = view.kind === "scoring" || view.kind === "scored" ? view.entry : null;
   const inlineNotes = noteStore && noteEntry && !wide ? <NotesInline key={noteEntry.id} entry={noteEntry} notes={noteStore} /> : null;
@@ -548,7 +567,7 @@ export function ScoringPanel({
                 </>
               }
             >
-              <ScoreList entries={entries} scores={scores} currentId={currentId} decimals={activity.decimals} onPick={ownPace ? setChosen : undefined} />
+              <ScoreList {...listProps} />
             </ScoresSheet>
           ) : (
             <div className="min-w-0">
@@ -571,7 +590,8 @@ export function ScoringPanel({
             </div>
           </>
         )}
-        <div className={`ml-auto flex items-center gap-2.5 ${pageant ? "shrink-0 sm:gap-4" : "max-sm:w-full sm:gap-6"}`}>
+        {/* On a very narrow screen (a phone zoomed in) the controls wrap rather than push Sign out off the side. */}
+        <div className={`ml-auto flex items-center gap-2.5 ${pageant ? "shrink-0 sm:gap-4" : "max-sm:w-full max-sm:flex-wrap max-sm:justify-end max-sm:gap-y-2 sm:gap-6"}`}>
           {counting && !pageant && (
             <>
               <p className="judge-count tabular hidden text-powder md:block">
@@ -579,7 +599,7 @@ export function ScoringPanel({
               </p>
               {/* Narrower, the list isn't beside the keypad: the count opens it. */}
               <ScoresSheet title={`Your scores${round ? ` in ${round.name}` : ""}`} scored={scores.size} total={entries.length}>
-                <ScoreList entries={entries} scores={scores} currentId={currentId} decimals={activity.decimals} onPick={ownPace ? setChosen : undefined} />
+                <ScoreList {...listProps} />
               </ScoresSheet>
             </>
           )}
@@ -636,7 +656,7 @@ export function ScoringPanel({
         {counting && !pageant && (
           <aside aria-label="Your scores" className="judge-scores-aside hidden shrink-0 border-oxford md:block md:w-72 md:overflow-y-auto md:border-r lg:w-80">
             <h2 className="px-6 pt-5 pb-2 text-sm font-semibold text-powder">Your scores{round && ` in ${round.name}`}</h2>
-            <ScoreList entries={entries} scores={scores} currentId={currentId} decimals={activity.decimals} onPick={ownPace ? setChosen : undefined} />
+            <ScoreList {...listProps} />
           </aside>
         )}
 
@@ -660,6 +680,12 @@ export function ScoringPanel({
             </p>
           )}
 
+          {/* An entry reopened from their scores: which one is on screen meanwhile, and the way back to it. */}
+          {reopenedId && <BackToScreen entry={entries.find((e) => e.id === activity.currentEntryId) ?? null} scored={scores.has(activity.currentEntryId ?? "")} onBack={() => {
+            setReopened(null);
+            setCorrectingFor(null);
+          }} />}
+
           {approved && parts && (view.kind === "scoring" || view.kind === "scored") && view.entry.id === parts.entryId && (
             <PartsStrip parts={parts} current={round?.id ?? null} />
           )}
@@ -674,8 +700,9 @@ export function ScoringPanel({
                 from: correctingEntry.value,
                 fromBreakdown: correctingEntry.points,
                 decides: corrections.decides,
+                rescore: rescoring,
                 roundId: round?.id ?? null,
-                reasons: deliberating || activity.correctionReasons ? (tied ? [TIE_REASON, ...CORRECTION_REASONS] : CORRECTION_REASONS) : undefined,
+                reasons: rescoring ? undefined : deliberating ? (tied ? [TIE_REASON, ...CORRECTION_REASONS] : CORRECTION_REASONS) : undefined,
                 onDone: (message) => {
                   setCorrectingFor(null);
                   if (message) showToast(message);
@@ -752,25 +779,27 @@ export function ScoringPanel({
                     ? activity.criteria.flatMap((c) => (pointsOnScreen[c.id] === undefined ? [] : [{ id: c.id, name: c.name, points: pointsOnScreen[c.id], max: c.max }]))
                     : null
                 }
-                movesEntries={!!panel && !ownPace}
+                movesEntries={!!panel && !ownPace && !reopenedId}
+                reopened={!!reopenedId}
                 timerSeconds={timerSeconds}
                 ownPace={ownPace}
                 offPanel={offPanel}
                 segmentFresh={segmentFresh}
-                partsLeft={partsLeft}
+                partsLeft={reopenedId ? null : partsLeft}
                 wall={wall}
                 correction={
                   corrections && view.kind === "scored" ? (
                     <CorrectionStatus
-                      mine={ownPace ? (corrections.mineByEntry?.[view.entry.id] ?? null) : corrections.mine}
+                      mine={ownPace || reopenedId ? (corrections.mineByEntry?.[view.entry.id] ?? null) : corrections.mine}
                       decides={corrections.decides}
+                      rescore={rescoring}
                       onAsk={() => setCorrectingFor(view.entry.id)}
                     />
                   ) : null
                 }
               />
               {/* Candidate by candidate: on to the next part they haven't scored this candidate in. */}
-              {parts && view.kind === "scored" && partsLeft?.[0] && (
+              {parts && !reopenedId && view.kind === "scored" && partsLeft?.[0] && (
                 <Link
                   href={`?part=${partsLeft[0].id}&for=${parts.entryId}`}
                   replace
@@ -792,7 +821,7 @@ export function ScoringPanel({
               {ownPace && panel && (view.kind === "waiting" || view.kind === "scored") && <ChairStartsDeliberation ready={deliberationReady} />}
               {/* While a tie waits for the chair, its card stands alone: everyone has scored, there's nothing to move on to. So
                   does the news that it settled, until they've read it: Previous beside it would be a step back from news. */}
-              {!ownPace && panel && !cutTie && !tieSettled && (view.kind === "waiting" || view.kind === "scored") && !(pageant && !round) && (
+              {!ownPace && !reopenedId && panel && !cutTie && !tieSettled && (view.kind === "waiting" || view.kind === "scored") && !(pageant && !round) && (
                 <EntryControls
                   activity={activity}
                   entries={entries}
@@ -816,6 +845,29 @@ export function ScoringPanel({
   );
 }
 
+/**
+ * Over an entry the judge reopened from their scores: the entry on screen meanwhile (and whether it still needs their
+ * score, said plainly, so it isn't missed), and the way back to it.
+ */
+function BackToScreen({ entry, scored, onBack }: { entry: Entry | null; scored: boolean; onBack: () => void }) {
+  return (
+    <div className="mb-4 flex w-full max-w-md items-center gap-3 rounded-xl bg-oxford py-1.5 pr-1.5 pl-4 lg:max-w-lg">
+      <p className="min-w-0 flex-1 text-sm">
+        {entry ? (
+          <>
+            <span className="font-semibold">{entry.name}</span> is on screen{scored ? "" : ", waiting for your score"}.
+          </>
+        ) : (
+          "No entry is on screen."
+        )}
+      </p>
+      <button type="button" onClick={onBack} className="btn btn-sm shrink-0 bg-mint text-prussian hover:bg-white">
+        Back to it{entry && <span className="sr-only"> ({entry.name})</span>}
+      </button>
+    </div>
+  );
+}
+
 /** The entries in running order with this judge's score for each: beside the keypad from 768px, in a sheet below. */
 function ScoreList({
   entries,
@@ -823,26 +875,44 @@ function ScoreList({
   currentId,
   decimals,
   onPick,
+  canPick,
+  notes,
 }: {
   entries: Entry[];
   scores: Map<string, number>;
   currentId: string | null;
   decimals: Activity["decimals"];
-  /** At their own pace (see atOwnPace): each entry opens to score it, or to see the score given. */
+  /**
+   * At their own pace (see atOwnPace): each entry opens to score it, or to see the score given. Before the deliberation,
+   * a scored one (`canPick`) opens to score it again.
+   */
   onPick?: (entryId: string) => void;
+  canPick?: (entryId: string) => boolean;
+  /** The judge's note on each entry, the start of which shows under its name. */
+  notes?: (entryId: string) => string;
 }) {
   return (
     <ol className="space-y-1 px-3 pb-4">
       {entries.map((entry, i) => {
         const value = scores.get(entry.id);
         const current = entry.id === currentId;
-        const row = `flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left ${current ? "bg-regal" : onPick ? "hover:bg-oxford" : ""}`;
+        const pickable = !!onPick && (canPick?.(entry.id) ?? true);
+        const note = notes?.(entry.id).trim().split("\n")[0];
+        const row = `flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left ${current ? "bg-regal" : pickable ? "hover:bg-oxford" : ""}`;
         const content = (
           <>
             <span className={`tabular w-6 text-sm ${current ? "text-mint" : "text-powder"}`}>{entry.number ?? i + 1}</span>
-            <span className="min-w-0 flex-1 truncate font-semibold">
-              {entry.name}
-              {current && <span className="sr-only"> (now judging)</span>}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold">
+                {entry.name}
+                {current && <span className="sr-only"> (now judging)</span>}
+              </span>
+              {note && (
+                <span className={`block truncate text-sm ${current ? "text-mint/80" : "text-powder"}`}>
+                  <span className="sr-only">Your note: </span>
+                  {note}
+                </span>
+              )}
             </span>
             {value !== undefined ? (
               <span className={`tabular text-sm font-semibold ${current ? "text-mint/80" : "text-powder"}`}>{formatScore(value, decimals)}</span>
@@ -854,14 +924,14 @@ function ScoreList({
             )}
           </>
         );
-        if (onPick) {
+        if (pickable) {
           return (
             <li key={entry.id}>
               <button
                 type="button"
                 aria-current={current ? "true" : undefined}
                 onClick={(e) => {
-                  onPick(entry.id);
+                  onPick?.(entry.id);
                   // From the sheet on a phone: back to the keypad.
                   e.currentTarget.closest("dialog")?.close();
                 }}
@@ -1056,10 +1126,13 @@ function CorrectionStatus({
   onAsk,
   entryName,
   compact = false,
+  rescore = false,
 }: {
   mine: CorrectionView | null;
   decides: CorrectionDecider;
   onAsk: () => void;
+  /** Before the deliberation (see rescore): the judge changes it, no reason asked. */
+  rescore?: boolean;
   /** In a list of entries (the deliberation): which one, for screen readers. */
   entryName?: string;
   compact?: boolean;
@@ -1115,7 +1188,7 @@ function CorrectionStatus({
         )
       )}
       <button type="button" onClick={onAsk} className={`btn border border-regal text-mint hover:bg-regal ${compact ? "btn-sm mt-3" : "mt-4"}`}>
-        {decides === "self" ? "Correct this score" : mine?.status === "rejected" ? "Ask again" : "Ask to correct this score"}
+        {rescore ? "Change this score" : decides === "self" ? "Correct this score" : mine?.status === "rejected" ? "Ask again" : "Ask to correct this score"}
         {entryName && <span className="sr-only"> for {entryName}</span>}
       </button>
     </>
@@ -1209,7 +1282,10 @@ function WaitingCard({
   correction,
   points,
   folded = null,
+  reopened = false,
 }: {
+  /** An entry the judge reopened from their scores, to score it again before the deliberation. */
+  reopened?: boolean;
   /**
    * The chair has a tie at a cut to break: it has the screen. Their own last score and the waiting words fold away (the
    * scores list in the header still has every score, to look at or correct); for screen readers the screen's heading
@@ -1298,7 +1374,9 @@ function WaitingCard({
             ? partsLeft.length
               ? { title: "Your score is in", body: `Next, score ${view.entry.name} in ${partsLeft[0].name}.` }
               : { title: "You've scored every part", body: "Wait for the next candidate. The organizer shows them once every judge has scored." }
-            : ((ownPace ? ownPaceCopy[view.kind] : undefined) ?? (movesEntries ? tabulatorCopy[view.kind] : undefined) ?? copy[view.kind]);
+            : reopened && view.kind === "scored"
+              ? { title: "Your score is in", body: "You can change it until the deliberation." }
+              : ((ownPace ? ownPaceCopy[view.kind] : undefined) ?? (movesEntries ? tabulatorCopy[view.kind] : undefined) ?? copy[view.kind]);
 
   const submitted = correction ?? (
     <p className="mt-2 text-sm text-powder">Your score is in, and it&apos;s final.{live && " It's on the live results now."}</p>
@@ -1342,7 +1420,7 @@ function WaitingCard({
           {submitted}
         </div>
       )}
-      {view.kind !== "ended" && !partDone && (!movesEntries || betweenRounds || offPanel) && <WaitingDots />}
+      {view.kind !== "ended" && !partDone && !reopened && (!movesEntries || betweenRounds || offPanel) && <WaitingDots />}
       <h1 className="judge-title">{title}</h1>
       <p className="judge-lede mt-3">{body}</p>
       {/* So the timer doesn't take a judge by surprise: told before it starts, and how the screen will show it. */}
@@ -1956,6 +2034,8 @@ type Correcting = {
   from: number;
   fromBreakdown: Record<string, number> | null;
   decides: CorrectionDecider;
+  /** Before the deliberation, the judge scores it again: no reason asked, and it isn't a correction (see rescore). */
+  rescore?: boolean;
   /** In a pageant, the sub-activity (or part) the score was given in, as for a score (see submitScore). */
   roundId?: string | null;
   reasons?: readonly string[];
@@ -1971,18 +2051,28 @@ function useCorrectionRequest(entry: Entry, correcting: Correcting | undefined, 
     if (!correcting || asking) return;
     setAsking(true);
     setError(null);
-    const result = await requestCorrection(entry.id, typed, reason, correcting.roundId).catch(() => ({ ok: false as const, error: "That didn't go through. Check your connection and try again." }));
+    const result = await (correcting.rescore ? rescore(entry.id, typed, correcting.roundId) : requestCorrection(entry.id, typed, reason, correcting.roundId)).catch(() => ({
+      ok: false as const,
+      error: "That didn't go through. Check your connection and try again.",
+    }));
     setAsking(false);
     if (!result.ok) {
       setError(result.error);
       return;
     }
     dialogRef.current?.close();
-    correcting.onDone(result.message);
+    correcting.onDone(result.message ?? (correcting.rescore ? `Your score for ${entry.name} is changed.` : undefined));
   };
   const dialog = !correcting
     ? {}
-    : correcting.decides === "self"
+    : correcting.rescore
+      ? {
+          title: `Change your score for ${entry.name}?`,
+          note: "It changes as soon as you confirm. You can change it again until the deliberation.",
+          confirmLabel: asking ? "Changing…" : "Change score",
+          confirmDisabled: asking,
+        }
+      : correcting.decides === "self"
       ? {
           title: `Change your score for ${entry.name}?`,
           note: "It changes as soon as you confirm. Your reason is kept with it, and the results list every correction.",
@@ -1999,6 +2089,18 @@ function useCorrectionRequest(entry: Entry, correcting: Correcting | undefined, 
           confirmDisabled: asking || !reason.trim(),
         };
   return { reason, setReason, error, ask, dialog };
+}
+
+/** Why a change didn't go through, under it in the confirmation. */
+function RequestProblem({ error }: { error: string | null }) {
+  return (
+    error && (
+      // Nudged as it appears, so a refusal isn't missed under the buttons.
+      <p role="alert" className="nudge mt-3 text-sm font-semibold text-danger">
+        {error}
+      </p>
+    )
+  );
 }
 
 /** Why a score needs correcting, required: it's kept with the correction (and the other judges decide on it, when they do). */
@@ -2158,7 +2260,7 @@ function EntryTitle({
 function CorrectingBar({ correcting }: { correcting: Correcting }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-oxford py-1.5 pr-1.5 pl-4">
-      <p className="font-semibold">Correcting your score</p>
+      <p className="font-semibold">{correcting.rescore ? "Changing your score" : "Correcting your score"}</p>
       <button type="button" onClick={() => correcting.onDone()} className="btn btn-sm border border-regal text-mint hover:bg-regal">
         Cancel
       </button>
@@ -2323,7 +2425,7 @@ function Keypad({ activity, entry, number, notes, submission, timer, closed = fa
           disabled={!typed.ok || busy || closed}
           className={PRIMARY}
         >
-          {correcting ? "Review correction" : "Submit score"}
+          {correcting ? (correcting.rescore ? "Review change" : "Review correction") : "Submit score"}
         </button>
       </div>
 
@@ -2331,12 +2433,16 @@ function Keypad({ activity, entry, number, notes, submission, timer, closed = fa
         {correcting ? (
           <>
             <FromTo from={formatScore(correcting.from, activity.decimals)} to={typed.ok ? formatScore(typed.value, activity.decimals) : buffer} />
-            <ReasonField
-              value={request.reason}
-              onChange={request.setReason}
-              error={request.error}
-              choices={correcting?.decides === "self" ? correcting.reasons : undefined}
-            />
+            {correcting.rescore ? (
+              <RequestProblem error={request.error} />
+            ) : (
+              <ReasonField
+                value={request.reason}
+                onChange={request.setReason}
+                error={request.error}
+                choices={correcting.decides === "self" ? correcting.reasons : undefined}
+              />
+            )}
           </>
         ) : (
           <>
@@ -2567,7 +2673,7 @@ function CriteriaKeypad({ activity, entry, number, notes, submission, timer, clo
           disabled={busy || (all.ok && closed && !correcting) || (!all.ok && !isValid(active?.id ?? ""))}
           className={PRIMARY}
         >
-          {all.ok || !nextMissing ? (correcting ? "Review correction" : "Submit score") : `Next: ${nextMissing.name}`}
+          <span className="truncate">{all.ok || !nextMissing ? (correcting ? (correcting.rescore ? "Review change" : "Review correction") : "Submit score") : `Next: ${nextMissing.name}`}</span>
         </button>
       </div>
 
@@ -2599,12 +2705,16 @@ function CriteriaKeypad({ activity, entry, number, notes, submission, timer, clo
                 );
               })}
             </ol>
-            <ReasonField
-              value={request.reason}
-              onChange={request.setReason}
-              error={request.error}
-              choices={correcting?.decides === "self" ? correcting.reasons : undefined}
-            />
+            {correcting.rescore ? (
+              <RequestProblem error={request.error} />
+            ) : (
+              <ReasonField
+                value={request.reason}
+                onChange={request.setReason}
+                error={request.error}
+                choices={correcting.decides === "self" ? correcting.reasons : undefined}
+              />
+            )}
           </>
         )}
         {all.ok && !correcting && (

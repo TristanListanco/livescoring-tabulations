@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { ADMIN_PASSWORD, deleteActivityNamed, exportFile, fillEntries, openJudgeLink, screenPath, signInAsSuperAdmin, snap, submitScore, supabaseAdmin, tapScore } from "./helpers";
+import { ADMIN_PASSWORD, deleteActivityNamed, expectNoSideScroll, exportFile, fillEntries, openJudgeLink, screenPath, signInAsSuperAdmin, snap, submitScore, supabaseAdmin, tapScore } from "./helpers";
 
 // An event judged in parts, each scored its own way. Set up in the form: Presentation 60% by criteria (Content 60,
 // Delivery 40), Other matter 20% and Q&A 20% each scored 1 to 10. Its score is the weighted total out of 100 (85 of 100,
@@ -72,6 +72,7 @@ test("an event judged in three parts entry by entry, one by criteria: each part 
   await fillEntries(page, ["Agila", "Bagwis"]);
   await page.getByLabel("Signatory 1 full name").fill("Maria Reyes");
   await page.getByRole("checkbox", { name: /I have their consent/ }).check();
+  await expectNoSideScroll(page);
   await page.getByRole("button", { name: "Create activity" }).click();
   await expect(page).toHaveURL(/\/admin\/[0-9a-f-]{36}$/, { timeout: 20_000 });
   const adminPath = new URL(page.url()).pathname;
@@ -109,6 +110,7 @@ test("an event judged in three parts entry by entry, one by criteria: each part 
     await expect(ana.getByRole("heading", { level: 1 })).toHaveText(name, REALTIME);
     await expect(partInHand(ana)).toHaveText("Presentation", REALTIME);
     await expect(ana.getByRole("button", { name: /^Content/ })).toHaveAttribute("aria-pressed", "true");
+    await expectNoSideScroll(ana);
     await tapScore(ana, content);
     await ana.getByRole("button", { name: "Next: Delivery" }).click();
     await tapScore(ana, delivery);
@@ -189,6 +191,10 @@ test.describe.serial("an event judged in parts part by part, with a deliberation
   });
 
   test("the desk puts one part on judges' screens at a time", async ({ page }) => {
+    // The live results count each part's score as it's in (held back, a tick's worth): Ana's 2 entries × 2 parts.
+    await page.goto(`/live/${byPart.publicId}`);
+    await expect(page.getByText(/scores in$/)).toHaveText(/^4\s*of 4 scores in$/);
+
     await signInAsSuperAdmin(page);
     await page.goto(`/admin/${byPart.id}?tab=session`);
     const parts = page.getByRole("navigation", { name: "Parts" });
@@ -211,6 +217,7 @@ test.describe.serial("an event judged in parts part by part, with a deliberation
     await expect(page.getByText("Simple, scores from 1 to 10; 60 seconds per entry")).toBeVisible();
     await expect(page.getByText("Judges score at their own pace")).toHaveCount(0);
     await expect(page.getByText("Time limit for scoring")).toHaveCount(0);
+    await expectNoSideScroll(page);
   });
 
   test("in the deliberation a judge reviews and corrects their scores a part at a time", async ({ browser, page }) => {

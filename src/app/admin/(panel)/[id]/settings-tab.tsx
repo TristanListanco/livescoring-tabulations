@@ -124,8 +124,10 @@ function ScoringPlaces({ activity, inParts }: { activity: Activity; inParts: boo
             {DECIMAL_OPTIONS.map((o) => (
               <label key={o.value} className="choice items-center">
                 <input type="radio" name="places-decimals" checked={decimals === o.value} onChange={() => setDecimals(o.value)} disabled={pending} />
-                <span className="font-semibold whitespace-nowrap">{o.label}</span>
-                <span className="tabular text-sm whitespace-nowrap opacity-75">e.g. {o.example}</span>
+                <span className="flex flex-wrap items-baseline gap-x-2.5">
+                  <span className="font-semibold whitespace-nowrap">{o.label}</span>
+                  <span className="tabular text-sm whitespace-nowrap opacity-75">e.g. {o.example}</span>
+                </span>
               </label>
             ))}
           </div>
@@ -138,8 +140,10 @@ function ScoringPlaces({ activity, inParts }: { activity: Activity; inParts: boo
             {TOTALS_OPTIONS.map((o) => (
               <label key={o.value} className="choice items-center">
                 <input type="radio" name="places-display" checked={display === o.value} onChange={() => setDisplay(o.value)} disabled={pending} />
-                <span className="font-semibold whitespace-nowrap">{o.label}</span>
-                <span className="tabular text-sm whitespace-nowrap opacity-75">e.g. {o.example}</span>
+                <span className="flex flex-wrap items-baseline gap-x-2.5">
+                  <span className="font-semibold whitespace-nowrap">{o.label}</span>
+                  <span className="tabular text-sm whitespace-nowrap opacity-75">e.g. {o.example}</span>
+                </span>
               </label>
             ))}
           </div>
@@ -151,8 +155,10 @@ function ScoringPlaces({ activity, inParts }: { activity: Activity; inParts: boo
           {RESULT_DECIMAL_OPTIONS.map((n) => (
             <label key={n} className="choice items-center">
               <input type="radio" name="places-results" checked={results === n} onChange={() => setResults(n)} disabled={pending} />
-              <span className="font-semibold whitespace-nowrap">{places(n)}</span>
-              <span className="tabular text-sm whitespace-nowrap opacity-75">e.g. {(87.4567).toFixed(n)}</span>
+              <span className="flex flex-wrap items-baseline gap-x-2.5">
+                <span className="font-semibold whitespace-nowrap">{places(n)}</span>
+                <span className="tabular text-sm whitespace-nowrap opacity-75">e.g. {(87.4567).toFixed(n)}</span>
+              </span>
             </label>
           ))}
         </div>
@@ -196,8 +202,10 @@ function RoundScoring({ activityId, round }: { activityId: string; round: Round 
           {DECIMAL_OPTIONS.filter((o) => o.value < 3).map((o) => (
             <label key={o.value} className="choice items-center">
               <input type="radio" name="round-decimals" checked={decimals === o.value} onChange={() => setDecimals(o.value)} disabled={pending} />
-              <span className="font-semibold whitespace-nowrap">{o.label}</span>
-              <span className="tabular text-sm whitespace-nowrap opacity-75">e.g. {o.example}</span>
+              <span className="flex flex-wrap items-baseline gap-x-2.5">
+                <span className="font-semibold whitespace-nowrap">{o.label}</span>
+                <span className="tabular text-sm whitespace-nowrap opacity-75">e.g. {o.example}</span>
+              </span>
             </label>
           ))}
         </div>
@@ -209,8 +217,10 @@ function RoundScoring({ activityId, round }: { activityId: string; round: Round 
             {TOTALS_OPTIONS.map((o) => (
               <label key={o.value} className="choice items-center">
                 <input type="radio" name="round-display" checked={display === o.value} onChange={() => setDisplay(o.value)} disabled={pending} />
-                <span className="font-semibold whitespace-nowrap">{o.label}</span>
-                <span className="tabular text-sm whitespace-nowrap opacity-75">e.g. {o.example}</span>
+                <span className="flex flex-wrap items-baseline gap-x-2.5">
+                  <span className="font-semibold whitespace-nowrap">{o.label}</span>
+                  <span className="tabular text-sm whitespace-nowrap opacity-75">e.g. {o.example}</span>
+                </span>
               </label>
             ))}
           </div>
@@ -376,7 +386,7 @@ function OptionSwitch({
 }: {
   activity: Activity;
   /** The LED wall's two (with live scoring) save with its other settings; the rest are options for judges' screens. */
-  option: "judgesSeeRanking" | "privacyScreen" | "correctionReasons" | "independentScoring" | "ledHoldScores" | "ledAnonymous";
+  option: "judgesSeeRanking" | "privacyScreen" | "independentScoring" | "ledHoldScores" | "ledAnonymous";
   label: string;
   /** What it does, under it, when the label alone doesn't say. */
   hint?: string;
@@ -596,13 +606,6 @@ export function SettingsTab({
                   editable={editable(activity, "rules")}
                 />
               )}
-              <OptionSwitch
-                activity={activity}
-                option="correctionReasons"
-                label="Judges pick a reason from a list when they correct a score"
-                hint="Such as “I typed the wrong number”, or their own words under Other. The results PDF lists each one."
-                editable={activity.sessionState !== "ended"}
-              />
               <OptionSwitch
                 activity={activity}
                 option="judgesSeeRanking"

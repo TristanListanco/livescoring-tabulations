@@ -2,7 +2,7 @@
 
 import { runningSegment } from "@/lib/lifecycle";
 import { showingBoard } from "@/lib/pageant";
-import { combinedBoard, hasEventParts, partPoints } from "@/lib/event-parts";
+import { combinedBoard, hasEventParts, PARTS_ROUNDING_NOTE, partPoints, partProgress, partsAddUp } from "@/lib/event-parts";
 import { scoreProgress } from "@/lib/scoring";
 import { SURVEY_URL } from "@/lib/survey";
 import type { Activity, Board } from "@/lib/types";
@@ -56,11 +56,20 @@ export function LiveBoard({ board: full }: { board: Board }) {
   // which judge has scored which entry. So does a pageant's sub-activity that deliberates, until it's signed off.
   const held = !activity.liveScoring && !activity.signedOffAt;
   const scored = held ? (board.scored ?? []) : undefined;
-  const submitted = scored ? scored.length : progress.submitted;
+  // In parts, each part's score counts as it comes in (see partProgress), so the count moves from the first.
+  const parted = partProgress(full);
+  const submitted = parted ? parted.submitted : scored ? scored.length : progress.submitted;
+  const possible = parted ? parted.possible : progress.possible;
   const { organizer } = full;
 
-  // Only a board without scores needs saying why.
-  const summary = held ? "A tick shows each score that's in. The scores themselves show here once the judges have deliberated and signed." : undefined;
+  // In parts, once the scores are out: a column each, its points of its share, then the total.
+  const parts = held ? null : partPoints(full);
+  // Only a board without scores needs saying why, or one whose parts don't add up to a total as shown.
+  const summary = held
+    ? "A tick shows each score that's in. The scores themselves show here once the judges have deliberated and signed."
+    : parts && !partsAddUp(parts.rows, activity.resultDecimals)
+      ? PARTS_ROUNDING_NOTE
+      : undefined;
 
   return (
     <section className={`bg-prussian text-mint ${stage ? "flex h-dvh flex-col overflow-hidden" : "min-h-dvh pb-10"}`}>
@@ -98,7 +107,7 @@ export function LiveBoard({ board: full }: { board: Board }) {
         <div className="flex items-center gap-6" style={stage ? { fontSize: "max(0.875rem, min(1.25vw, 2.3vh))" } : undefined}>
           {!waiting && (
             <p className={`tabular rounded-full border border-powder/25 px-[0.9em] py-[0.3em] text-powder ${stage ? "" : "text-[clamp(0.95rem,1.1vw,1.25rem)]"}`}>
-              <span className="text-[1.4em] font-bold text-mint">{submitted}</span> of {progress.possible} scores in
+              <span className="text-[1.4em] font-bold text-mint">{submitted}</span> of {possible} scores in
             </p>
           )}
           <ShowStatus activity={activity} connection={status} className={stage ? "text-mint text-[length:inherit]!" : "text-mint"} />
@@ -115,8 +124,7 @@ export function LiveBoard({ board: full }: { board: Board }) {
           scored={scored}
           stage={stage}
           footnote={summary}
-          // In parts, once the scores are out: a column each, its points of its share, then the total.
-          parts={held ? null : partPoints(full)}
+          parts={parts}
         />
       )}
       {/* Its special awards, once the results are out: on a stage, a strip under the board. */}

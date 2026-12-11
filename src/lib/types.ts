@@ -171,8 +171,6 @@ export type Activity = {
   liveScoring: boolean;
   /** In the deliberation, judges see each entry's rank and average (never each other's scores). Migration 032; off before it. */
   judgesSeeRanking: boolean;
-  /** Without live scoring, a judge correcting their own score picks the reason from a list (CORRECTION_REASONS). Migration 033. */
-  correctionReasons: boolean;
   /** Without live scoring, judges score at their own pace, in any order (see atOwnPace). Migration 034. */
   independentScoring: boolean;
   /** Where it happens, when the organizer gave it ("Bldg 2, Room 204, 3rd floor"). Migration 035; null before it. */

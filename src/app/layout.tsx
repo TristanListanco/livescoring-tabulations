@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { connection } from "next/server";
+import { FieldTips } from "@/components/field-tips";
 import { RequestGuard } from "@/components/request-guard";
 import "./globals.css";
 
@@ -34,6 +35,8 @@ export default async function RootLayout({ children, legal }: LayoutProps<"/">) 
         {/* Every request to the server: actions given up if they hang, refreshes asked again while the server fails
             them, and a page open across a deploy reloaded into the new version. */}
         <RequestGuard />
+        {/* Why a form won't send, in the app's own tip rather than the browser's bubble. */}
+        <FieldTips />
       </body>
     </html>
   );
