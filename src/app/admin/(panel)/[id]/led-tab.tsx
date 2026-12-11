@@ -45,6 +45,7 @@ function Segmented<T extends string | boolean>({
   onChange: (value: T) => void;
   disabled: boolean;
 }) {
+  // On a narrow screen an option's words wrap inside it rather than run into the next.
   return (
     <fieldset className="min-w-0">
       <legend className="label">{legend}</legend>
@@ -52,7 +53,7 @@ function Segmented<T extends string | boolean>({
         {options.map((o) => (
           <label
             key={String(o.value)}
-            className="relative flex h-9 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-semibold whitespace-nowrap text-prussian/80 transition-colors hover:text-prussian has-checked:bg-regal has-checked:text-mint has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-regal has-disabled:cursor-not-allowed pointer-coarse:h-11"
+            className="relative flex min-h-9 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-center text-sm leading-tight font-semibold text-prussian/80 transition-colors hover:text-prussian has-checked:bg-regal has-checked:text-mint has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-regal has-disabled:cursor-not-allowed pointer-coarse:min-h-11"
           >
             <input type="radio" name={name} className={COVER} checked={value === o.value} onChange={() => onChange(o.value)} disabled={disabled} />
             {o.icon}
@@ -284,7 +285,7 @@ export function LedTab({ board, ledUrl }: { board: Board; ledUrl: string }) {
       </div>
 
       {/* Wide enough, the preview stands beside the settings (and stays in view) so each change shows next to its control. */}
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] xl:items-start xl:gap-10">
+      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] xl:items-start xl:gap-10">
         <div className="space-y-4">
           <WallSettings
             options={options}

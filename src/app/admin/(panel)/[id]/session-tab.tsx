@@ -20,7 +20,7 @@ import { breakFor, ordinal } from "@/lib/ties";
 import type { ActionResult, AwardStanding, Board, Entry, Judge, JudgeDevice, JudgeSignature } from "@/lib/types";
 import { JUDGING_OVER, useLiveRefresh, type LiveStatus } from "@/lib/use-live-refresh";
 import { moveSegment, setCurrentEntry, setCurrentRound, setSessionState } from "../../actions";
-import { combinedBoard, eventParts } from "@/lib/event-parts";
+import { combinedBoard, eventParts, partProgress } from "@/lib/event-parts";
 import { AwardsPanel } from "./awards-panel";
 import { ArchiveButton, DeleteArchivedButton } from "../archive-controls";
 import { archiveBlocked, pausedPageant, runningSegment, type SegmentMove } from "@/lib/lifecycle";
@@ -276,6 +276,8 @@ export function SessionTab({
   awards?: AwardStanding[] | null;
 }) {
   const pageant = board.activity.kind === "pageant";
+  // A pageant's desk, and a deliberated event's, offer only the private tally: no live results to hand out.
+  const tallyOnly = pageant || !board.activity.liveScoring;
   const connection = useLiveRefresh(board.activity.id, board.activity.sessionState === "ended" ? { ...JUDGING_OVER, enabled: !archived } : {});
   // A correction being voted on may still change a score: the results PDFs wait for it.
   const held = corrections.some((c) => c.status === "open") ? "Waits until the score correction is settled" : null;
@@ -356,18 +358,19 @@ export function SessionTab({
   /**
    * The audience's screen mid-show, one compact card beside the live desk: the live results (copy, open, QR code).
    * Whether they rank is in Settings, and the LED wall's link is on its own tab. `extra`: what follows them (the
-   * results downloads). Before and after the show it's liveResultsCard, under the desk. A pageant's desk offers only
-   * the private tally here: the LED wall is its audience's screen.
+   * results downloads). Before and after the show it's liveResultsCard, under the desk. A pageant's desk, and a
+   * deliberated event's, offer only the private tally here: a pageant's audience has the LED wall, and a deliberated
+   * event's results go out as the PDF.
    */
   const screens = (extra?: React.ReactNode) => (
     // Folded, as Scoring is: mid-show it's wanted now and then, and the running order needs the room.
     <details className="card shrink-0 px-5 py-3 text-sm" open={!!extra || undefined}>
       <summary className="flex cursor-pointer items-center gap-2 font-semibold pointer-coarse:min-h-11">
-        {pageant ? "Private tally" : `Live results${activity.liveScoring ? "" : " and private tally"}`}
+        {tallyOnly ? "Private tally" : "Live results"}
       </summary>
       <div className="mt-3 space-y-2 border-t border-line pt-3">
         {/* Each row says what it is, and each button what it does; screen readers also hear which screen it's for. */}
-        {!pageant && (
+        {!tallyOnly && (
           <div className="flex flex-wrap items-center gap-x-1">
             <span className="min-w-0 flex-1 truncate font-semibold">Live results</span>
             <CopyButton value={liveUrl} label="Copy link" ariaLabel="Copy link to live results" className={textAction} />
@@ -379,8 +382,8 @@ export function SessionTab({
         )}
         {/* The scores so far, for this admin only: to tabulate by hand if judging fails. Not a link to share. A pageant's
             too: its standings, and any sub-activity holding its scores back, are the organizer's alone. */}
-        {(pageant || !activity.liveScoring) && (
-          <div className={`flex flex-wrap items-center gap-x-1 ${pageant ? "" : "border-t border-line pt-2"}`}>
+        {tallyOnly && (
+          <div className="flex flex-wrap items-center gap-x-1">
             <span className="min-w-0 flex-1 font-semibold">Private tally</span>
             <a href={`/admin/${activity.id}/tally`} target="_blank" rel="noreferrer" aria-label="Open the private tally" className={textAction}>
               Open
@@ -399,16 +402,16 @@ export function SessionTab({
   );
 
   /*
-   * The live results, under the desk whenever it isn't running the show (before it, while the judges deliberate, and
-   * once judging has ended, until the activity is archived): what the audience sees there now, then the address with
-   * Copy, Open and the QR code as one group (whether it ranks is in Settings). Mid-show it's the compact card beside
-   * the desk (screens).
+   * A live-scored event's live results, under the desk whenever it isn't running the show (before it, and once judging
+   * has ended, until the activity is archived): what the audience sees there now, then the address with Copy, Open and
+   * the QR code as one group (whether it ranks is in Settings). Mid-show it's the compact card beside the desk (screens).
+   * A pageant's, or a deliberated event's, is the private tally alone.
    */
   const segment =
     "inline-flex h-10 items-center justify-center gap-1.5 px-4 text-sm font-semibold text-regal transition-colors hover:bg-wash max-sm:flex-1 pointer-coarse:h-11";
   const liveResultsCard = (now: string | null) =>
-    pageant ? (
-      // A pageant's: the private tally alone, until the show ends.
+    tallyOnly ? (
+      // A pageant's, or a deliberated event's: the private tally alone, until the show ends.
       state !== "ended" && (
         <section aria-labelledby="private-tally" className="card p-5 sm:px-6">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -420,6 +423,8 @@ export function SessionTab({
               Open
             </a>
           </div>
+          {/* The judges' notes (a deliberated event's), until the show ends; then they download with the results. */}
+          {hasNotes && <DownloadResults activityId={activity.id} notes className={`${textAction} mt-2 -ml-1.5`} />}
         </section>
       )
     ) : (
@@ -455,21 +460,6 @@ export function SessionTab({
             {liveQrDialog(segment)}
           </div>
         </div>
-      </div>
-      {/* Whether the page ranks is set in Settings. Under the address, what's for the organizer alone, while it's on. */}
-      <div className="space-y-3 border-t border-line px-5 py-4 empty:hidden sm:px-6">
-        {/* The scores so far, for this admin only: to tabulate by hand if judging fails. Not a link to share. */}
-        {state !== "ended" && !activity.liveScoring && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-medium">Private tally</span>
-            <span className="hint text-sm">Every score so far, for you alone</span>
-            <a href={`/admin/${activity.id}/tally`} target="_blank" rel="noreferrer" aria-label="Open the private tally" className={`${textAction} ml-auto`}>
-              Open
-            </a>
-          </div>
-        )}
-        {/* The judges' notes, until the show ends; then they download with the results. */}
-        {state !== "ended" && hasNotes && <DownloadResults activityId={activity.id} notes className={`${textAction} -ml-1.5`} />}
       </div>
     </section>
     );
@@ -522,6 +512,12 @@ export function SessionTab({
   const marks: { entryId: string; judgeId: string }[] = between ? [] : whole ? candidateMarks(board, whole) : [...(shown.scored ?? []), ...scores];
   const scoredBy = new Set(marks.filter((s) => s.entryId === entry?.id).map((s) => s.judgeId));
   const stillScoring = judges.filter((j) => !scoredBy.has(j.id));
+  // An event judged entry by entry in parts: the parts a judge hasn't yet scored an entry on.
+  const entryParts = !pageant && whole ? eventParts(board) : [];
+  const partsLeft = (judgeId: string, entryId: string) => {
+    const given = new Set([...(board.scored ?? []), ...board.scores].filter((s) => s.judgeId === judgeId && s.entryId === entryId).map((s) => s.roundId));
+    return entryParts.filter((p) => !given.has(p.id));
+  };
   const allIn = entry !== null && judges.length > 0 && stillScoring.length === 0;
   const state = activity.sessionState;
   const live = state === "live";
@@ -549,8 +545,10 @@ export function SessionTab({
           },
         ].filter((g) => g.judges.length > 0)
       : null;
-  const missing = progress.possible - progress.submitted;
-  const missingLine = `${missing} ${missing === 1 ? "score is" : "scores are"} missing`;
+  // In parts, what's missing is counted a part's score at a time (see partProgress): one part left is one score.
+  const partScores = pageant ? null : partProgress(board);
+  const missing = partScores ? partScores.possible - partScores.submitted : progress.possible - progress.submitted;
+  const missingLine = `${missing} ${partScores ? "part " : ""}${missing === 1 ? "score is" : "scores are"} missing`;
   // Ending with scores missing: said in the end's own dialog, with who hasn't scored every entry (an event's).
   // In parts, a judge has scored an entry once they've scored it on every part (see combinedBoard).
   const counted = pageant ? null : combinedBoard(board);
@@ -559,7 +557,7 @@ export function SessionTab({
     <span className="mb-3 block font-semibold text-prussian">
       {missingLine}
       {behind.length > 0 &&
-        `: ${behind.length <= 3 ? listNames(behind) : `${behind.length} judges`} ${behind.length === 1 ? "hasn't" : "haven't"} scored every entry`}
+        `: ${behind.length <= 3 ? listNames(behind) : `${behind.length} judges`} ${behind.length === 1 ? "hasn't" : "haven't"} scored every entry${partScores ? " on every part" : ""}`}
       . They can&apos;t be added once it has ended.
     </span>
   );
@@ -614,7 +612,8 @@ export function SessionTab({
   ]
     .filter(Boolean)
     .join(" · ");
-  const onAir = (
+  // A deliberated event's audience has no screen of its own (no live results on its desk, and no LED wall).
+  const onAir = (pageant || activity.liveScoring) && (
     <section aria-labelledby="on-air" className="shrink-0 border-t border-oxford px-6 py-3 text-sm">
       <h3 id="on-air" className="sr-only">
         On the audience&apos;s screens
@@ -625,15 +624,10 @@ export function SessionTab({
         <dd className="min-w-0 font-semibold sm:truncate" title={liveNow}>
           {liveNow}
         </dd>
-        {/* An event without live scoring has no LED wall (see the LED wall tab). */}
-        {(pageant || activity.liveScoring) && (
-          <>
-            <dt className="text-powder">LED wall</dt>
-            <dd className="min-w-0 font-semibold sm:truncate" title={ledNow}>
-              {ledNow}
-            </dd>
-          </>
-        )}
+        <dt className="text-powder">LED wall</dt>
+        <dd className="min-w-0 font-semibold sm:truncate" title={ledNow}>
+          {ledNow}
+        </dd>
       </dl>
     </section>
   );
@@ -689,8 +683,13 @@ export function SessionTab({
   const warningsFor = (target: Entry, kind: "next" | "previous" | "jump"): string[] => {
     const warnings: string[] = [];
     if (entry && stillScoring.length > 0) {
+      // Entry by entry in parts, a judge part-way through it: the parts they still have to score it on.
+      const partway = stillScoring.flatMap((j) => {
+        const left = partsLeft(j.id, entry.id);
+        return left.length && left.length < entryParts.length ? [`${j.name}: ${listNames(left)} left`] : [];
+      });
       warnings.push(
-        `${listNames(stillScoring)} ${stillScoring.length === 1 ? "hasn't" : "haven't"} scored ${entry.name} yet. Their screen will move to ${target.name}, and you can come back to ${entry.name} later.`,
+        `${listNames(stillScoring)} ${stillScoring.length === 1 ? "hasn't" : "haven't"} scored ${entry.name} yet${partway.length ? ` (${partway.join("; ")})` : ""}. Their screen will move to ${target.name}, and you can come back to ${entry.name} later.`,
       );
     }
     if (kind === "jump") {
@@ -1194,8 +1193,10 @@ export function SessionTab({
                   <JudgeRoundButton board={board} round={upNext.round} className="btn bg-mint text-prussian hover:bg-white" label={`Judge ${upNext.round.name}`} onDone={setResult} />
                 )}
                 {upNext?.kind === "cut" && (
-                  <button type="button" className="btn bg-mint text-prussian hover:bg-white" onClick={() => setCutOpen(upNext.round.id)}>
-                    Review the {upNext.round.cutSize === null ? "" : `Top ${upNext.round.cutSize} `}cut after {upNext.round.name}
+                  <button type="button" className="btn min-w-0 bg-mint text-prussian hover:bg-white" onClick={() => setCutOpen(upNext.round.id)}>
+                    <span className="truncate">
+                      Review the {upNext.round.cutSize === null ? "" : `Top ${upNext.round.cutSize} `}cut after {upNext.round.name}
+                    </span>
                   </button>
                 )}
                 {!upNext && endControl("btn bg-mint text-prussian hover:bg-white")}
@@ -1584,15 +1585,8 @@ export function SessionTab({
           {!archived &&
             liveResultsCard(
               state === "draft"
-                ? // A pageant's sub-activities each say how their results come out (live, or after a deliberation).
-                  pageant
-                  ? null
-                  : `Share it now: the audience sees that judging hasn't started, then ${
-                      activity.liveScoring ? "each score as it comes in." : "the results once the judges have deliberated and signed."
-                    }`
-                : state === "deliberation"
-                  ? "The audience sees that the judges are deliberating. The results show once they've all signed, and you have."
-                  : "The final standings, until you archive the activity.",
+                ? "Share it now: the audience sees that judging hasn't started, then each score as it comes in."
+                : "The final standings, until you archive the activity.",
             )}
 
           {/*

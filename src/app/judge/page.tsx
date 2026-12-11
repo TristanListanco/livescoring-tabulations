@@ -48,7 +48,7 @@ export default async function JudgePortal({ searchParams }: PageProps<"/judge">)
               before it can score.
             </p>
             <Link href="/judge/score" className="btn mt-8 h-16 w-full bg-mint text-xl text-prussian hover:bg-white">
-              Keep judging as {context.judge.name}
+              <span className="truncate">Keep judging as {context.judge.name}</span>
             </Link>
             <p className="mt-8 text-sm font-semibold text-powder">Or switch to the code from the link:</p>
             <CodeForm initialCode={code} submitLabel="Switch judge" quiet />

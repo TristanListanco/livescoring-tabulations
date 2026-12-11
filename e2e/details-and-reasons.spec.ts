@@ -90,7 +90,7 @@ test("an event's entries carry details only the organizer sees, in the results t
   expect(await page.content()).not.toContain("Xavier University");
 });
 
-test("without live scoring, judges can pick why they correct a score from a list", async ({ browser }) => {
+test("in the deliberation, judges pick why they correct a score from a list", async ({ browser }) => {
   const activity = { id: randomUUID(), publicId: randomBytes(5).toString("hex") };
   const judge = randomUUID();
   const entry = randomUUID();
@@ -103,7 +103,6 @@ test("without live scoring, judges can pick why they correct a score from a list
     max_score: 10,
     decimals: 2,
     live_scoring: false,
-    correction_reasons: true,
   });
   await restOk("judges", { id: judge, activity_id: activity.id, name: "Ana Cruz", first_name: "Ana", last_name: "Cruz", position: 0, is_chair: true });
   await restOk("judge_access", { judge_id: judge, code });
@@ -116,8 +115,10 @@ test("without live scoring, judges can pick why they correct a score from a list
   await restOk(`judge_devices?judge_id=eq.${judge}`, { status: "approved" }, "PATCH");
   await restOk(`judges?id=eq.${judge}`, { devices_updated_at: new Date().toISOString() }, "PATCH");
   await submitScore(phone, "Agila", "7", "7.00");
+  await restOk(`activities?id=eq.${activity.id}`, { session_state: "deliberation" }, "PATCH");
+  await expect(phone.getByRole("heading", { level: 1 })).toHaveText("Deliberation", REALTIME);
 
-  await phone.getByRole("button", { name: "Correct this score" }).click();
+  await phone.getByRole("button", { name: "Correct this score for Agila" }).click();
   await tapScore(phone, "8");
   await phone.getByRole("button", { name: "Review correction" }).click();
   const fix = phone.getByRole("dialog", { name: "Change your score for Agila?" });

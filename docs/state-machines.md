@@ -51,7 +51,7 @@ Guard columns below: **S** server action, **D** database trigger or constraint, 
 | rules (live scoring, timer, own pace, decimal places, an event's criteria totals) | setup | **S**; writes are conditional on still being draft |
 | running order, program, guides | setup, setup-after-reset; a pageant's pageant proper sub-activities until pageant proper starts | **D** `set_entry_order` for the order. `savePageant` keeps the preliminary's part as saved once it has started. A sub-activity's decimal places and totals can also change from Settings (`setRoundScoring`), under the same lock for its segment. |
 | entries | until ended | Each action has finer rules: no adding in deliberation, and nothing scored or on screen can be removed |
-| judges' options (reasons list, see ranking) | until ended | |
+| judges' options (see ranking) | until ended | |
 
 Pass the segment (`editable(activity, part, "proper")`) for a pageant's pageant proper judges and program.
 
@@ -63,7 +63,7 @@ Pass the segment (`editable(activity, part, "proper")`) for a pageant's pageant 
 - a live event: scores show as they come in;
 - a deliberated event: scores stay with the judges until everyone has signed;
 - an own-pace event: a deliberated event where judges pick entries themselves;
-- an event in parts (live or deliberated, never at own pace): weighted parts, each with its own scoring, kept as a pageant's are (one container round worth 100, its parts under it; `src/lib/event-parts.ts`). Judged entry by entry (`rounds.candidate_order`: the container on judges' screens, each judge scoring the entry shown on every part, as a pageant's candidate by candidate) or part by part (the desk puts one part on screens with `setCurrentRound`, then moves through the entries). Rankings, ties, the deliberation's start, the results PDF, the tally, the live results and (entry by entry) the LED wall use `combinedBoard`: each judge's weighted total out of 100, counted once they've scored every part; beside the total, the results PDF, the live results and the tally show each part's points of its share over the same judges (`partPoints`);
+- an event in parts (live or deliberated, never at own pace): weighted parts, each with its own scoring, kept as a pageant's are (one container round worth 100, its parts under it; `src/lib/event-parts.ts`). Judged entry by entry (`rounds.candidate_order`: the container on judges' screens, each judge scoring the entry shown on every part, as a pageant's candidate by candidate) or part by part (the desk puts one part on screens with `setCurrentRound`, then moves through the entries). Rankings, ties, the deliberation's start, the results PDF, the tally, the live results and (entry by entry) the LED wall use `combinedBoard`: each judge's weighted total out of 100, counted once they've scored every part; beside the total, the results PDF, the live results and the tally show each part's points of its share over the same judges, and before an entry has a total over whoever has scored that part, with the results' own ranks and totals (`partPoints`); the live results count each part's score (`partProgress`);
 - a pageant, whose scores go out live, except a sub-activity set to deliberate (see section 15), which can also be judged at its judges' own pace.
 
 **Helpers:** `scoresGoOutLive` (also "has an LED wall" and the "Live" status), `resultsReleased` (in `data.ts`), `atOwnPace` and `chairMovesEntries` (in `judging.ts`), `roundAtOwnPace` (in `pageant.ts`; `showingBoard` narrows the shown board to it, so `atOwnPace` reads it for the sub-activity on screens; a pageant's own row never sets `independent_scoring`).
@@ -113,6 +113,8 @@ In parts, it starts once every judge has scored every entry on every part (**S**
 **Settled** only through `settle_score_correction` (**D**, open rows only).
 
 **Votes:** each vote settles from the votes read after it went in, so two last votes at once still settle it. One open correction per score (**D**).
+
+**Before the deliberation:** an event without live scoring lets a judge change any score they've given while it's live, with no reason and no correction row (**S** `rescore`; **D** `forbid_score_update`, migration 051: the same judge, entry and part, only while the event is live). Once the deliberation starts, a score changes only through a correction.
 
 **Gaps:**
 - Opening a correction while live or deliberating is checked by the server only.

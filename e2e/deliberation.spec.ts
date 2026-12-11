@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { devices, expect, test, type Page } from "@playwright/test";
-import { ADMIN_PASSWORD, deleteActivityNamed, expectAccessible, exportFile, judgeCodes, openJudgeLink, SAVED, screenPath, signInAsSuperAdmin, snap, submitScore, tapScore, fillEntries, pickScoring } from "./helpers";
+import { ADMIN_PASSWORD, deleteActivityNamed, expectAccessible, exportFile, judgeCodes, lacksMigration051, openJudgeLink, SAVED, livePathOf, signInAsSuperAdmin, snap, submitScore, tapScore, fillEntries, pickScoring } from "./helpers";
 
 // An event without live scoring, scored to three decimal places. The audience sees no scores until the judges have
 // deliberated and signed, and there's no LED wall; a judge corrects their own score, saying why, until they sign.
@@ -70,10 +70,13 @@ test.describe.serial("deliberation", () => {
     await expect(page.getByRole("button", { name: /^(Save decimal places|Saving…)$/ })).toHaveCount(0);
     await page.goto(`${adminPath}?tab=session`);
     await expect(page.getByText(/Live scoring is off, so the judges deliberate and sign before the results show/)).toBeVisible();
-    livePath = await screenPath(page, "Open live results");
+    // Its results go out as the PDF: the desk offers the private tally, never the live results.
+    await expect(page.getByRole("link", { name: "Open the private tally" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open live results" })).toHaveCount(0);
+    livePath = await livePathOf(adminPath.split("/").pop()!);
   });
 
-  test("judges score to three places, a judge corrects their own score with a reason, and the audience sees no scores", async ({ page }) => {
+  test("judges score to three places, a judge changes their own score before the deliberation, and the audience sees no scores", async ({ page }) => {
     await signInAsSuperAdmin(page);
     for (const [judge, code, name] of [
       [ana, codes[0], "Ana Cruz"],
@@ -99,34 +102,29 @@ test.describe.serial("deliberation", () => {
     await expect(ana.getByRole("heading", { level: 1 })).toHaveText("Agila", REALTIME);
     await expect(ana.getByText("Score from 1 to 10, up to 3 decimal places.")).toBeVisible();
     // A note on the entry, kept for the judge (and the organizer), saved as it's typed: without live scoring, it's
-    // there to look back on in the deliberation.
-    await ana.getByRole("button", { name: "Add notes" }).click();
+    // there to look back on in the deliberation. On a phone the box is open from the start.
     await ana.getByLabel("Your notes on Agila").fill("Clever use of local materials.");
     await expect(ana.getByText("Saved", { exact: true })).toBeVisible();
-    await submitScore(ana, "Agila", "8.125");
+    const rescores = !(await lacksMigration051());
+    await (rescores ? submitScore(ana, "Agila", "8.125") : submitScore(ana, "Agila", "8.25", "8.250"));
     await expect(ben.getByRole("heading", { level: 1 })).toHaveText("Agila", REALTIME);
 
-    // Ana corrects 8.125 to 8.25 herself, saying why, while Ben is still typing his own score.
+    // Ana changes 8.125 to 8.25 herself while Ben is still typing his own score: before the deliberation, with no reason
+    // asked, and it isn't a correction.
     await tapScore(ben, "9.5");
-    await ana.getByRole("button", { name: "Correct this score" }).click();
-    await expect(ana.getByText("Correcting your score", { exact: true })).toBeVisible();
-    await tapScore(ana, "8.25");
-    await ana.getByRole("button", { name: "Review correction" }).click();
-    const fix = ana.getByRole("dialog", { name: "Change your score for Agila?" });
-    await expect(fix).toContainText("8.125");
-    await expect(fix).toContainText("8.250");
-    // The reason is required: it's kept with the correction.
-    await expect(fix.getByRole("button", { name: "Change score" })).toBeDisabled();
-    await fix.getByLabel("Why does it need correcting?").fill("Misread my sheet: it says 8.25.");
-    await fix.getByRole("button", { name: "Change score" }).click();
-    await expect(ana.getByText("Corrected from 8.125.")).toBeVisible(REALTIME);
-    // The organizer sees it, with its reason, but not the scores: those stay on the private tally until the judges sign.
-    const corrections = page.getByRole("region", { name: "Score corrections" });
-    await expect(corrections).toContainText("1 settled", REALTIME);
-    await corrections.getByText("1 settled").click();
-    await expect(corrections).toContainText("Ana Cruz, No. 1 Agila. Misread my sheet: it says 8.25.");
-    await expect(corrections).not.toContainText("8.125 to 8.250");
-    // Nor does the desk's page carry them for the browser to read: only which judge has scored which entry.
+    if (rescores) {
+      await ana.getByRole("button", { name: "Change this score" }).click();
+      await expect(ana.getByText("Changing your score", { exact: true })).toBeVisible();
+      await tapScore(ana, "8.25");
+      await ana.getByRole("button", { name: "Review change" }).click();
+      const change = ana.getByRole("dialog", { name: "Change your score for Agila?" });
+      await expect(change).toContainText("8.125");
+      await expect(change).toContainText("8.250");
+      await change.getByRole("button", { name: "Change score" }).click();
+      await expect(ana.getByText("Your score for Agila is changed.")).toBeVisible(REALTIME);
+    }
+    await expect(page.getByRole("region", { name: "Score corrections" })).toHaveCount(0);
+    // The desk's page doesn't carry the scores for the browser to read: only which judge has scored which entry.
     const desk = await (await page.request.get(`${adminPath}?tab=session`)).text();
     expect(desk).not.toMatch(/value\\?"\s*:\s*8\.(125|25)\b/);
     expect(desk).toMatch(/scored\\?"\s*:\s*\[/);
@@ -289,6 +287,11 @@ test.describe.serial("deliberation", () => {
     await signInAsSuperAdmin(page);
     await page.goto(`${adminPath}?tab=session`);
     await expect(page.getByRole("status").filter({ hasText: "of 2 judges have signed" })).toHaveText("1 of 2 judges have signed", REALTIME);
+    // The organizer sees each correction with its reason, but not the scores: those stay private until they sign.
+    const corrections = page.getByRole("region", { name: "Score corrections" });
+    await corrections.getByText("3 settled").click();
+    await expect(corrections).toContainText("Ben Torres, No. 2 Bagwis. Meant 10, not 8.");
+    await expect(corrections).not.toContainText("8.000 to 10.000");
     await expect(page.getByRole("list", { name: "Ties in the ranking" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "End session" })).toHaveCount(0);
 

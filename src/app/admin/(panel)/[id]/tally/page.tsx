@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getAdminBoard, withBreakdowns } from "@/lib/data";
+import { getActivityNotes, getAdminBoard, withBreakdowns } from "@/lib/data";
 import { canManageActivity, requireAdmin } from "@/lib/session";
 import { tallyUnlockedUntil } from "@/lib/tally-access";
 import { TallyLock } from "./tally-lock";
@@ -67,7 +67,13 @@ export default async function TallyPage({ params }: PageProps<"/admin/[id]/tally
   return (
     <>
       {back}
-      <TallyView board={await withBreakdowns(board)} viewer={viewer} until={until} />
+      {/* An event's judges' notes too, as they write them (a pageant's judges keep none). */}
+      <TallyView
+        board={await withBreakdowns(board)}
+        notes={activity.kind === "event" ? await getActivityNotes(id) : null}
+        viewer={viewer}
+        until={until}
+      />
     </>
   );
 }

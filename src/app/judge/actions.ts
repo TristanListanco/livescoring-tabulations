@@ -557,6 +557,74 @@ export const requestCorrection = traced("requestCorrection", async function requ
   return stillTied ? { ok: true, message: stillTied } : { ok: true };
 });
 
+const RESCORE_UNAVAILABLE = "Changing a score before the deliberation needs an update to the database (migration 051). Ask the organizer.";
+
+/**
+ * Before the deliberation, a judge in an event without live scoring scores again any entry they've scored: no reason is
+ * asked, and it isn't a correction (those come in the deliberation, where the judges review their scores and sign). In
+ * parts, the score in the part the judge's screen sent. The database allows it only then (migration 051).
+ */
+export const rescore = traced("rescore", async function rescore(entryId: string, typed: string | Record<string, string>, sentRoundId?: string | null): Promise<ActionResult> {
+  const context = await seat("This device isn't approved to score. Ask the organizer.");
+  if ("error" in context) return context;
+  if (!isUuid(entryId)) return { ok: false, error: "Entry not found." };
+  if (sentRoundId !== undefined && sentRoundId !== null && !isUuid(sentRoundId)) return { ok: false, error: "Your screen is out of date. Reload it and try again." };
+  const { activity } = context;
+  if (activity.kind !== "event" || activity.liveScoring) return { ok: false, error: "Submitted scores can't be changed here." };
+  if (activity.sessionState === "deliberation") return { ok: false, error: "The judges are deliberating now: correct it in your review, saying why." };
+  if (activity.sessionState !== "live") return { ok: false, error: "Judging isn't open right now." };
+
+  // In parts (an event's always has one on screen while it's live), the part the score was given in.
+  let rules = activity;
+  let roundId: string | null = null;
+  if (sentRoundId || activity.currentRoundId) {
+    const part = sentRoundId ? (await getRounds(activity.id)).find((r) => r.id === sentRoundId && r.parentId !== null) : undefined;
+    if (!part) return { ok: false, error: "Your screen is out of date. Reload it and try again." };
+    rules = withRoundRules(activity, part);
+    roundId = part.id;
+  }
+
+  let value: number;
+  let breakdown: Record<string, number> | null = null;
+  if (rules.scoringMode === "criteria") {
+    if (typeof typed !== "object") return { ok: false, error: "Score each criterion." };
+    const parsed = parseBreakdown(typed, rules.criteria, rules.decimals);
+    if (!parsed.ok) return parsed;
+    value = parsed.total;
+    breakdown = parsed.breakdown;
+  } else {
+    if (typeof typed !== "string") return { ok: false, error: "Enter a score." };
+    const parsed = parseScore(typed, rules);
+    if (!parsed.ok) return parsed;
+    value = parsed.value;
+  }
+
+  const scores = db().from("scores").select("value, breakdown").eq("judge_id", context.judge.id).eq("entry_id", entryId);
+  const { data: given } = await (roundId ? scores.eq("round_id", roundId) : scores.is("round_id", null)).maybeSingle();
+  const old = given as { value: number | string; breakdown: Record<string, number | string> | null } | null;
+  if (!old) return { ok: false, error: "You haven't scored this entry yet." };
+  const oldBreakdown = old.breakdown ? Object.fromEntries(Object.entries(old.breakdown).map(([id, v]) => [id, Number(v)])) : null;
+  if (Number(old.value) === value && sameBreakdown(oldBreakdown, breakdown)) return { ok: false, error: "That's the score you already gave." };
+
+  const update = db().from("scores").update({ value, breakdown }).eq("judge_id", context.judge.id).eq("entry_id", entryId);
+  const { data: changedRows, error } = await (roundId ? update.eq("round_id", roundId) : update.is("round_id", null)).select("entry_id");
+  if (error) {
+    // The database turns it away: the deliberation started as it arrived, or it hasn't migration 051.
+    if (/cannot be changed/.test(error.message)) {
+      const { data: now } = await db().from("activities").select("session_state").eq("id", activity.id).maybeSingle();
+      if ((now as { session_state: string } | null)?.session_state !== "live") return { ok: false, error: "Judging has moved on, so the score stays as it was." };
+      log("error", "rescore_needs_migration", { activity: activity.id });
+      return { ok: false, error: RESCORE_UNAVAILABLE };
+    }
+    log("error", "score_not_changed", { activity: activity.id, entry: entryId, judge: context.judge.id, code: error.code, error: error.message });
+    return { ok: false, error: "The score didn't change. Check your connection and try again." };
+  }
+  if (!changedRows?.length) return { ok: false, error: "You haven't scored this entry yet." };
+  log("info", "score_changed_before_deliberation", { activity: activity.id, entry: entryId, judge: context.judge.id, round: roundId });
+  changed(context.activity.publicId);
+  return { ok: true };
+});
+
 /**
  * After a judge's corrected score, the tie its entry is in, if it's in one, in words: which entries, for which place,
  * and why a change didn't end it (the averages are compared as shown), with how far a score has to move when that's

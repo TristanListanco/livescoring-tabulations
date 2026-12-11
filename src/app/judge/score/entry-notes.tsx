@@ -85,15 +85,21 @@ function NoteEditor({ entry, notes, rows, fill = false }: { entry: Entry; notes:
         placeholder="What stood out. Only you and the organizer see it."
         className={`w-full resize-none rounded-xl border border-regal bg-prussian px-3 py-2.5 text-base leading-relaxed text-mint placeholder:text-powder/85 focus-visible:border-powder ${fill ? "min-h-32 flex-1" : ""}`}
       />
-      {status === "error" ? (
-        <p role="alert" className="mt-1.5 text-sm font-semibold text-danger-soft">
-          Your note didn&apos;t save. Check your connection; it saves again as you type.
+      {/* Whether it's saved, and how much room is left (a note keeps up to MAX_NOTE characters). */}
+      <div className="mt-1.5 flex items-start justify-between gap-3 text-sm">
+        {status === "error" ? (
+          <p role="alert" className="font-semibold text-danger-soft">
+            Your note didn&apos;t save. Check your connection; it saves again as you type.
+          </p>
+        ) : (
+          <p aria-hidden className="h-5 text-powder">
+            {status === "saving" ? "Saving…" : status === "saved" && text ? "Saved" : ""}
+          </p>
+        )}
+        <p className={`tabular shrink-0 ${MAX_NOTE - text.length <= 100 ? "font-semibold text-mint" : "text-powder"}`}>
+          {(MAX_NOTE - text.length).toLocaleString("en")} left
         </p>
-      ) : (
-        <p aria-hidden className="mt-1.5 h-5 text-sm text-powder">
-          {status === "saving" ? "Saving…" : status === "saved" && text ? "Saved" : ""}
-        </p>
-      )}
+      </div>
     </div>
   );
 }
@@ -106,11 +112,11 @@ const noteIcon = (
 );
 
 /**
- * Phones and narrow tablets: a button under the entry's name that opens the note, open or shut as the judge last left
- * it. In a list of entries (the deliberation) each opens on its own, starting shut (`remember` false).
+ * Phones and narrow tablets: a button under the entry's name that opens the note, open at first and then as the judge
+ * last left it. In a list of entries (the deliberation) each opens on its own, starting shut (`remember` false).
  */
 export function NotesInline({ entry, notes, remember = true }: { entry: Entry; notes: NoteStore; remember?: boolean }) {
-  const [rememberedOpen, setRememberedOpen] = useDeviceSetting("livescoring:notes-open", false);
+  const [rememberedOpen, setRememberedOpen] = useDeviceSetting("livescoring:notes-open", true);
   const [ownOpen, setOwnOpen] = useState(false);
   const [open, setOpen] = remember ? [rememberedOpen, setRememberedOpen] : [ownOpen, setOwnOpen];
   const id = useId();
@@ -136,7 +142,7 @@ export function NotesInline({ entry, notes, remember = true }: { entry: Entry; n
       </button>
       {open && (
         <div id={id} className="mt-2">
-          <NoteEditor key={entry.id} entry={entry} notes={notes} rows={4} />
+          <NoteEditor key={entry.id} entry={entry} notes={notes} rows={6} />
         </div>
       )}
     </div>

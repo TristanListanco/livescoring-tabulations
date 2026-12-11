@@ -91,6 +91,10 @@
 body:has([data-theme="dark"]) {
   background-color: #0b1728;
 }
+/* Nor past the navy screens (a judge's, the live results, the landing page): iOS shows the body's colour there. */
+body:has(.judge-screen, main.bg-prussian) {
+  background-color: var(--color-prussian);
+}
 
 body {
   font-family: var(--font-sans);
@@ -617,8 +621,9 @@ html:has(.share-ledger) {
 
 @layer components {
   /* A press gives a little under the finger or the pointer (not with reduced motion). */
+  /* Never wider than its row: a long label goes in a <span className="truncate">, so it ends in "…" rather than spill. */
   .btn {
-    @apply inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold whitespace-nowrap transition-[color,background-color,border-color,scale] disabled:cursor-not-allowed disabled:opacity-50 motion-safe:active:not-disabled:scale-97;
+    @apply inline-flex h-11 max-w-full items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold whitespace-nowrap transition-[color,background-color,border-color,scale] disabled:cursor-not-allowed disabled:opacity-50 motion-safe:active:not-disabled:scale-97;
   }
   .btn-primary {
     @apply bg-regal text-mint hover:bg-oxford;
@@ -1242,5 +1247,76 @@ dialog::backdrop {
   }
   :root:has(.activity-tabs [data-tab-pending]) .tab-skeleton {
     animation: none;
+  }
+}
+@layer components {
+  /*
+   * Why a form won't send, under its first field (see field-tips.tsx), in place of the browser's plain bubble. Its own
+   * colours, not the theme's: navy on the light pages, light on the navy ones and in dark mode (.field-tip-light).
+   */
+  .field-tip {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    max-width: min(20rem, calc(100vw - 1rem));
+    overflow: visible;
+    border: 1px solid #0b2545;
+    border-radius: 0.875rem;
+    background: #0b2545;
+    padding: 0.5rem 0.875rem 0.5rem 0.625rem;
+    color: #fff;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.35;
+    box-shadow: 0 10px 28px -6px rgb(11 37 69 / 0.45);
+  }
+  .field-tip:popover-open {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+  /* The point, toward the field. */
+  .field-tip::before {
+    content: "";
+    position: absolute;
+    left: var(--arrow, 1.25rem);
+    width: 0.625rem;
+    height: 0.625rem;
+    translate: -50% 0;
+    rotate: 45deg;
+    border: inherit;
+    background: inherit;
+  }
+  .field-tip[data-side="below"]::before {
+    top: -0.3438rem;
+    border-width: 1px 0 0 1px;
+  }
+  .field-tip[data-side="above"]::before {
+    bottom: -0.3438rem;
+    border-width: 0 1px 1px 0;
+  }
+  .field-tip-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin-top: 0.0625rem;
+    border-radius: 9999px;
+    background: #f4b4ae;
+    color: #0b2545;
+    font-size: 0.75rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .field-tip-light {
+    border-color: #c8d6e2;
+    background: #fff;
+    color: #0b2545;
+    box-shadow: 0 10px 28px -6px rgb(0 0 0 / 0.5);
+  }
+  .field-tip-light .field-tip-icon {
+    background: #b3261e;
+    color: #fff;
   }
 }

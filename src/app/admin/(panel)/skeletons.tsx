@@ -55,7 +55,7 @@ const Line = ({ w, h = "h-3.5", className = "" }: { w: string; h?: string; class
 function SessionPanel() {
   return (
     <div className="max-w-4xl">
-      <div className="rounded-[1.25rem] bg-prussian px-6 pt-6 pb-5">
+      <div className="admin-desk keep-light rounded-[1.25rem] bg-prussian px-6 pt-6 pb-5">
         <div className="skeleton h-3.5 w-28 opacity-30" />
         <div className="skeleton mt-3 h-8 w-2/3 opacity-30" />
         <div className="mt-5 grid gap-2 sm:grid-cols-2">

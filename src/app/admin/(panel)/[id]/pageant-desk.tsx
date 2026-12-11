@@ -99,11 +99,13 @@ export function JudgeRoundButton({
   };
   const progress = current ? roundProgress(board, current) : null;
   const missing = progress && !progress.complete ? progress.possible - progress.submitted : 0;
+  // A sub-activity's name can be long: it ends in "…" rather than spill out of the button.
+  const shown = <span className="truncate">{label}</span>;
   if (!current || missing === 0) {
-    return <InstantButton label={label} className={className} onClick={go} />;
+    return <InstantButton label={shown} className={`${className} min-w-0`} onClick={go} />;
   }
   return (
-    <ConfirmDialog triggerLabel={label} triggerClassName={className} title={`Judge ${round.name} now?`} confirmLabel={`Judge ${round.name}`} onConfirm={go}>
+    <ConfirmDialog triggerLabel={shown} triggerClassName={`${className} min-w-0`} title={`Judge ${round.name} now?`} confirmLabel={`Judge ${round.name}`} onConfirm={go}>
       {current.name} still has {missing} {missing === 1 ? "score" : "scores"} to come. Judges&apos; screens will switch to {round.name}, and you can come
       back to {current.name} later.
     </ConfirmDialog>

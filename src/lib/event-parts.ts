@@ -1,4 +1,5 @@
 import { partsOf, partWeights, standingsBy, type StandingRow, type Weight } from "./pageant";
+import { isWithdrawn, rankEntries } from "./scoring";
 import type { Board, Round, Score } from "./types";
 
 /**
@@ -60,16 +61,65 @@ export function combinedBoard(board: Board): Board {
 
 /**
  * An event's parts as its results show them beside the total: each entry's average on each part, as points of its
- * share (87.5% on a 60% part is 52.5), in `rows[].points`, rounded to the results' places. Only the scores of judges
- * who've scored the entry on every part count, as for its total (see combinedBoard), so the parts add up to the total
- * but for rounding. Nothing for an event judged as a whole.
+ * share (87.5% on a 60% part is 52.5), in `rows[].points`, rounded to the results' places. Once an entry has a total,
+ * its parts count the same judges as its total (those who've scored it on every part: see combinedBoard), so they add up
+ * to it but for rounding; until then, each part counts whoever has scored it, so the parts fill in as judging goes. The
+ * rows, their totals and their ranks are the results' own (rankEntries on combinedBoard), so every sheet ranks alike.
+ * Nothing for an event judged as a whole.
  */
 export function partPoints(board: Board): { weights: Weight[]; rows: StandingRow[] } | null {
   const container = partsContainer(board);
   if (!container) return null;
-  const counted = new Set(combinedBoard(board).scores.map((s) => `${s.entryId}|${s.judgeId}`));
-  const scores = board.scores.filter((s) => counted.has(`${s.entryId}|${s.judgeId}`));
-  return standingsBy({ ...board, scores }, board.entries, partWeights(board.rounds, container));
+  const combined = combinedBoard(board);
+  const counted = new Set(combined.scores.map((s) => `${s.entryId}|${s.judgeId}`));
+  const totalled = new Set(combined.scores.map((s) => s.entryId));
+  const scores = board.scores.filter((s) => !totalled.has(s.entryId) || counted.has(`${s.entryId}|${s.judgeId}`));
+  const { weights, rows } = standingsBy({ ...board, scores }, board.entries, partWeights(board.rounds, container));
+  const byEntry = new Map(rows.map((r) => [r.entry.id, r]));
+  const ranked = rankEntries(combined.entries, combined.judges, combined.scores, combined.activity);
+  return { weights, rows: ranked.map((r) => ({ ...byEntry.get(r.entry.id)!, total: r.average, rank: r.rank })) };
+}
+
+/** Said wherever an event's parts show beside its total: each part is rounded on its own. */
+/**
+ * Each judge's own points on each part and their total out of 100 (their column in the results), every entry in running
+ * order: the last of a judge's score sheets for an event judged in parts. A part they haven't scored is null.
+ */
+export function judgeTotals(board: Board): { weights: Weight[]; byJudge: Map<string, StandingRow[]> } | null {
+  const container = partsContainer(board);
+  if (!container) return null;
+  const weights = partWeights(board.rounds, container);
+  const byJudge = new Map<string, StandingRow[]>();
+  for (const judge of board.judges) {
+    const mine: Board = { ...board, judges: [judge], scores: board.scores.filter((s) => s.judgeId === judge.id), scored: undefined };
+    const totals = new Map(combinedBoard(mine).scores.map((s) => [s.entryId, s.value]));
+    const { rows } = standingsBy(mine, board.entries, weights);
+    byJudge.set(judge.id, rows.map((r) => ({ ...r, total: totals.get(r.entry.id) ?? null })).sort((x, y) => x.number - y.number));
+  }
+  return { weights, byJudge };
+}
+
+export const PARTS_ROUNDING_NOTE = "Each part is rounded on its own, so a row's parts may not add up exactly to its total.";
+
+/** Whether every total shown is its parts' sum as shown, to the results' places: when not, PARTS_ROUNDING_NOTE says why. */
+export function partsAddUp(rows: StandingRow[], places: number): boolean {
+  const scale = 10 ** places;
+  return rows.every((r) => r.total === null || Math.round([...r.points.values()].reduce<number>((sum, v) => sum + (v ?? 0), 0) * scale) === Math.round(r.total * scale));
+}
+
+/**
+ * How many of an event's part scores are in, out of every judge's on every part for every entry still in: a count that
+ * moves with each score, where combinedBoard's counts an entry only once a judge has scored it on every part. Held
+ * back, the marks of who has scored. Nothing for an event judged as a whole.
+ */
+export function partProgress(board: Board): { submitted: number; possible: number } | null {
+  const parts = eventParts(board);
+  if (!parts.length) return null;
+  const ids = new Set(parts.map((p) => p.id));
+  const judges = new Set(board.judges.map((j) => j.id));
+  const still = new Set(board.entries.filter((e) => !isWithdrawn(e)).map((e) => e.id));
+  const given = (board.scored ?? board.scores).filter((s) => !!s.roundId && ids.has(s.roundId) && judges.has(s.judgeId) && still.has(s.entryId));
+  return { submitted: given.length, possible: judges.size * still.size * parts.length };
 }
 
 function combinedMarks(marks: NonNullable<Board["scored"]>, parts: Round[]): NonNullable<Board["scored"]> {

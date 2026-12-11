@@ -601,7 +601,8 @@ create trigger scores_check
 
 -- Submitted scores are final. One changes only through a recorded score correction: the judge's own, with its reason,
 -- in an event without live scoring; in a pageant, one every other judge agreed to (or the organizer approved, for a
--- judge alone on their panel). settle_score_correction applies it (see Score corrections).
+-- judge alone on their panel). settle_score_correction applies it (see Score corrections). Before its deliberation, an
+-- event without live scoring also lets a judge score again any entry they've scored (migration 051).
 -- Deleting (developer reset) is still allowed.
 create or replace function public.forbid_score_update()
 returns trigger
@@ -610,6 +611,14 @@ as $$
 declare
   correction text := nullif(current_setting('livescoring.correction', true), '');
 begin
+  if new.activity_id = old.activity_id and new.judge_id = old.judge_id and new.entry_id = old.entry_id
+     and new.round_id is not distinct from old.round_id
+     and exists (
+       select 1 from public.activities a
+       where a.id = new.activity_id and a.kind = 'event' and not a.live_scoring and a.session_state = 'live'
+     ) then
+    return new;
+  end if;
   if correction is not null
      and new.activity_id = old.activity_id and new.judge_id = old.judge_id and new.entry_id = old.entry_id
      and new.round_id is not distinct from old.round_id

@@ -317,15 +317,17 @@ function ResultsDocument({
   details: EntryDetailsSheet | null;
   /** An event's special awards, a page each after the results (see awards.ts). */
   awards?: AwardStanding[];
-  /** An event judged in parts: a column each, its points of its share, in place of the judges' (see partPoints). */
+  /** An event judged in parts: a column each, its points of its share, before the judges' (see partPoints). */
   parts?: { weights: { round: Round; weight: number }[]; rows: StandingRow[] } | null;
 }) {
   const { activity, judges } = board;
   const fields = details?.fields ?? [];
   const pointsOf = new Map((parts?.rows ?? []).map((r) => [r.entry.id, r.points]));
-  const columns = parts ? parts.weights.length : judges.length;
-  // Each part is rounded on its own; the total adds up the exact values.
-  const meta = parts ? "Each part's column is its points toward the total, averaged across the judges and rounded on its own, so a row's parts may differ from its total in the last decimal place." : undefined;
+  const columns = (parts?.weights.length ?? 0) + judges.length;
+  // Each part is rounded on its own; the total adds up the exact values. A judge's column is their total over every part.
+  const meta = parts
+    ? "Each part's column is its points toward the total, averaged across the judges and rounded on its own, so a row's parts may not add up exactly to its total. Each judge's column is their own total, out of 100."
+    : undefined;
   // Ties broken in the deliberation are broken by corrected scores (listed with the corrections). Activities whose chair
   // put a tie in order before keep that order, listed here; any other tie shares its rank.
   const ranked = rankEntries(board.entries, judges, board.scores, activity);
@@ -352,17 +354,16 @@ function ResultsDocument({
                 {f.name}
               </Text>
             ))}
-            {parts
-              ? parts.weights.map((w) => (
-                  <Text key={w.round.id} style={[s.cell, s.judge]}>
-                    {`${w.round.name} (${formatBound(Math.round(w.weight * 100) / 100)}%)`}
-                  </Text>
-                ))
-              : judges.map((j) => (
-                  <Text key={j.id} style={[s.cell, s.judge]}>
-                    {j.name}
-                  </Text>
-                ))}
+            {parts?.weights.map((w) => (
+              <Text key={w.round.id} style={[s.cell, s.judge]}>
+                {shareLabel(w)}
+              </Text>
+            ))}
+            {judges.map((j) => (
+              <Text key={j.id} style={[s.cell, s.judge]}>
+                {j.name}
+              </Text>
+            ))}
             <Text style={[s.cell, s.average]}>{parts ? "Total" : "Average"}</Text>
           </View>
           {rows.map((row) => (
@@ -375,23 +376,20 @@ function ResultsDocument({
                   {details?.byEntry[row.entry.id]?.[f.id] ?? ""}
                 </Text>
               ))}
-              {parts
-                ? parts.weights.map((w) => {
-                    const v = pointsOf.get(row.entry.id)?.get(w.round.id);
-                    return (
-                      <Text key={w.round.id} style={[s.cell, s.judge]}>
-                        {v === null || v === undefined ? "—" : v.toFixed(activity.resultDecimals)}
-                      </Text>
-                    );
-                  })
-                : judges.map((j) => {
-                    const v = row.scores.get(j.id);
-                    return (
-                      <Text key={j.id} style={[s.cell, s.judge]}>
-                        {v === undefined ? "—" : scoreText(v, activity)}
-                      </Text>
-                    );
-                  })}
+              {parts?.weights.map((w) => (
+                <Text key={w.round.id} style={[s.cell, s.judge]}>
+                  {pointsText(pointsOf.get(row.entry.id)?.get(w.round.id), activity.resultDecimals)}
+                </Text>
+              ))}
+              {judges.map((j) => {
+                const v = row.scores.get(j.id);
+                return (
+                  <Text key={j.id} style={[s.cell, s.judge]}>
+                    {/* In parts, a judge's total is worked out from their scores: shown as the results are. */}
+                    {parts ? pointsText(v, activity.resultDecimals) : v === undefined ? "—" : scoreText(v, activity)}
+                  </Text>
+                );
+              })}
               <Text style={[s.cell, s.average]}>{rowAverageText(row, activity)}</Text>
             </View>
           ))}
@@ -500,7 +498,7 @@ function JudgeSheetPage({ section, judge, info }: { section: SheetSection; judge
       <View style={s.table}>
         <View style={s.headRow} fixed>
           <Text style={[s.cell, s.number]}>No.</Text>
-          <Text style={[s.cell, s.entry]}>{part ? "Candidate" : "Entry"}</Text>
+          <Text style={[s.cell, s.entry]}>{activity.kind === "pageant" ? "Candidate" : "Entry"}</Text>
           {criteria.map((c) => (
             <Text key={c.id} style={[s.cell, s.judge]}>
               {`${c.name} (${formatBound(c.max)})`}
@@ -524,16 +522,83 @@ function JudgeSheetPage({ section, judge, info }: { section: SheetSection; judge
  * The judges' score sheets: a page per judge, or with several sections (a pageant sub-activity's parts) a page per
  * judge for each, a judge's pages together so each can be handed to them to check. `title`: what the whole PDF is of.
  */
-function JudgeSheetsDocument({ sections, info, title }: { sections: SheetSection[]; info: ReportInfo; title: string }) {
+function JudgeSheetsDocument({ sections, info, title, totals }: { sections: SheetSection[]; info: ReportInfo; title: string; totals?: JudgeTotals | null }) {
   const judges = [...new Map(sections.flatMap((section) => section.board.judges).map((j) => [j.id, j])).values()];
   return (
     <Document title={`${title}, judges' score sheets`} author="Tabulous" creator="Tabulous">
-      {judges.flatMap((judge) =>
-        sections
-          .filter((section) => section.board.judges.some((j) => j.id === judge.id))
-          .map((section, i) => <JudgeSheetPage key={`${judge.id}-${i}`} section={section} judge={judge} info={info} />),
-      )}
+      {judges.flatMap((judge) => {
+        const own = sections.filter((section) => section.board.judges.some((j) => j.id === judge.id));
+        const rows = totals?.byJudge.get(judge.id);
+        return [
+          ...own.map((section, i) => <JudgeSheetPage key={`${judge.id}-${i}`} section={section} judge={judge} info={info} />),
+          ...(totals && rows && own[0] ? [<JudgeTotalsPage key={`${judge.id}-total`} section={own[0]} judge={judge} info={info} weights={totals.weights} rows={rows} />] : []),
+        ];
+      })}
     </Document>
+  );
+}
+
+/** An event judged in parts: each judge's own points on each part and their total (see judgeTotals). */
+type JudgeTotals = { weights: { round: Round; weight: number }[]; byJudge: Map<string, StandingRow[]> };
+
+const shareLabel = (w: { round: Round; weight: number }) => `${w.round.name} (${formatBound(Math.round(w.weight * 100) / 100)}%)`;
+const pointsText = (v: number | null | undefined, places: number) => (v === null || v === undefined ? "—" : v.toFixed(places));
+
+/**
+ * The last of a judge's score sheets in an event judged in parts, after their sheet for each part: each entry's points
+ * on each part, the judge's score as a share of it, and their total out of 100 (their column in the results).
+ */
+function JudgeTotalsPage({ section, judge, info, weights, rows }: { section: SheetSection; judge: Judge; info: ReportInfo; weights: JudgeTotals["weights"]; rows: StandingRow[] }) {
+  const { activity } = section.board;
+  const row = (r: StandingRow) => (
+    <View key={r.entry.id} style={s.row} wrap={false}>
+      <Text style={[s.cell, s.number]}>{r.number}</Text>
+      <Text style={[s.cell, s.entry]}>{r.entry.name}</Text>
+      {weights.map((w) => (
+        <Text key={w.round.id} style={[s.cell, s.judge]}>
+          {pointsText(r.points.get(w.round.id), activity.resultDecimals)}
+        </Text>
+      ))}
+      <Text style={[s.cell, s.average]}>{isWithdrawn(r.entry) ? "Withdrawn" : pointsText(r.total, activity.resultDecimals)}</Text>
+    </View>
+  );
+  // The last rows go with the sign-off, as on each part's sheet.
+  const kept = rows.slice(-2);
+  return (
+    <Page size="A4" orientation={weights.length > 4 ? "landscape" : "portrait"} style={s.page}>
+      <Header
+        info={info}
+        eyebrow="Judge's score sheet"
+        title={activity.name}
+        subtitle="Total"
+        location={activity.location}
+        meta="Each part's column is this judge's score as points toward their total out of 100, rounded on its own, so a row's parts may not add up exactly to its total."
+        byline={
+          <>
+            {judge.name}
+            <Text style={s.bylineRole}>{`, ${roleOf(judge)}`}</Text>
+          </>
+        }
+      />
+      <View style={s.table}>
+        <View style={s.headRow} fixed>
+          <Text style={[s.cell, s.number]}>No.</Text>
+          <Text style={[s.cell, s.entry]}>Entry</Text>
+          {weights.map((w) => (
+            <Text key={w.round.id} style={[s.cell, s.judge]}>
+              {shareLabel(w)}
+            </Text>
+          ))}
+          <Text style={[s.cell, s.average]}>Total</Text>
+        </View>
+        {rows.slice(0, rows.length - kept.length).map(row)}
+        <View wrap={false}>
+          {kept.map(row)}
+          <SignOff judges={[judge]} signatories={info.signatories ?? []} signatures={section.signatures === undefined ? info.signatures : section.signatures} />
+        </View>
+      </View>
+      <Footer info={info} perSheet />
+    </Page>
   );
 }
 
@@ -736,6 +801,7 @@ export function renderJudgeSheetsPdf(
     corrections = [],
     signatures = null,
     parts,
+    totals = null,
   }: {
     timeZone?: string;
     reportId: string;
@@ -747,6 +813,8 @@ export function renderJudgeSheetsPdf(
     signatures?: JudgeSignature[] | null;
     /** A pageant sub-activity in parts: each part's board, name, corrections and signatures, in order. */
     parts?: { board: Board; part: string; corrections: CorrectionView[]; signatures: JudgeSignature[] | null }[];
+    /** An event judged in parts: each judge's totals, a sheet after their parts' (see judgeTotals). */
+    totals?: JudgeTotals | null;
   },
 ): Promise<Buffer> {
   const corrected = (list: CorrectionView[]) => new Map(list.map((c) => [`${c.judgeId}|${c.entryId}`, c]));
@@ -757,6 +825,7 @@ export function renderJudgeSheetsPdf(
     <JudgeSheetsDocument
       sections={sections}
       title={part ? `${board.activity.name}, ${part}` : board.activity.name}
+      totals={totals}
       info={{ generatedAt: generatedAt(timeZone), reportId, organizer, signatories, signatures, checkUrl }}
     />,
   );
