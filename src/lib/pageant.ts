@@ -512,6 +512,11 @@ export type StandingRow = {
    * decimal places, half up), or null before any score. The total adds up the exact percentages, not these.
    */
   parts: Map<string, number | null>;
+  /**
+   * Per sub-activity in the basis: what it adds to the total, its exact percentage at its share (87.5% of a 60% part
+   * adds 52.5), as shown (rounded half up). An event's results show its parts this way (see partPoints).
+   */
+  points: Map<string, number | null>;
   /** The weighted total out of 100, rounded half up to the results' decimal places, once every part has a score. */
   total: number | null;
   rank: number | null;
@@ -604,6 +609,7 @@ export function standingsBy(
 
   const rows: StandingRow[] = entries.map((entry, i) => {
     const parts = new Map<string, number | null>();
+    const points = new Map<string, number | null>();
     const withdrawn = isWithdrawn(entry);
     let sum = ZERO;
     let scored = true;
@@ -612,8 +618,10 @@ export function standingsBy(
       const judgeIds = panels.get(round.id)!;
       const { percent } = percentOf(round, entry.id, board.scores, judgeIds, board.rounds);
       parts.set(round.id, percent === null ? null : roundHalfUp(percent, places));
-      if (percent === null) scored = false;
-      else sum = plus(sum, over(times(weight, percent), hundred));
+      const share = percent === null ? null : over(times(weight, percent), hundred);
+      points.set(round.id, share === null ? null : roundHalfUp(share, places));
+      if (share === null) scored = false;
+      else sum = plus(sum, share);
       // Held back or not (see withheldRounds): every judge has given theirs.
       if (judgeIds.size === 0 || givenCount(round, entry.id, scoreMarks(board), judgeIds, board.rounds) < judgeIds.size) complete = false;
     }
@@ -626,6 +634,7 @@ export function standingsBy(
       hasDeduction: off.n > BigInt(0),
       number: entry.number ?? i + 1,
       parts,
+      points,
       total,
       rank: null,
       complete: complete || withdrawn,

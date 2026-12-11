@@ -2,9 +2,10 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { firstNames } from "@/lib/names";
-import { isWithdrawn, liveStandings, rankEntries, rowAverageText, scoreText, type RankedRow } from "@/lib/scoring";
+import { formatBound, isWithdrawn, liveStandings, rankEntries, rowAverageText, scoreText, type RankedRow } from "@/lib/scoring";
+import type { StandingRow } from "@/lib/pageant";
 import { applyTieBreaks } from "@/lib/ties";
-import type { Board, ScoredMark } from "@/lib/types";
+import type { Board, Round, ScoredMark } from "@/lib/types";
 import { Avatar } from "./avatar";
 
 type Place = "first" | "podium" | "rest";
@@ -90,14 +91,22 @@ export function Scoreboard({
   scored,
   stage = false,
   footnote,
+  parts = null,
 }: {
   board: Board;
   ranked: boolean;
   scored?: ScoredMark[];
   stage?: boolean;
   footnote?: string;
+  /** An event judged in parts: a column each, its points of its share, in place of the judges' (see partPoints). */
+  parts?: { weights: { round: Round; weight: number }[]; rows: StandingRow[] } | null;
 }) {
   const { activity, judges } = board;
+  const pointsOf = useMemo(() => new Map((parts?.rows ?? []).map((r) => [r.entry.id, r.points])), [parts]);
+  const pointsText = (entryId: string, roundId: string) => {
+    const v = pointsOf.get(entryId)?.get(roundId);
+    return v === null || v === undefined ? "—" : v.toFixed(activity.resultDecimals);
+  };
   const held = scored !== undefined;
   // Worked out again only when the board changes, so the effects below run when there's something new to show.
   const { rows, done, firstRestIndex } = useMemo(() => {
@@ -237,7 +246,8 @@ export function Scoreboard({
   // On a stage the columns share the screen's width however many judges there are (nobody can scroll a projector
   // sideways), and the values in them are sized to fit. Names get the larger share: a score needs only five characters.
   // No judges yet (the link shared while the activity is being set up): no judge columns, as repeat(0, …) isn't valid.
-  const judgeCols = judges.length ? `repeat(${judges.length}, ${stage ? "minmax(0, 1fr)" : "minmax(6rem, 1fr)"})` : "";
+  const count = parts ? parts.weights.length : judges.length;
+  const judgeCols = count ? `repeat(${count}, ${stage ? "minmax(0, 1fr)" : "minmax(6rem, 1fr)"})` : "";
   const entryCol = stage ? "minmax(0, 2.2fr)" : "minmax(12rem, 1.6fr)";
   const averageCol = stage ? "minmax(0, 1.2fr)" : "minmax(7rem, 1fr)";
   const columns = ranked ? `minmax(3.5rem, 6rem) ${entryCol} ${judgeCols} ${averageCol}` : `${entryCol} ${judgeCols} ${averageCol}`;
@@ -271,13 +281,19 @@ export function Scoreboard({
       >
         {ranked && <span>Rank</span>}
         <span>{activity.kind === "pageant" ? "Candidate" : "Entry"}</span>
-        {judges.map((j) => (
-          <span key={j.id} className={`flex min-w-0 items-center text-center ${stage ? "@container justify-center gap-[0.5em]" : "flex-col gap-2"}`}>
-            <Avatar name={j.name || nameOf(j.id)} src={j.photoUrl} size={stage ? "min(2.6vw, 4.6vh)" : 88} className={stage ? "@max-[7.5rem]:hidden" : ""} />
-            <span className={stage ? "min-w-0 truncate" : "w-full truncate text-[clamp(0.95rem,1vw,1.2rem)]"}>{nameOf(j.id)}</span>
-          </span>
-        ))}
-        <span className="text-right">{held ? "Scored" : "Average"}</span>
+        {parts
+          ? parts.weights.map((w) => (
+              <span key={w.round.id} className={`min-w-0 truncate text-center ${stage ? "" : "text-[clamp(0.95rem,1vw,1.2rem)]"}`}>
+                {w.round.name} <span className="font-normal">{formatBound(Math.round(w.weight * 100) / 100)}%</span>
+              </span>
+            ))
+          : judges.map((j) => (
+              <span key={j.id} className={`flex min-w-0 items-center text-center ${stage ? "@container justify-center gap-[0.5em]" : "flex-col gap-2"}`}>
+                <Avatar name={j.name || nameOf(j.id)} src={j.photoUrl} size={stage ? "min(2.6vw, 4.6vh)" : 88} className={stage ? "@max-[7.5rem]:hidden" : ""} />
+                <span className={stage ? "min-w-0 truncate" : "w-full truncate text-[clamp(0.95rem,1vw,1.2rem)]"}>{nameOf(j.id)}</span>
+              </span>
+            ))}
+        <span className="text-right">{parts ? "Total" : held ? "Scored" : "Average"}</span>
       </div>
 
       <div ref={areaRef} className={stage ? "min-h-0 flex-1 overflow-hidden" : undefined}>
@@ -344,7 +360,22 @@ export function Scoreboard({
                   </p>
                 </div>
 
-                {judges.map((j) => {
+                {parts?.weights.map((w) => {
+                  const text = pointsText(row.entry.id, w.round.id);
+                  return (
+                    <span
+                      key={w.round.id}
+                      className={`tabular hidden rounded-md py-1 text-center lg:block ${container} ${
+                        text !== "—" ? "text-[clamp(1.05rem,1.8vw,2.25rem)] text-mint" : "text-[clamp(1rem,1.4vw,1.75rem)] text-powder"
+                      }`}
+                      style={text !== "—" ? size(0.3, 2.2) : size(0.24, 1.7)}
+                    >
+                      <span className="sr-only">{w.round.name}: </span>
+                      <span style={fit(text)}>{text}</span>
+                    </span>
+                  );
+                })}
+                {!parts && judges.map((j) => {
                   const v = row.scores.get(j.id);
                   const key = `${row.entry.id}:${j.id}`;
                   const isDone = done.has(key);
@@ -397,8 +428,18 @@ export function Scoreboard({
                     </p>
                   )}
                 </div>
-                {/* On a phone, each judge's score is a chip, in a line of their own under the name and the average. */}
-                {judges.length > 0 && (
+                {/* On a phone, each judge's score (or each part's points) is a chip, in a line of their own under the name and the average. */}
+                {parts && (
+                  <ul className={`flex flex-wrap gap-1.5 lg:hidden ${ranked ? "col-span-2 col-start-2" : "col-span-full"}`}>
+                    {parts.weights.map((w) => (
+                      <li key={w.round.id} className={`tabular inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm text-mint ${top ? "bg-prussian/60" : "bg-oxford"}`}>
+                        <span className="text-powder">{w.round.name}</span>
+                        {pointsText(row.entry.id, w.round.id)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {!parts && judges.length > 0 && (
                   <ul className={`flex flex-wrap gap-1.5 lg:hidden ${ranked ? "col-span-2 col-start-2" : "col-span-full"}`}>
                     {judges.map((j) => {
                       const v = row.scores.get(j.id);

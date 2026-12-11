@@ -307,6 +307,7 @@ function ResultsDocument({
   corrections,
   details,
   awards = [],
+  parts = null,
 }: {
   board: Board;
   info: ReportInfo;
@@ -316,9 +317,15 @@ function ResultsDocument({
   details: EntryDetailsSheet | null;
   /** An event's special awards, a page each after the results (see awards.ts). */
   awards?: AwardStanding[];
+  /** An event judged in parts: a column each, its points of its share, in place of the judges' (see partPoints). */
+  parts?: { weights: { round: Round; weight: number }[]; rows: StandingRow[] } | null;
 }) {
   const { activity, judges } = board;
   const fields = details?.fields ?? [];
+  const pointsOf = new Map((parts?.rows ?? []).map((r) => [r.entry.id, r.points]));
+  const columns = parts ? parts.weights.length : judges.length;
+  // Each part is rounded on its own; the total adds up the exact values.
+  const meta = parts ? "Each part's column is its points toward the total, averaged across the judges and rounded on its own, so a row's parts may differ from its total in the last decimal place." : undefined;
   // Ties broken in the deliberation are broken by corrected scores (listed with the corrections). Activities whose chair
   // put a tie in order before keep that order, listed here; any other tie shares its rank.
   const ranked = rankEntries(board.entries, judges, board.scores, activity);
@@ -332,8 +339,8 @@ function ResultsDocument({
 
   return (
     <Document title={`${label} results`} author="Tabulous" creator="Tabulous">
-      <Page size="A4" orientation={judges.length + fields.length > 4 ? "landscape" : "portrait"} style={s.page}>
-        <Header info={info} title={activity.name} subtitle={part} location={activity.location} />
+      <Page size="A4" orientation={columns + fields.length > 4 ? "landscape" : "portrait"} style={s.page}>
+        <Header info={info} title={activity.name} subtitle={part} location={activity.location} meta={meta} />
 
         <View style={s.table}>
           <View style={s.headRow} fixed>
@@ -345,12 +352,18 @@ function ResultsDocument({
                 {f.name}
               </Text>
             ))}
-            {judges.map((j) => (
-              <Text key={j.id} style={[s.cell, s.judge]}>
-                {j.name}
-              </Text>
-            ))}
-            <Text style={[s.cell, s.average]}>Average</Text>
+            {parts
+              ? parts.weights.map((w) => (
+                  <Text key={w.round.id} style={[s.cell, s.judge]}>
+                    {`${w.round.name} (${formatBound(Math.round(w.weight * 100) / 100)}%)`}
+                  </Text>
+                ))
+              : judges.map((j) => (
+                  <Text key={j.id} style={[s.cell, s.judge]}>
+                    {j.name}
+                  </Text>
+                ))}
+            <Text style={[s.cell, s.average]}>{parts ? "Total" : "Average"}</Text>
           </View>
           {rows.map((row) => (
             <View key={row.entry.id} style={row.rank !== null && row.rank <= 3 ? [s.row, s.podiumRow] : s.row} wrap={false}>
@@ -362,14 +375,23 @@ function ResultsDocument({
                   {details?.byEntry[row.entry.id]?.[f.id] ?? ""}
                 </Text>
               ))}
-              {judges.map((j) => {
-                const v = row.scores.get(j.id);
-                return (
-                  <Text key={j.id} style={[s.cell, s.judge]}>
-                    {v === undefined ? "—" : scoreText(v, activity)}
-                  </Text>
-                );
-              })}
+              {parts
+                ? parts.weights.map((w) => {
+                    const v = pointsOf.get(row.entry.id)?.get(w.round.id);
+                    return (
+                      <Text key={w.round.id} style={[s.cell, s.judge]}>
+                        {v === null || v === undefined ? "—" : v.toFixed(activity.resultDecimals)}
+                      </Text>
+                    );
+                  })
+                : judges.map((j) => {
+                    const v = row.scores.get(j.id);
+                    return (
+                      <Text key={j.id} style={[s.cell, s.judge]}>
+                        {v === undefined ? "—" : scoreText(v, activity)}
+                      </Text>
+                    );
+                  })}
               <Text style={[s.cell, s.average]}>{rowAverageText(row, activity)}</Text>
             </View>
           ))}
@@ -669,6 +691,7 @@ export function renderResultsPdf(
     signatures = null,
     details = null,
     awards = [],
+    parts = null,
   }: {
     timeZone?: string;
     reportId: string;
@@ -680,6 +703,7 @@ export function renderResultsPdf(
     signatures?: JudgeSignature[] | null;
     details?: EntryDetailsSheet | null;
     awards?: AwardStanding[];
+    parts?: { weights: { round: Round; weight: number }[]; rows: StandingRow[] } | null;
   },
 ): Promise<Buffer> {
   return renderToBuffer(
@@ -689,6 +713,7 @@ export function renderResultsPdf(
       corrections={corrections}
       details={details}
       awards={awards}
+      parts={parts}
       info={{ generatedAt: generatedAt(timeZone), reportId, organizer, signatories, signatures, checkUrl }}
     />,
   );

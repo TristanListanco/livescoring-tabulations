@@ -2,7 +2,7 @@
 
 import { runningSegment } from "@/lib/lifecycle";
 import { showingBoard } from "@/lib/pageant";
-import { combinedBoard, hasEventParts } from "@/lib/event-parts";
+import { combinedBoard, hasEventParts, partPoints } from "@/lib/event-parts";
 import { scoreProgress } from "@/lib/scoring";
 import { SURVEY_URL } from "@/lib/survey";
 import type { Activity, Board } from "@/lib/types";
@@ -109,7 +109,15 @@ export function LiveBoard({ board: full }: { board: Board }) {
           {pageantWaiting(full.activity, full.scores.length > 0 || (full.scored?.length ?? 0) > 0)}
         </p>
       ) : (
-        <Scoreboard board={board} ranked={ranked && !held} scored={scored} stage={stage} footnote={summary} />
+        <Scoreboard
+          board={board}
+          ranked={ranked && !held}
+          scored={scored}
+          stage={stage}
+          footnote={summary}
+          // In parts, once the scores are out: a column each, its points of its share, then the total.
+          parts={held ? null : partPoints(full)}
+        />
       )}
       {/* Its special awards, once the results are out: on a stage, a strip under the board. */}
       {full.awards && <AwardsBoard awards={full.awards} places={full.activity.resultDecimals} stage={stage} />}

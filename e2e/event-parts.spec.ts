@@ -1,10 +1,13 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { deleteActivityNamed, fillEntries, openJudgeLink, screenPath, signInAsSuperAdmin, submitScore, supabaseAdmin, tapScore } from "./helpers";
+import { readFileSync } from "node:fs";
+import { ADMIN_PASSWORD, deleteActivityNamed, exportFile, fillEntries, openJudgeLink, screenPath, signInAsSuperAdmin, snap, submitScore, supabaseAdmin, tapScore } from "./helpers";
 
-// An event judged in parts: Presentation 80% and Other matter 20%, each scored 1 to 10. Its score is the weighted total
-// out of 100 (8 and 6 make 64 + 12 = 76). Entry by entry, a judge scores the entry shown on every part before the next;
-// part by part, the desk puts one part on judges' screens at a time. In the deliberation a judge reviews, and corrects,
+// An event judged in parts, each scored its own way. Set up in the form: Presentation 60% by criteria (Content 60,
+// Delivery 40), Other matter 20% and Q&A 20% each scored 1 to 10. Its score is the weighted total out of 100 (85 of 100,
+// 8 and 6 make 51 + 16 + 12 = 79), and the results show each part's points beside it. Entry by entry, a judge scores
+// the entry shown on every part before the next. Set up directly: Presentation 80% and Other matter 20%, judged part by
+// part, the desk putting one part on judges' screens at a time; in the deliberation a judge reviews, and corrects,
 // their scores a part at a time.
 
 const api = supabaseAdmin()!;
@@ -39,16 +42,27 @@ test.afterAll(async () => {
   await fetch(`${api.url}/rest/v1/activities?id=eq.${byPart.id}`, { method: "DELETE", headers: api.headers });
 });
 
-test("an event judged in parts entry by entry: each part scored, the results their weighted total", async ({ page, browser }) => {
+test("an event judged in three parts entry by entry, one by criteria: each part scored, the results its points and the total", async ({ page, browser }) => {
   test.slow();
   await signInAsSuperAdmin(page);
   await page.goto("/admin/new");
   await page.getByLabel("Name", { exact: true }).fill(NAME);
   await page.getByRole("checkbox", { name: /^Judge in parts/ }).check();
   await page.getByLabel(`Name of part 1 of ${NAME}`).fill("Presentation");
-  await page.getByLabel(`Share of the event's score for ${NAME} · Presentation`).fill("80");
   await page.getByLabel(`Name of part 2 of ${NAME}`).fill("Other matter");
+  await page.getByRole("button", { name: `Add a part to ${NAME}` }).click();
+  await page.getByLabel(`Name of part 3 of ${NAME}`).fill("Q&A");
+  await page.getByLabel(`Share of the event's score for ${NAME} · Presentation`).fill("60");
   await page.getByLabel(`Share of the event's score for ${NAME} · Other matter`).fill("20");
+  await page.getByLabel(`Share of the event's score for ${NAME} · Q&A`).fill("20");
+  // Presentation by criteria, under its own Scoring; the other two keep simple scoring, 1 to 10.
+  const presentation = `${NAME} · Presentation`;
+  await page.locator("summary", { hasText: `Scoring for ${presentation}` }).click();
+  await page.getByRole("group", { name: `${presentation}: Method` }).getByRole("radio", { name: "Criteria" }).check();
+  await page.getByLabel(`${presentation}: Criterion 1 name`).fill("Content");
+  await page.getByLabel(`${presentation}: Criterion 1 Max points`).fill("60");
+  await page.getByLabel(`${presentation}: Criterion 2 name`).fill("Delivery");
+  await page.getByLabel(`${presentation}: Criterion 2 Max points`).fill("40");
   await expect(page.getByRole("group", { name: "Judging order" }).getByRole("radio", { name: /^Entry by entry/ })).toBeChecked();
   await page.getByRole("radio", { name: /^Live results/ }).check();
   await page.getByRole("button", { name: "Remove judge 3" }).click();
@@ -64,14 +78,15 @@ test("an event judged in parts entry by entry: each part scored, the results the
   const id = adminPath.split("/").pop()!;
 
   // Its parts are kept as the pageant's are: under one row worth the whole score, judged entry by entry.
-  const rounds = await read<{ name: string; weight: number; parent_id: string | null; candidate_order: boolean }[]>(
-    `rounds?activity_id=eq.${id}&select=name,weight,parent_id,candidate_order&order=position`,
+  const rounds = await read<{ name: string; weight: number; parent_id: string | null; candidate_order: boolean; scoring_mode: string }[]>(
+    `rounds?activity_id=eq.${id}&select=name,weight,parent_id,candidate_order,scoring_mode&order=position`,
   );
   const container = rounds.find((r) => r.parent_id === null)!;
   expect(container.candidate_order).toBe(true);
-  expect(rounds.filter((r) => r.parent_id !== null).map((r) => [r.name, Number(r.weight)])).toEqual([
-    ["Presentation", 80],
-    ["Other matter", 20],
+  expect(rounds.filter((r) => r.parent_id !== null).map((r) => [r.name, Number(r.weight), r.scoring_mode])).toEqual([
+    ["Presentation", 60, "criteria"],
+    ["Other matter", 20, "simple"],
+    ["Q&A", 20, "simple"],
   ]);
 
   const code = (await page.locator("p").filter({ hasText: /^Judge code [A-Z0-9]{6}$/ }).first().textContent())!.replace("Judge code ", "");
@@ -89,20 +104,46 @@ test("an event judged in parts entry by entry: each part scored, the results the
   await expect(page.getByRole("heading", { name: "Judged entry by entry" })).toBeVisible(REALTIME);
   await page.getByRole("button", { name: "Show first entry", exact: true }).click();
 
-  // Ana scores Agila's Presentation, and her screen moves on to its Other matter by itself.
-  await expect(ana.getByRole("heading", { level: 1 })).toHaveText("Agila", REALTIME);
-  await expect(partInHand(ana)).toHaveText("Presentation", REALTIME);
-  await submitScore(ana, "Agila", "8", "8.00");
-  await expect(partInHand(ana)).toHaveText("Other matter", REALTIME);
-  await submitScore(ana, "Agila", "6", "6.00");
-  await expect(ana.getByRole("heading", { level: 1 })).toHaveText("You've scored every part", REALTIME);
+  // Ana scores Agila's Presentation on its criteria, and her screen moves on to each other part by itself.
+  const scoreEntry = async (name: string, [content, delivery, other, qa]: string[]) => {
+    await expect(ana.getByRole("heading", { level: 1 })).toHaveText(name, REALTIME);
+    await expect(partInHand(ana)).toHaveText("Presentation", REALTIME);
+    await expect(ana.getByRole("button", { name: /^Content/ })).toHaveAttribute("aria-pressed", "true");
+    await tapScore(ana, content);
+    await ana.getByRole("button", { name: "Next: Delivery" }).click();
+    await tapScore(ana, delivery);
+    await ana.getByRole("button", { name: "Submit score" }).click();
+    await ana.getByRole("dialog").getByRole("button", { name: "Submit", exact: true }).click();
+    await expect(partInHand(ana)).toHaveText("Other matter", REALTIME);
+    await submitScore(ana, name, other, `${other}.00`);
+    await expect(partInHand(ana)).toHaveText("Q&A", REALTIME);
+    await submitScore(ana, name, qa, `${qa}.00`);
+  };
+  await scoreEntry("Agila", ["50", "35", "8", "6"]);
   await expect(page.getByRole("status").filter({ hasText: "Every judge has scored Agila." })).toBeVisible(REALTIME);
+  await expect(ana.getByRole("heading", { level: 1 })).toHaveText("You've scored every part", REALTIME);
+  // The desk says what the audience sees: the total over every part, not one part's average.
+  await expect(page.getByText("Rank 1 · 79.00 total")).toBeVisible(REALTIME);
 
-  // The audience sees Agila's total over both parts: 8 of 10 for 80%, 6 of 10 for 20%.
+  // The audience sees each part's points of its share and the total: 85 of 100 for 60%, 8 and 6 of 10 for 20% each.
   const audience = await page.context().newPage();
   await audience.goto(livePath);
-  await expect(audience.getByText("76.00", { exact: true }).first()).toBeVisible(REALTIME);
+  const agila = audience.getByRole("listitem").filter({ hasText: "Agila" });
+  await expect(agila).toContainText(/Presentation:\s*51\.00/, REALTIME);
+  await expect(agila).toContainText(/Other matter:\s*16\.00/);
+  await expect(agila).toContainText(/Q&A:\s*12\.00/);
+  await expect(agila).toContainText("79.00");
+  await snap(audience, "live results by part");
   await audience.close();
+
+  // Bagwis too (70, 9 and 7: 42 + 18 + 14 = 74), and the results PDF lists each part and the total.
+  await page.getByRole("button", { name: "Next: Bagwis" }).click();
+  await scoreEntry("Bagwis", ["40", "30", "9", "7"]);
+  // Every score is in, so judging ends by itself.
+  await expect(page.getByText("Every judge scored every entry, so it ended by itself.")).toBeVisible(REALTIME);
+  const download = await exportFile(page, "Results (PDF)");
+  expect(readFileSync(await download.path()).subarray(0, 5).toString()).toBe("%PDF-");
+  await download.saveAs(test.info().outputPath("results.pdf"));
   await ana.context().close();
 });
 
@@ -172,7 +213,7 @@ test.describe.serial("an event judged in parts part by part, with a deliberation
     await expect(page.getByText("Time limit for scoring")).toHaveCount(0);
   });
 
-  test("in the deliberation a judge reviews and corrects their scores a part at a time", async ({ browser }) => {
+  test("in the deliberation a judge reviews and corrects their scores a part at a time", async ({ browser, page }) => {
     test.skip(missing050, "This database doesn't have migration 050 yet.");
     await rest(`activities?id=eq.${byPart.id}`, { session_state: "deliberation" }, "PATCH");
     const ana = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage();
@@ -201,5 +242,16 @@ test.describe.serial("an event judged in parts part by part, with a deliberation
     const scores = await read<{ round_id: string; value: number }[]>(`scores?entry_id=eq.${entry.agila}&select=round_id,value`);
     expect(Object.fromEntries(scores.map((s) => [s.round_id, Number(s.value)]))).toEqual({ [round.presentation]: 8, [round.other]: 9 });
     await ana.context().close();
+
+    // The private tally starts with each part's points of its share and the total, before each judge's scores: Agila
+    // 8 and now 9 make 64 + 18, Bagwis 7 and 9 make 56 + 18.
+    await signInAsSuperAdmin(page);
+    await page.goto(`/admin/${byPart.id}/tally`);
+    await page.getByLabel("Super admin password").fill(ADMIN_PASSWORD);
+    await page.getByRole("button", { name: "Open the tally" }).click();
+    const results = page.getByRole("region", { name: "Results by part" });
+    await expect(results.getByRole("row").filter({ hasText: "Agila" })).toHaveText(/^1\s*1\s*Agila\s*64\.00\s*18\.00\s*82\.00$/, REALTIME);
+    await expect(results.getByRole("row").filter({ hasText: "Bagwis" })).toHaveText(/^2\s*2\s*Bagwis\s*56\.00\s*18\.00\s*74\.00$/);
+    await snap(page, "tally by part");
   });
 });

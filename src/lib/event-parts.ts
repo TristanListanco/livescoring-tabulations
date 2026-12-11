@@ -1,4 +1,4 @@
-import { partsOf } from "./pageant";
+import { partsOf, partWeights, standingsBy, type StandingRow, type Weight } from "./pageant";
 import type { Board, Round, Score } from "./types";
 
 /**
@@ -56,6 +56,20 @@ export function combinedBoard(board: Board): Board {
     scores,
     ...(scored ? { scored } : {}),
   };
+}
+
+/**
+ * An event's parts as its results show them beside the total: each entry's average on each part, as points of its
+ * share (87.5% on a 60% part is 52.5), in `rows[].points`, rounded to the results' places. Only the scores of judges
+ * who've scored the entry on every part count, as for its total (see combinedBoard), so the parts add up to the total
+ * but for rounding. Nothing for an event judged as a whole.
+ */
+export function partPoints(board: Board): { weights: Weight[]; rows: StandingRow[] } | null {
+  const container = partsContainer(board);
+  if (!container) return null;
+  const counted = new Set(combinedBoard(board).scores.map((s) => `${s.entryId}|${s.judgeId}`));
+  const scores = board.scores.filter((s) => counted.has(`${s.entryId}|${s.judgeId}`));
+  return standingsBy({ ...board, scores }, board.entries, partWeights(board.rounds, container));
 }
 
 function combinedMarks(marks: NonNullable<Board["scored"]>, parts: Round[]): NonNullable<Board["scored"]> {
