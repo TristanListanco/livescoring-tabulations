@@ -4,6 +4,7 @@ import { TallyGate, Wordmark } from "@/components/brand";
 import { CookieNotice } from "@/components/cookie-notice";
 import { LegalLinks } from "@/components/legal-links";
 import { redirect } from "next/navigation";
+import { passkeysReady } from "@/lib/passkeys";
 import { currentAdmin } from "@/lib/session";
 import { LoginForm } from "./login-form";
 
@@ -15,6 +16,8 @@ export const metadata: Metadata = {
 export default async function AdminLogin({ searchParams }: PageProps<"/admin/login">) {
   if (await currentAdmin()) redirect("/admin");
   const asSuper = (await searchParams).as === "super";
+  // Until the database has passkeys (migration 052), the page offers none.
+  const passkeys = await passkeysReady();
 
   return (
     <main className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -34,7 +37,7 @@ export default async function AdminLogin({ searchParams }: PageProps<"/admin/log
         <div className="w-full max-w-sm">
           <CookieNotice className="mb-8" />
           <h1 className="title">{asSuper ? "Super admin sign-in" : "Organizer sign-in"}</h1>
-          <LoginForm key={asSuper ? "super" : "organizer"} asSuper={asSuper} />
+          <LoginForm key={asSuper ? "super" : "organizer"} asSuper={asSuper} passkeys={passkeys} />
           <p className="mt-8 border-t border-line pt-6 text-sm">
             <Link href={asSuper ? "/admin/login" : "/admin/login?as=super"} className="font-semibold text-regal hover:underline">
               {asSuper ? "Sign in as an organizer instead" : "Super admin sign-in"}

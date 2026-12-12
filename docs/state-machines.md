@@ -52,6 +52,7 @@ Guard columns below: **S** server action, **D** database trigger or constraint, 
 | running order, program, guides | setup, setup-after-reset; a pageant's pageant proper sub-activities until pageant proper starts | **D** `set_entry_order` for the order. `savePageant` keeps the preliminary's part as saved once it has started. A sub-activity's decimal places and totals can also change from Settings (`setRoundScoring`), under the same lock for its segment. |
 | entries | until ended | Each action has finer rules: no adding in deliberation, and nothing scored or on screen can be removed |
 | judges' options (see ranking) | until ended | |
+| an event's special awards | setup, setup-after-reset, live; with live scoring, until archived | **S** (`setSpecialAwards`). They lock once the deliberation starts, where their ties are broken (`awardTies`, refused at both sign-offs), so the judges sign them as they'll stand. |
 
 Pass the segment (`editable(activity, part, "proper")`) for a pageant's pageant proper judges and program.
 
@@ -186,6 +187,8 @@ A call is answered only while it's open, never once cancelled. One open call per
 
 **Signing out** isn't allowed while an activity is running or has judges waiting (`accountInUse`).
 
+**Signing in** is with the password, or with a passkey (`admin_passkeys`, migration 052; `passkey-actions.ts`). Both start the same session. A passkey is added on Profile only after the password (`passkeyOptionsToAdd` checks it, then keeps the WebAuthn challenge in a signed HttpOnly cookie for 2 minutes, which `addPasskey` needs). Signing in with one keeps its challenge for 10 minutes, as the email field's suggestions can wait on it, is counted per address like a password, and needs the person verified (fingerprint, face or PIN). An organizer's passkeys go when their password is changed or reset; the super admin's carry ADMIN_PASSWORD's fingerprint and stop working when it changes.
+
 **The password again** (`confirmPassword`, `step-up.ts`, counted per account) before what can't be undone: ending a session, moving or pausing a segment, signing off, deliberating again, resetting, archiving, deleting an activity, handing one to an organizer, and the super admin's deleting an organizer or setting their password.
 
 **Trade-off:** a database error while checking the session lets it through, so a blip doesn't sign the desk out mid-show.
@@ -265,7 +268,7 @@ The forms read **"gone"** from the result's `code: "draft-gone"`, not from its w
 - `withdrawEntry`: an entry (or candidate) that can't go on, with the organizer's reason. Only while judging is live, not while it's on judges' screens, and in a pageant not while a sub-activity is being deliberated nor once the final placements are confirmed (`withdrawGap`). Before the session starts an entry is removed instead. Sent again, it changes nothing.
 - `reinstateEntry`: only while judging is live and, in a pageant, while nothing went ahead without them: a confirmed cut they were up for, a sub-activity signed off or under deliberation without their scores, a sub-activity signed off while they were withdrawn, the end of the preliminary without them (`reinstateGap`).
 
-A sub-activity signed off before a candidate withdrew keeps them on its sheets as they were when it was signed (`asSigned`): its judges' signatures stay with what they signed, and so does its report ID. The report ID of any sheet with a withdrawn entry says which (`reportId`).
+A sub-activity signed off before a candidate withdrew keeps them on its sheets as they were when it was signed (`asSigned`): its judges' signatures stay with what they signed.
 
 From then on it isn't ranked anywhere (`rankEntries`, `standingsBy`: last, no average or total), waited for (`scoreProgress`, `roundProgress`: so a cut, a segment's end, a deliberation and the results go ahead without it) or judged (`showColumns`, `entryNeighbors` pass it over; judges' screens leave it out). A cut takes the next best instead (`cutPlan`). The scores it had stay on record. The audience sees it as withdrawn, never the reason.
 

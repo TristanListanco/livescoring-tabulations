@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { awardOptions, awardStanding, checkAwards, parseAwards } from "./awards";
+import { awardOptions, awardStanding, awardTies, checkAwards, parseAwards } from "./awards";
 import { activityFixture, roundFixture } from "./test-fixtures";
 import type { Board, Score } from "./types";
 
@@ -91,6 +91,20 @@ describe("special awards", () => {
       ["B", null, null],
       ["C", null, null],
     ]);
+  });
+
+  it("list each shared place as a tie to break, never an entry with no points", () => {
+    const level = [
+      // A and B both 25 on Content and Visuals; C has no points yet, D none at all.
+      points("A", "j1", "pres", { content: 20, delivery: 0 }),
+      points("A", "j1", "other", { visuals: 5 }),
+      points("B", "j1", "pres", { content: 15, delivery: 0 }),
+      points("B", "j1", "other", { visuals: 10 }),
+    ];
+    const awarded = (scores: Score[]) => board(scores, { activity: activityFixture({ min: 0, max: 100, resultDecimals: 2, specialAwards: [award] }), judges: [judge("j1")] });
+    expect(awardTies(awarded(level))).toEqual([{ awardId: "best", award: award.name, criteria: ["Presentation · Content", "Other matter · Visuals"], rank: 1, key: "best:A,B", entryIds: ["A", "B"] }]);
+    // B's Visuals corrected to 11: no tie left.
+    expect(awardTies(awarded([...level.slice(0, 3), points("B", "j1", "other", { visuals: 11 })]))).toEqual([]);
   });
 
   it("leave a withdrawn entry unranked", () => {

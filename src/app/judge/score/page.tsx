@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { correctionView, correctionVoters, withoutValues } from "@/lib/corrections";
-import { getAdminBoard, getBoard, getCorrections, getJudgeNotes, getJudgeSeat, getOwnBreakdown, getOwnBreakdowns, getRoundSignatures, getSignatures } from "@/lib/data";
+import { getAdminBoard, getBoard, getCorrections, getJudgeNotes, getJudgeSeat, getOwnBreakdown, getOwnBreakdowns, getRoundSignatures, getSignatures, withBreakdowns } from "@/lib/data";
+import { awardTies } from "@/lib/awards";
 import { deliberationGap } from "@/lib/deliberation";
 import { byCandidate, chairPicks, cutChair, cutPlan, onPanel, partsOf, programOrder, roundBoard, roundDeliberating, showingBoard, stillToScore, unitOf } from "@/lib/pageant";
 import { combinedBoard, eventParts } from "@/lib/event-parts";
@@ -154,6 +155,16 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
         }
       : null;
 
+  // Ties in the event's special awards too, broken the same way before anyone signs: worked out here from the points
+  // behind the scores, which never leave the server; the judges get only who's level.
+  const awardTied =
+    deliberating && gate.status === "approved" && activity.kind === "event" && activity.specialAwards.length ? awardTies(await withBreakdowns(board)) : [];
+  const entryRow = (id: string) => board.entries.find((e) => e.id === id);
+  const entryNumber = (id: string) => {
+    const at = [...board.entries].sort((a, b) => a.position - b.position).findIndex((e) => e.id === id);
+    return entryRow(id)?.number ?? at + 1;
+  };
+
   // The deliberation: every entry with this judge's score (and points per criterion), their latest correction on each,
   // whether any correction is still open (no one signs until it's settled), and who has signed.
   const deliberation =
@@ -180,7 +191,7 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
             // How far one score has to move to change the average shown, when a judge's smallest change wouldn't. In
             // parts, a score moves the total by its part's share, so there's no one step to say.
             const step = reviewPart ? null : tieStep(activity, board.judges.length);
-            return tiesIn(ranking).map((tie) => {
+            const ofRanking = tiesIn(ranking).map((tie) => {
               const settled = breakFor(tie, board.tieBreaks ?? []);
               return {
                 key: tie.key,
@@ -197,6 +208,20 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
                   : null,
               };
             });
+            const ofAwards = awardTied.map((tie) => ({
+              key: tie.key,
+              place: tie.rank,
+              entries: tie.entryIds.map((id) => ({
+                id,
+                name: entryRow(id)?.name ?? "An entry",
+                number: entryNumber(id),
+                mine: board.scores.some((s) => s.entryId === id && s.judgeId === context.judge.id),
+              })),
+              step: null,
+              broken: null,
+              award: { name: tie.award, criteria: tie.criteria },
+            }));
+            return [...ofRanking, ...ofAwards];
           })(),
           isChair: context.judge.isChair,
           chairName: board.judges.find((j) => j.isChair)?.name ?? null,
@@ -267,6 +292,15 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
       ? new Set(stillToScore(board).map((j) => j.id))
       : null;
   const panel = waitingOn && showing.judges.map((j) => ({ id: j.id, name: j.name, photoUrl: j.photoUrl, scored: !waitingOn.has(j.id) }));
+  // Where the chair moves everyone from entry to entry, each judge is told so as judging gets under way, once a session.
+  const chairMoves =
+    gate.status === "approved" && !offPanel && !ownPace && chairMovesEntries(activity)
+      ? {
+          me: context.judge.isChair,
+          name: showing.judges.find((j) => j.isChair)?.name ?? null,
+          key: `${activity.id}:${context.judge.id}:${activity.sessionStartedAt ?? ""}`,
+        }
+      : null;
 
   // A tie at a cut is the chair's to break, here, once every score it counts is in and signed off: the first such cut on
   // their board not confirmed yet. Who's tied, and the chair's picks so far: never anyone's scores or totals. Once the
@@ -338,6 +372,7 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
         deliberationReady={deliberationReady}
         gate={gate}
         panel={panel}
+        chairMoves={chairMoves}
         round={round ? { id: round.id, name: round.name, timerSeconds: round.timerSeconds, ledOutOfTen: round.ledOutOfTen } : null}
         offPanel={offPanel}
         segmentFresh={segmentFresh}

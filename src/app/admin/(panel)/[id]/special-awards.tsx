@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { awardOptions, MAX_AWARD_NAME, MAX_AWARDS } from "@/lib/awards";
+import { editable } from "@/lib/lifecycle";
 import { reach } from "@/lib/reach";
 import type { ActionResult, Activity, AwardCriterion, Round } from "@/lib/types";
 import { setSpecialAwards } from "../../actions";
@@ -14,7 +15,8 @@ const same = (a: AwardCriterion, b: AwardCriterion) => a.roundId === b.roundId &
 
 /**
  * An event's special awards, in Settings: each a name and the criteria it adds up (see awards.ts). They change no
- * scores, so they can change until the event is archived.
+ * scores, so they can change until the deliberation starts (where their ties are broken), or with live scoring until
+ * the event is archived. After that they show as they stand.
  */
 export function SpecialAwards({ activity, rounds }: { activity: Activity; rounds: Round[] }) {
   const options = awardOptions({ activity, rounds });
@@ -34,8 +36,14 @@ export function SpecialAwards({ activity, rounds }: { activity: Activity; rounds
   if (!options.length) {
     return <p className="hint max-w-[65ch]">A special award adds up the points of a few criteria. This event isn&apos;t scored by criteria, so it has none to pick.</p>;
   }
+  const locked = !editable(activity, "awards");
   return (
-    <div className="max-w-2xl">
+    <fieldset disabled={locked} className="max-w-2xl min-w-0">
+      {locked && (
+        <p className="hint mb-4">
+          {activity.archivedAt ? "The event is archived, so its awards can't change." : "The deliberation has started, so the awards stay as they are: their ties are broken there."}
+        </p>
+      )}
       {awards.length === 0 && <p className="hint">None yet. An award ranks the entries on the criteria you pick, their points added up.</p>}
       <ol className="space-y-6">
         {awards.map((award, i) => {
@@ -91,7 +99,7 @@ export function SpecialAwards({ activity, rounds }: { activity: Activity; rounds
           );
         })}
       </ol>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
+      <div className={`mt-4 flex flex-wrap items-center gap-3 ${locked ? "hidden" : ""}`}>
         <button
           type="button"
           className="btn btn-quiet btn-sm"
@@ -107,6 +115,6 @@ export function SpecialAwards({ activity, rounds }: { activity: Activity; rounds
         )}
         <FormMessage state={result?.ok ? null : result} small />
       </div>
-    </div>
+    </fieldset>
   );
 }

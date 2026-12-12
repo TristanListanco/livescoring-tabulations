@@ -1,7 +1,7 @@
 "use client";
 
 import { KEY_GREEN, ledScene, wallAverageRules, wallAward, wallBoard, wallText, type LedScene, type TileState } from "@/lib/led";
-import { awardTotalText } from "@/lib/awards";
+import { awardTotalText, onPodium } from "@/lib/awards";
 import { ledStyle } from "@/lib/led-style";
 import { averageText, scoreText } from "@/lib/scoring";
 import type { Activity, AwardStanding, Board, Judge } from "@/lib/types";
@@ -338,7 +338,7 @@ function FullScreen({ board, scene, heading }: { board: Board; scene: LedScene; 
  * its font, colour theme, corners and finish (metal and glass, or flat). A pageant shows the sub-activity being judged: its candidates, its scores (out of
  * 10, if it asks for that on the wall, see wallBoard), and its name under the candidate's.
  */
-/** A special award on the full-screen wall: its name, then its top five, the first highlighted. */
+/** A special award on the full-screen wall: its name, then its top five, the first highlighted most, then 2nd and 3rd. */
 function AwardFullScreen({ award, activity }: { award: AwardStanding; activity: Activity }) {
   const rows = award.rows.filter((r) => r.total !== null).slice(0, 5);
   return (
@@ -353,7 +353,7 @@ function AwardFullScreen({ award, activity }: { award: AwardStanding; activity: 
         {rows.map((r) => (
           <li
             key={r.entryId}
-            className={`led-chrome flex items-center gap-[2cqw] px-[2.4cqw] py-[1.6cqh] ${r.rank === 1 ? "bg-mint text-prussian" : "bg-oxford text-mint"}`}
+            className={`led-chrome flex items-center gap-[2cqw] px-[2.4cqw] py-[1.6cqh] ${r.rank === 1 ? "bg-mint text-prussian" : onPodium(r.rank) ? "bg-regal text-mint" : "bg-oxford text-mint"}`}
             style={{ borderRadius: ROUNDED }}
           >
             <span className="tabular w-[5cqw] shrink-0 text-[length:min(3.6cqw,6.5cqh)] leading-none font-bold">{r.rank}</span>

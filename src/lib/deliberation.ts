@@ -2,6 +2,7 @@ import { rankEntries, scoreProgress, type RankedRow } from "./scoring";
 import { applyTieBreaks, tiesIn, unbrokenTies, type Tie } from "./ties";
 import type { Board, Judge, JudgeSignature } from "./types";
 import { combinedBoard } from "./event-parts";
+import type { AwardTie } from "./awards";
 
 /**
  * Deliberation, for an event without live scoring: once every judge has scored every entry, the organizer (or the
@@ -49,19 +50,21 @@ export function cleanSignature(value: unknown): string | null {
 
 /**
  * What the organizer's desk is sent of a deliberation, worked out on the server from the scores it never sends: the
- * ties in the ranking (which entries are level, not their scores), and, once every judge has signed and every tie is
- * broken, the results they signed, for the organizer to sign in turn (each entry's average, not each judge's score).
+ * ties in the ranking and in its special awards (`awardTied`, see awardTies: which entries are level, not their scores),
+ * and, once every judge has signed and every tie is broken, the results they signed, for the organizer to sign in turn
+ * (each entry's average, not each judge's score).
  */
-export type DeliberationResults = { ties: Tie[]; ranking: RankedRow[] | null };
+export type DeliberationResults = { ties: Tie[]; awardTies: AwardTie[]; ranking: RankedRow[] | null };
 
-export function deliberationResults(parted: Board, signatures: JudgeSignature[] | null): DeliberationResults {
+export function deliberationResults(parted: Board, signatures: JudgeSignature[] | null, awardTied: AwardTie[] = []): DeliberationResults {
   const board = combinedBoard(parted);
   const breaks = board.tieBreaks ?? [];
   const ranking = rankEntries(board.entries, board.judges, board.scores, board.activity);
   const signed = signatures !== null && unsignedJudges(board.judges, signatures).length === 0;
-  const settled = unbrokenTies(ranking, breaks).length === 0;
+  const settled = unbrokenTies(ranking, breaks).length === 0 && awardTied.length === 0;
   return {
     ties: tiesIn(ranking),
+    awardTies: awardTied,
     ranking: signed && settled ? applyTieBreaks(ranking, breaks).map((row) => ({ ...row, scores: new Map<string, number>() })) : null,
   };
 }

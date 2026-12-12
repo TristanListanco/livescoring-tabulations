@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { devices, expect, test, type Page } from "@playwright/test";
-import { ADMIN_PASSWORD, deleteActivityNamed, expectAccessible, exportFile, judgeCodes, lacksMigration051, openJudgeLink, SAVED, livePathOf, signInAsSuperAdmin, snap, submitScore, tapScore, fillEntries, pickScoring } from "./helpers";
+import { ADMIN_PASSWORD, chairIntro, deleteActivityNamed, expectAccessible, exportFile, judgeCodes, lacksMigration051, openJudgeLink, SAVED, livePathOf, signInAsSuperAdmin, snap, submitScore, tapScore, fillEntries, pickScoring } from "./helpers";
 
 // An event without live scoring, scored to three decimal places. The audience sees no scores until the judges have
 // deliberated and signed, and there's no LED wall; a judge corrects their own score, saying why, until they sign.
@@ -82,7 +82,7 @@ test.describe.serial("deliberation", () => {
       [ana, codes[0], "Ana Cruz"],
       [ben, codes[1], "Ben Torres"],
     ] as const) {
-      await openJudgeLink(judge, code);
+      await openJudgeLink(judge, code, { keepChairIntro: true });
       const pairing = await pairingCode(judge);
       await page.goto(`${adminPath}?tab=judges`);
       await page.getByRole("button", { name: `Approve ${name}'s device ${pairing}` }).click();
@@ -97,6 +97,13 @@ test.describe.serial("deliberation", () => {
     await page.getByRole("dialog").getByRole("button", { name: "Start session" }).click();
     // Without live scoring it's judging, not live: the header says so, in its own colour.
     await expect(page.getByRole("link", { name: "Judging", exact: true })).toBeVisible();
+    // Ben, the chair, moves the judges from entry to entry: as judging starts, each judge is told so, once.
+    await expect(chairIntro(ana)).toHaveAccessibleName("Ben Torres moves to each entry", REALTIME);
+    await expect(chairIntro(ben)).toHaveAccessibleName("You move to each entry", REALTIME);
+    for (const judge of [ana, ben]) await chairIntro(judge).getByRole("button", { name: "Got it" }).click();
+    await ana.reload();
+    await expect(ana.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(chairIntro(ana)).toHaveCount(0);
     await page.getByRole("button", { name: "Show first entry" }).click();
 
     await expect(ana.getByRole("heading", { level: 1 })).toHaveText("Agila", REALTIME);

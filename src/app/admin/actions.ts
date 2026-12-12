@@ -21,6 +21,7 @@ import {
   listArchivedActivities,
   toActivity,
   toSessionState,
+  withBreakdowns,
   type ActivityRow,
 } from "@/lib/data";
 import { cleanSignature, unsignedJudges } from "@/lib/deliberation";
@@ -57,7 +58,7 @@ import { confirmPassword, passwordMatches } from "@/lib/step-up";
 import { asShown, eventTimer, judgesLocked, showColumns, showEntryColumns, signInGap } from "@/lib/judging";
 import { canApprove, canMove, canMoveSegment, canReset, editable, pausedPageant, segmentPhase, type DeviceStatus, type ResetScope, type SegmentMove } from "@/lib/lifecycle";
 import { combinedBoard } from "@/lib/event-parts";
-import { checkAwards } from "@/lib/awards";
+import { awardTies, checkAwards } from "@/lib/awards";
 import { toLedFinish, toLedFont, toLedTheme, type LedFinish, type LedFont, type LedTheme } from "@/lib/led-style";
 import {
   awaitingSignoff,
@@ -1658,6 +1659,8 @@ export const setSessionState = traced("setSessionState", async function setSessi
       const ranked = combinedBoard(board);
       const ranking = rankEntries(ranked.entries, ranked.judges, ranked.scores, ranked.activity);
       if (unbrokenTies(ranking, ranked.tieBreaks ?? []).length) return err("A tie in the ranking isn't broken yet. The chair breaks it on their screen.");
+      const awardTie = board.activity.specialAwards.length ? awardTies(await withBreakdowns(board))[0] : undefined;
+      if (awardTie) return err(`A tie in ${awardTie.award} isn't broken yet. A judge corrects a score to break it.`);
       // The organizer signs the results as they end the session: drawn, or "(Sgd.)".
       if (signature === undefined) return err("Sign the results to end the session.");
       const drawn = signature === null ? null : cleanSignature(signature);
@@ -2029,7 +2032,8 @@ export const setLedOptions = traced("setLedOptions", async function setLedOption
 
 /**
  * An event's special awards (see awards.ts): each a name and the criteria it counts, checked against the event's. They
- * change no scores, so they can change until it's archived. The LED wall stops showing one that's gone.
+ * change no scores, so they can change until its deliberation starts (see the lock table in lifecycle.ts), or with live
+ * scoring until it's archived. The LED wall stops showing one that's gone.
  */
 export const setSpecialAwards = traced("setSpecialAwards", async function setSpecialAwards(activityId: string, awards: unknown): Promise<ActionResult> {
   if (!(await manage(activityId))) return NOT_FOUND;
@@ -2037,6 +2041,8 @@ export const setSpecialAwards = traced("setSpecialAwards", async function setSpe
   if (!activity) return NOT_FOUND;
   if (activity.kind !== "event") return err("Only an event has special awards.");
   if (activity.archivedAt) return err("This event is archived, so its awards can't change.");
+  // Their ties are broken in the deliberation, so the judges sign them as they'll stand.
+  if (!editable(activity, "awards")) return err("The deliberation has started, so the awards can't change now.");
   const checked = checkAwards(awards, { activity, rounds }, newCriterionId);
   if (!checked.ok) return err(checked.error);
   const onWall = activity.ledAwardId !== null && checked.awards.some((a) => a.id === activity.ledAwardId);

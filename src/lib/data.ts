@@ -642,11 +642,12 @@ export const getAdminBoard = cache(async (id: string): Promise<Board | null> => 
 });
 
 /**
- * The board with each score's points per criterion, for the judges' score sheets. Only the organizer's export reads
- * them: the boards the judges' screens and public pages use never carry them.
+ * The board with each score's points per criterion, for the judges' score sheets and the special awards. Only the
+ * server reads them (the exports, the awards' standings and ties): the boards the judges' screens and public pages
+ * are sent never carry them.
  */
 export function withBreakdowns(board: Board): Promise<Board> {
-  // Once per board: checking a report ID builds every sheet of a pageant in turn, and each judges' sheet wants them.
+  // Once per board: a download can want them more than once (the judges' sheets, the special awards).
   let loaded = breakdowns.get(board);
   if (!loaded) breakdowns.set(board, (loaded = readBreakdowns(board)));
   return loaded;
@@ -913,18 +914,6 @@ async function loadPublicBoard(publicId: string): Promise<Board | null> {
   }
   // A broken tie says which entries were level: that waits for the results too.
   return { ...withheldScores(board), activity, judges, organizer, tieBreaks: [] };
-}
-
-/**
- * The activity behind a public link, for checking a results sheet against it (see checkSheet): archived ones too, since
- * their sheets still count. Null when there's none.
- */
-export async function checkableActivity(publicId: string): Promise<{ id: string; name: string; publicId: string } | null> {
-  if (!isPublicId(publicId)) return null;
-  const { data, error } = await db().from("activities").select("id, name").eq("public_id", publicId).maybeSingle();
-  fail(error);
-  const row = data as { id: string; name: string } | null;
-  return row && { id: row.id, name: row.name, publicId };
 }
 
 /** The activity behind a public link. A link never changes activity, so it's cached for a long while (null: none). */

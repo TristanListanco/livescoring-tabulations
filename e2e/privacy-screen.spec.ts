@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { devices, expect, test, type Page } from "@playwright/test";
-import { expectAccessible, openJudgeLink, supabaseAdmin } from "./helpers";
+import { expectAccessible, openJudgeLink, signInAsSuperAdmin, supabaseAdmin } from "./helpers";
 
 // While judging, a judge's phone or tablet hides its screen when it's turned away from them (toward a neighbour, or
 // face up on the table), until it's turned back or the judge carries on where it is. Only once judging has started,
@@ -75,6 +75,25 @@ test.describe.serial("privacy screen", () => {
 
   test.afterAll(async () => {
     await fetch(`${api.url}/rest/v1/activities?id=eq.${activity.id}`, { method: "DELETE", headers: api.headers });
+  });
+
+  test("on the organizer's phone, a judge's sign-in QR, code and link blur while it lies flat", async ({ browser }) => {
+    const context = await browser.newContext({ ...devices["Pixel 7"] });
+    const page = await context.newPage();
+    await signInAsSuperAdmin(page);
+    await page.goto(`/admin/${activity.id}?tab=judges`);
+    await page.getByRole("button", { name: "Sign-in QR code, code and link for Ana Cruz" }).click();
+    const dialog = page.getByRole("dialog", { name: "Ana Cruz" });
+    await expect(dialog.getByText(code("P"), { exact: true })).toBeVisible();
+    // Flat on the table: the QR, and the code and link under it, blur and leave the accessibility tree.
+    await orient(page, 0, 3, 2);
+    const hidden = dialog.locator("[inert]");
+    await expect(hidden).toContainText(code("P"));
+    await expect(hidden).toHaveCSS("filter", /blur/);
+    // Held up again: back.
+    await orient(page, 0, 60, 0);
+    await expect(dialog.locator("[inert]")).toHaveCount(0);
+    await context.close();
   });
 
   test("on a phone, once judging starts, turning it away hides the screen until it's turned back", async ({ browser }) => {

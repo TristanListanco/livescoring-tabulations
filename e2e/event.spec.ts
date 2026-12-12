@@ -455,13 +455,18 @@ test.describe.serial("a full event", () => {
     await expectAccessible(page);
     await snap(page, "access tab, dark mode");
 
+    // A judge without a photo on the create form: the empty photo slot is dark too, not left white.
+    await page.goto("/admin/new");
+    const slot = page.locator(`label[for="${await page.getByLabel("Photo for judge").first().getAttribute("id")}"] > span`);
+    await expect(slot).toHaveCSS("background-color", "rgb(18, 35, 58)");
+
     await page.goto(`${adminPath}?tab=session`);
     await expect(panel).toHaveCSS("background-color", "rgb(11, 23, 40)");
     await expectAccessible(page);
     await snap(page, "session tab, dark mode");
   });
 
-  test("the results PDF downloads with a report ID", async ({ page }) => {
+  test("the results PDF downloads", async ({ page }) => {
     await signInAsOrganizer(page, ORGANIZER.email, ORGANIZER.password);
     await page.goto(`${adminPath}?tab=session`);
     // Every download is in one menu, which the desk offers once every score is in.
@@ -482,10 +487,9 @@ test.describe.serial("a full event", () => {
     // No password asked, and nothing to reopen: every score is in, and each is final.
     await expect(page.getByRole("region", { name: "Judging has ended" })).toContainText("Every judge scored every entry, so it ended by itself.");
     await expect(page.getByRole("button", { name: "Reopen session" })).toHaveCount(0);
-    // The desk turns into the results, right where the show ended: their downloads (each carries the report ID).
+    // The desk turns into the results, right where the show ended: their downloads.
     const desk = page.getByRole("region", { name: "Judging has ended" });
     await expect(desk).not.toContainText("missing");
-    await expect(desk).not.toContainText("Report ID");
     await expect(desk.getByRole("button", { name: "Export", exact: true })).toBeVisible();
     await expect(heading(judge1)).toHaveText("Judging has ended", REALTIME);
     await expect(heading(judge2)).toHaveText("Judging has ended", REALTIME);
@@ -507,28 +511,13 @@ test.describe.serial("a full event", () => {
   });
 
 
-  test("a printed sheet is checked by its report ID, and the downloads are PDFs only", async ({ page }) => {
+  test("the downloads are PDFs only, with no report ID or check page", async ({ page }) => {
     await openSession(page);
     const download = await page.request.get(`${adminPath}/export`);
     expect((await download.body()).subarray(0, 5).toString()).toBe("%PDF-");
-    const reportId = download.headers()["x-report-id"];
-    expect(reportId).toMatch(/^LS-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/);
+    expect(download.headers()["x-report-id"]).toBeUndefined();
     await expect(page.getByRole("button", { name: /\(CSV\)/ })).toHaveCount(0);
-
-    // Anyone holding it (an accounting firm verifying the results, say) can check it at the address on the results sheet.
-    const check = await page.context().newPage();
-    await check.goto(`/verify/${livePath.split("/").pop()}`);
-    await expect(check.getByRole("heading", { name: "Check a results sheet" })).toBeVisible();
-    await expect(check.getByLabel("Or its CSV")).toHaveCount(0);
-    await check.getByLabel("Report ID").fill(reportId.toLowerCase());
-    await check.getByRole("button", { name: "Check", exact: true }).click();
-    const answer = (role: "status" | "alert") => check.locator("form").getByRole(role);
-    await expect(answer("status")).toContainText("is the report ID of “Results”");
-    await check.getByLabel("Report ID").fill("LS-0000-0000-0000");
-    await check.getByRole("button", { name: "Check", exact: true }).click();
-    await expect(answer("alert")).toContainText("isn't the report ID of any");
-    await expectAccessible(check);
-    await check.close();
+    expect((await page.request.get(`/verify/${livePath.split("/").pop()}`)).status()).toBe(404);
   });
 
   test("another organizer can't see or export this activity", async ({ page }) => {

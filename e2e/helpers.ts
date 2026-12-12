@@ -26,7 +26,7 @@ export async function choosePhoto(page: Page, label: string) {
 export async function signInAsSuperAdmin(page: Page) {
   await page.goto("/admin/login?as=super");
   await page.getByLabel("Super admin password").fill(ADMIN_PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/);
 }
 
@@ -34,7 +34,7 @@ export async function signInAsOrganizer(page: Page, email: string, password: str
   await page.goto("/admin/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/);
 }
 
@@ -51,7 +51,14 @@ export async function showJudgeBar(page: Page) {
   await expect(page.getByRole("banner")).toBeInViewport();
 }
 
-export async function openJudgeLink(page: Page, code: string) {
+/**
+ * Where the chair moves the judges between entries, each judge's screen says so once judging starts (ChairIntro), in a
+ * dialog over the keypad. A test that isn't about it closes it whenever it shows.
+ */
+export const chairIntro = (page: Page) => page.getByRole("dialog", { name: /moves? to each entry$/ });
+
+export async function openJudgeLink(page: Page, code: string, { keepChairIntro = false } = {}) {
+  if (!keepChairIntro) await page.addLocatorHandler(chairIntro(page), (dialog) => dialog.getByRole("button", { name: "Got it" }).click());
   await page.goto(`/judge/join/${code}`);
   await expect(page.getByLabel("Judge code")).toHaveValue(code);
   await page.getByRole("button", { name: "Start judging" }).click();

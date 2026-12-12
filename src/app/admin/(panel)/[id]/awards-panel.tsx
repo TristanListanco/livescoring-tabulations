@@ -1,4 +1,4 @@
-import { awardTotalText } from "@/lib/awards";
+import { awardTotalText, onPodium } from "@/lib/awards";
 import type { AwardStanding } from "@/lib/types";
 
 /**
@@ -26,7 +26,11 @@ export function AwardsPanel({ awards, places, compact = false }: { awards: Award
                 {award.rows
                   .filter((r) => r.total !== null)
                   .map((r) => (
-                    <li key={r.entryId} className="flex items-baseline gap-3 py-1.5">
+                    <li
+                      key={r.entryId}
+                      data-podium={onPodium(r.rank) || undefined}
+                      className={`flex items-baseline gap-3 py-1.5 ${onPodium(r.rank) ? "-mx-2 rounded-md border-transparent bg-wash px-2 font-semibold" : ""}`}
+                    >
                       <span className="tabular w-8 shrink-0 font-semibold">{r.rank}</span>
                       <span className="min-w-0 flex-1 truncate">
                         <span className="tabular text-prussian/70">No. {r.number}</span> {r.name}

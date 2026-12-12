@@ -9,7 +9,7 @@ import { SIGNATURE_BOX } from "./deliberation";
 import { listNames } from "./names";
 import { applyTieBreaks, breakFor, ordinal, tiesIn } from "./ties";
 import type { AwardStanding, Board, Deduction, Judge, JudgeSignature, Round, Signatory } from "./types";
-import { awardTotalText } from "./awards";
+import { awardTotalText, onPodium } from "./awards";
 import { INTER_DISPLAY_LIGHT, INTER_ITALIC, INTER_REGULAR, INTER_SEMIBOLD } from "./pdf-fonts";
 
 // Names wrap at spaces only; the default splits them mid-word ("Vil-lanueva").
@@ -44,8 +44,6 @@ const s = StyleSheet.create({
   headerText: { flexGrow: 1, flexBasis: 0 },
   topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
   eyebrow: { fontWeight: 600, fontSize: 9, color: C.regal },
-  reportId: { fontWeight: 600, fontSize: 9, letterSpacing: 0.4 },
-  reportLabel: { fontWeight: 400, color: C.muted },
   // As the panel's page titles: large and light, set a little tight.
   title: { fontWeight: 300, fontSize: 26, lineHeight: 1.15, letterSpacing: -0.26, marginTop: 6 },
   subtitle: { fontWeight: 400, fontSize: 14, marginTop: 3, color: C.regal },
@@ -114,23 +112,19 @@ export type ReportOrganizer = { name: string; photo: Buffer | null };
 export type EntryDetailsSheet = { fields: EntryField[]; byEntry: Record<string, EntryDetails> };
 
 /**
- * `reportId`: the scores' report ID, or null on a sheet that isn't part of the results (the judges' notes).
  * `signatures`: the judges' signatures from the deliberation (an event without live scoring); absent otherwise.
  * `signatories`: the
  * activity's signature lines (the Board of Tabulators and whoever else signs its results).
  */
 type ReportInfo = {
   generatedAt: string;
-  reportId: string | null;
-  /** Where the sheet can be checked against the results as they stand (the verify page), without its https://. */
-  checkUrl?: string;
   organizer: ReportOrganizer | null;
   signatories?: Signatory[];
   signatures?: JudgeSignature[] | null;
 };
 
 /**
- * The sheet's header: the organizer's photo, what kind of sheet it is ("Official results"), the report ID and the title.
+ * The sheet's header: the organizer's photo, what kind of sheet it is ("Official results") and the title.
  * `location`: where the activity happened, when the organizer gave it. `byline`: whose sheet it is, on a judge's score sheet. `meta`: only what the sheet needs read before its table (what
  * its marks mean); when it was generated is in the footer.
  */
@@ -151,7 +145,7 @@ function Header({
   byline?: React.ReactNode;
   meta?: string;
 }) {
-  const { reportId, organizer } = info;
+  const { organizer } = info;
   return (
     <View style={s.header}>
       {/* react-pdf's Image takes no alt text. */}
@@ -160,12 +154,6 @@ function Header({
       <View style={s.headerText}>
         <View style={s.topRow}>
           <Text style={s.eyebrow}>{eyebrow}</Text>
-          {reportId && (
-            <Text style={s.reportId}>
-              <Text style={s.reportLabel}>Report ID </Text>
-              {reportId}
-            </Text>
-          )}
         </View>
         <Text style={s.title}>{title}</Text>
         {subtitle && <Text style={s.subtitle}>{subtitle}</Text>}
@@ -254,8 +242,8 @@ function SignOff({
 function Footer({ info, perSheet = false }: { info: ReportInfo; perSheet?: boolean }) {
   return (
     <View style={s.footer} fixed>
-      {/* When it was made: the sheet and its report ID are already in its header. */}
-      <Text style={s.footerLabel}>{`Generated ${info.generatedAt}${info.checkUrl ? ` · Check this sheet at ${info.checkUrl}` : ""}`}</Text>
+      {/* When it was made: what the sheet is, is already in its header. */}
+      <Text style={s.footerLabel}>{`Generated ${info.generatedAt}`}</Text>
       <View style={s.footerEnd}>
         {/* What made the sheet, quietly: Tabulous's mark and name, before the page number. */}
         <Svg viewBox="0 0 48 48" style={{ width: 8, height: 8 }}>
@@ -425,7 +413,7 @@ function ResultsDocument({
               <Text style={[s.cell, s.average]}>Points</Text>
             </View>
             {award.rows.map((row) => (
-              <View key={row.entryId} style={row.rank === 1 ? [s.row, s.podiumRow] : s.row} wrap={false}>
+              <View key={row.entryId} style={onPodium(row.rank) ? [s.row, s.podiumRow] : s.row} wrap={false}>
                 <Text style={[s.cell, s.rank]}>{row.rank ?? "—"}</Text>
                 <Text style={[s.cell, s.number]}>{row.number}</Text>
                 <Text style={[s.cell, s.entry]}>{row.name}</Text>
@@ -442,8 +430,8 @@ function ResultsDocument({
 
 /**
  * Each judge's score sheet, one after another: every entry in running order with the score that judge gave it, and
- * with criteria scoring the points for each criterion. Each sheet is signed by its judge and the signatories, and
- * carries the report ID of the results sheet it goes with. `part`: a pageant sub-activity's name.
+ * with criteria scoring the points for each criterion. Each sheet is signed by its judge and the signatories. `part`: a
+ * pageant sub-activity's name.
  */
 /** One part of a judges' score sheets PDF: a board's sheets (a sub-activity's, or a part of one), and its signatures. */
 type SheetSection = { board: Board; part?: string; corrected: Map<string, CorrectionView>; signatures?: JudgeSignature[] | null };
@@ -732,13 +720,11 @@ export function renderStandingsPdf(
   sheet: StandingsSheet,
   {
     timeZone,
-    reportId,
     organizer,
     signatories,
-    checkUrl,
-  }: { timeZone?: string; reportId: string; organizer: ReportOrganizer | null; signatories: Signatory[]; checkUrl?: string },
+  }: { timeZone?: string; organizer: ReportOrganizer | null; signatories: Signatory[] },
 ): Promise<Buffer> {
-  return renderToBuffer(<StandingsDocument board={board} sheet={sheet} info={{ generatedAt: generatedAt(timeZone), reportId, organizer, signatories, checkUrl }} />);
+  return renderToBuffer(<StandingsDocument board={board} sheet={sheet} info={{ generatedAt: generatedAt(timeZone), organizer, signatories }} />);
 }
 
 /** Results as a PDF: an event's, or (with `part`, its name) one pageant sub-activity's. */
@@ -747,10 +733,8 @@ export function renderResultsPdf(
   board: Board,
   {
     timeZone,
-    reportId,
     organizer,
     signatories,
-    checkUrl,
     part,
     corrections = null,
     signatures = null,
@@ -759,10 +743,8 @@ export function renderResultsPdf(
     parts = null,
   }: {
     timeZone?: string;
-    reportId: string;
     organizer: ReportOrganizer | null;
     signatories: Signatory[];
-    checkUrl?: string;
     part?: string;
     corrections?: CorrectionView[] | null;
     signatures?: JudgeSignature[] | null;
@@ -779,7 +761,7 @@ export function renderResultsPdf(
       details={details}
       awards={awards}
       parts={parts}
-      info={{ generatedAt: generatedAt(timeZone), reportId, organizer, signatories, signatures, checkUrl }}
+      info={{ generatedAt: generatedAt(timeZone), organizer, signatories, signatures }}
     />,
   );
 }
@@ -793,10 +775,8 @@ export function renderJudgeSheetsPdf(
   board: Board,
   {
     timeZone,
-    reportId,
     organizer,
     signatories,
-    checkUrl,
     part,
     corrections = [],
     signatures = null,
@@ -804,10 +784,8 @@ export function renderJudgeSheetsPdf(
     totals = null,
   }: {
     timeZone?: string;
-    reportId: string;
     organizer: ReportOrganizer | null;
     signatories: Signatory[];
-    checkUrl?: string;
     part?: string;
     corrections?: CorrectionView[];
     signatures?: JudgeSignature[] | null;
@@ -826,7 +804,7 @@ export function renderJudgeSheetsPdf(
       sections={sections}
       title={part ? `${board.activity.name}, ${part}` : board.activity.name}
       totals={totals}
-      info={{ generatedAt: generatedAt(timeZone), reportId, organizer, signatories, signatures, checkUrl }}
+      info={{ generatedAt: generatedAt(timeZone), organizer, signatories, signatures }}
     />,
   );
 }
@@ -834,7 +812,7 @@ export function renderJudgeSheetsPdf(
 /**
  * The judges' notes, a PDF of their own, laid out like the judges' score sheets: a page for each judge, with every entry
  * in running order and what they noted on it. Under the organizer's logo, as the results are. For the organizer's
- * reference, not part of the results, so it has no report ID or signatures.
+ * reference, not part of the results, so it has no signatures.
  */
 function NotesDocument({ board, notes, info }: { board: Board; notes: JudgeNote[]; info: ReportInfo }) {
   const { activity, judges } = board;
@@ -884,5 +862,5 @@ export function renderNotesPdf(
   notes: JudgeNote[],
   { timeZone, organizer }: { timeZone?: string; organizer: ReportOrganizer | null },
 ): Promise<Buffer> {
-  return renderToBuffer(<NotesDocument board={board} notes={notes} info={{ generatedAt: generatedAt(timeZone), reportId: null, organizer }} />);
+  return renderToBuffer(<NotesDocument board={board} notes={notes} info={{ generatedAt: generatedAt(timeZone), organizer }} />);
 }
