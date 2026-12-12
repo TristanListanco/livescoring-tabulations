@@ -137,8 +137,10 @@ export function canReset(activity: Parameters<typeof phaseOf>[0], scope: ResetSc
  *   again after a reset, when nothing has been scored by them.
  * - entries: adding, renaming and removing entries (each action has its own finer rules mid-show). Until judging ends.
  * - judgeOptions: what judges see while they correct and deliberate. Until judging ends.
+ * - awards: an event's special awards. Until its deliberation starts, where their ties are broken, so the judges sign
+ *   them as they'll stand; with live scoring there's none, so until it's archived.
  */
-export type Part = "judges" | "rules" | "order" | "program" | "guides" | "entries" | "judgeOptions";
+export type Part = "judges" | "rules" | "order" | "program" | "guides" | "entries" | "judgeOptions" | "awards";
 
 const EDITABLE: Record<Part, readonly Phase[]> = {
   judges: ["setup"],
@@ -148,13 +150,15 @@ const EDITABLE: Record<Part, readonly Phase[]> = {
   guides: ["setup", "setup-after-reset"],
   entries: ["setup", "setup-after-reset", "live", "deliberation"],
   judgeOptions: ["setup", "setup-after-reset", "live", "deliberation"],
+  awards: ["setup", "setup-after-reset", "live"],
 };
 
 /**
  * Whether a part can change now. `segment`: for a pageant's judges and program, which segment's: pageant proper's own
  * judges and sub-activities can change until pageant proper starts, while the preliminary runs.
  */
-export function editable(activity: Parameters<typeof phaseOf>[0], part: Part, segment?: Segment): boolean {
+export function editable(activity: Parameters<typeof phaseOf>[0] & { liveScoring?: boolean }, part: Part, segment?: Segment): boolean {
+  if (part === "awards" && activity.liveScoring) return phaseOf(activity) !== "archived";
   if (segment === "proper" && (part === "judges" || part === "program") && activity.kind === "pageant" && phaseOf(activity) === "live") {
     return segmentPhase(activity, "proper") === "setup";
   }

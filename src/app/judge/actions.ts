@@ -5,7 +5,8 @@ import { changed } from "@/lib/live-cache";
 import { redirect } from "next/navigation";
 import { applyOwnCorrection, settleCorrection } from "@/lib/correction-settle";
 import { cleanReason, correctionVoters } from "@/lib/corrections";
-import { getActivity, getAdminBoard, getBoard, getCorrections, getJudgeContext, getJudgeSeat, getRoundSignatures, getRounds, getSignatures } from "@/lib/data";
+import { getActivity, getAdminBoard, getBoard, getCorrections, getJudgeContext, getJudgeSeat, getRoundSignatures, getRounds, getSignatures, withBreakdowns } from "@/lib/data";
+import { awardTies } from "@/lib/awards";
 import { cleanSignature } from "@/lib/deliberation";
 import { combinedBoard } from "@/lib/event-parts";
 import { beginDeliberation, DELIBERATION_HINT } from "@/lib/deliberation-server";
@@ -751,6 +752,9 @@ export const signOff = traced("signOff", async function signOff(drawing: string 
   if (ranked && unbrokenTies(rankEntries(ranked.entries, ranked.judges, ranked.scores, ranked.activity), ranked.tieBreaks ?? []).length) {
     return { ok: false, error: "A tie in the ranking isn't broken yet. Sign once a judge has corrected a score to break it." };
   }
+  // And in its special awards, on the points behind the scores.
+  const awardTie = board?.activity.specialAwards.length ? awardTies(await withBreakdowns(board))[0] : undefined;
+  if (awardTie) return { ok: false, error: `A tie in ${awardTie.award} isn't broken yet. Sign once a judge has corrected a score to break it.` };
 
   const { error } = await db()
     .from("judge_signatures")

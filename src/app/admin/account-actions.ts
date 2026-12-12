@@ -116,10 +116,14 @@ export const updateOrganizer = traced("updateOrganizer", async function updateOr
   if (duplicateEmail(error)) return err("Another organizer already uses that email.");
   if (error) return dbErr(error);
   if (!count) return err("Organizer not found.");
-  // A new password signs them out everywhere (their sessions carry the old one); their session rows go too.
-  if (password) await db().from("admin_sessions").delete().eq("admin_id", adminId);
+  // A new password signs them out everywhere (their sessions carry the old one); their session rows go too, and their
+  // passkeys (before migration 052 there are none to remove).
+  if (password) {
+    await db().from("admin_sessions").delete().eq("admin_id", adminId);
+    await db().from("admin_passkeys").delete().eq("admin_id", adminId);
+  }
   refresh();
-  return ok(password ? "Saved. The new password signs them out on their other devices." : "Saved.");
+  return ok(password ? "Saved. The new password signs them out on their other devices and removes their passkeys." : "Saved.");
 });
 
 /**
@@ -129,7 +133,7 @@ export const updateOrganizer = traced("updateOrganizer", async function updateOr
 /**
  * An organizer changes the password the super admin gave them. Their current password first, so a browser left signed
  * in (a shared laptop at the venue) isn't enough; a wrong one counts against the same limits as signing in. Every other
- * browser signed in to the account is signed out, and this one carries on with a fresh session.
+ * browser signed in to the account is signed out, its passkeys are removed, and this one carries on with a fresh session.
  */
 export const changeOwnPassword = traced("changeOwnPassword", async function changeOwnPassword(_prev: FormResult, formData: FormData): Promise<FormResult> {
   const session = await requireAdmin();
@@ -150,11 +154,13 @@ export const changeOwnPassword = traced("changeOwnPassword", async function chan
   const hash = await hashPassword(password);
   const { error } = await db().from("admins").update({ password_hash: hash }).eq("id", session.admin.id);
   if (error) return dbErr(error);
-  // Sessions carry the old password's fingerprint, so they all end; this browser gets a new one at once.
+  // Sessions carry the old password's fingerprint, so they all end; this browser gets a new one at once. Passkeys go
+  // too: one added by whoever knew the old password would otherwise still open the account.
   await db().from("admin_sessions").delete().eq("admin_id", session.admin.id);
+  await db().from("admin_passkeys").delete().eq("admin_id", session.admin.id);
   await startOrganizerSession(session.admin.id, hash);
   refresh();
-  return ok("Password changed. Your other devices are signed out.");
+  return ok("Password changed. Your other devices are signed out, and your passkeys removed.");
 });
 
 export const signOutOtherDevices = traced("signOutOtherDevices", async function signOutOtherDevices(sessionId: string | null): Promise<ActionResult> {

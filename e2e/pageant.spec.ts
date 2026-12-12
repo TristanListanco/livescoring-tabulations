@@ -77,6 +77,11 @@ test.describe.serial("a pageant", () => {
     for (const name of ["Details", "Candidates", "Judges", "Preliminary", "Pageant proper", "Results"]) {
       await expect(index.getByRole("link", { name: `${name}, not done yet` })).toBeVisible();
     }
+    // Picked from the index, a section glides into view rather than jumping.
+    await expect(page.locator("html")).toHaveCSS("scroll-behavior", "smooth");
+    await index.getByRole("link", { name: "Results, not done yet" }).click();
+    await expect(page.locator("section#results")).toBeInViewport();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
 
     // Create checks the whole page: every problem is listed, the first field takes focus with its message under it,
     // and each message goes as soon as its field is fixed.

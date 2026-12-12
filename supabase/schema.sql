@@ -31,6 +31,22 @@ create table if not exists public.admin_sessions (
 );
 create index if not exists admin_sessions_admin_idx on public.admin_sessions (admin_id);
 
+-- Passkeys an organizer, or the super admin (admin_id null), signs in with (migration 052). The super admin's carry
+-- ADMIN_PASSWORD's fingerprint (password_version), so changing it ends them; an organizer's go with a new password.
+create table if not exists public.admin_passkeys (
+  id               uuid primary key default gen_random_uuid(),
+  admin_id         uuid references public.admins (id) on delete cascade,
+  credential_id    text not null unique check (char_length(credential_id) <= 1400),
+  public_key       text not null check (char_length(public_key) <= 4000),
+  counter          bigint not null default 0,
+  transports       text[] not null default '{}',
+  password_version text,
+  name             text not null default '' check (char_length(name) <= 80),
+  created_at       timestamptz not null default now(),
+  last_used_at     timestamptz
+);
+create index if not exists admin_passkeys_admin_idx on public.admin_passkeys (admin_id);
+
 -- Activities ---------------------------------------------------------------
 
 create table if not exists public.activities (
@@ -1031,6 +1047,7 @@ create index if not exists assistance_judge_idx on public.assistance_requests (j
 
 alter table public.admins       enable row level security;
 alter table public.admin_sessions enable row level security;
+alter table public.admin_passkeys enable row level security;
 alter table public.activities   enable row level security;
 alter table public.judges       enable row level security;
 alter table public.judge_access enable row level security;

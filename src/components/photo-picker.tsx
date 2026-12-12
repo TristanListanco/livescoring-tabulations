@@ -170,10 +170,10 @@ export function PhotoPicker({
         </>
       ) : (
         <label htmlFor={id} className={`group relative cursor-pointer overflow-hidden ${shape} ${focusRing}`} title="Choose photo">
-          {/* White at 70% in rgb, not bg-white/70: Chrome draws that one (oklab) cyan inside a greyed row (opacity or a filter). */}
+          {/* The theme's white, solid (dark in dark mode): bg-white/70 mixes in oklab, which Chrome draws cyan inside a greyed row. */}
           <span
             style={{ width: size, height: size }}
-            className={`flex flex-col items-center justify-center ${shape} border-2 border-dashed border-powder bg-[rgb(255_255_255/0.7)] text-regal transition-colors group-hover:border-regal`}
+            className={`flex flex-col items-center justify-center ${shape} border-2 border-dashed border-powder bg-white text-regal transition-colors group-hover:border-regal`}
           >
             <svg viewBox="0 0 24 24" className="size-5" aria-hidden>
               <path

@@ -1,5 +1,6 @@
 import { eventParts } from "./event-parts";
 import { isWithdrawn } from "./scoring";
+import { tieKey } from "./ties";
 import type { AwardCriterion, AwardStanding, Board, Criterion, SpecialAward } from "./types";
 
 /**
@@ -134,6 +135,28 @@ export function awardStanding(board: Board, award: SpecialAward): AwardStanding 
 /** Every award's standing that still counts a criterion the event has. */
 export function awardStandings(board: Board): AwardStanding[] {
   return board.activity.specialAwards.map((a) => awardStanding(board, a)).filter((s) => s.criteria.length > 0);
+}
+
+/** An award's top three (rank 1 to 3, ties included), highlighted wherever its standing shows. */
+export const onPodium = (rank: number | null) => rank !== null && rank <= 3;
+
+/** A tie in a special award: the award, the place its entries share, and the entries (by number). */
+export type AwardTie = { awardId: string; award: string; criteria: string[]; rank: number; key: string; entryIds: string[] };
+
+/**
+ * The ties in every special award, each award's highest place first. In the deliberation every one is broken before the
+ * judges sign, as the ranking's are: by a judge correcting their points on the award's criteria for a tied entry.
+ * Needs the points behind each score (withBreakdowns).
+ */
+export function awardTies(board: Board): AwardTie[] {
+  return awardStandings(board).flatMap((standing) => {
+    const byRank = new Map<number, string[]>();
+    for (const row of standing.rows) if (row.rank !== null) byRank.set(row.rank, [...(byRank.get(row.rank) ?? []), row.entryId]);
+    return [...byRank]
+      .filter(([, ids]) => ids.length > 1)
+      .sort(([a], [b]) => a - b)
+      .map(([rank, entryIds]) => ({ awardId: standing.id, award: standing.name, criteria: standing.criteria, rank, key: `${standing.id}:${tieKey(entryIds)}`, entryIds }));
+  });
 }
 
 /** A total as the results show it: to their decimal places. */

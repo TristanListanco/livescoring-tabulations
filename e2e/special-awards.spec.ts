@@ -4,14 +4,14 @@ import { signInAsSuperAdmin, supabaseAdmin } from "./helpers";
 
 // Special awards: an event scored live by criteria (Content 60, Delivery 40) has "Best in Content", which ranks the
 // entries on Content alone, each averaged across the judges. Set up in Settings; then on the desk, the live results and,
-// chosen on the LED tab, the LED wall.
+// chosen on the LED tab, the LED wall. Its top three are highlighted wherever it shows.
 
 const api = supabaseAdmin()!;
 const RUN = Date.now().toString(36);
 const REALTIME = { timeout: 20_000 };
 const activity = { id: randomUUID(), publicId: randomBytes(5).toString("hex"), name: `E2E Special awards ${RUN}` };
 const judge = { ana: randomUUID(), ben: randomUUID() };
-const entry = { agila: randomUUID(), bagwis: randomUUID() };
+const entry = { agila: randomUUID(), bagwis: randomUUID(), kidlat: randomUUID(), dalisay: randomUUID() };
 // Before migration 050 there's nowhere to keep them: the file skips.
 let missing050 = false;
 
@@ -47,10 +47,12 @@ test.describe.serial("special awards", () => {
     await rest("entries", [
       { id: entry.agila, activity_id: activity.id, name: "Agila", position: 0 },
       { id: entry.bagwis, activity_id: activity.id, name: "Bagwis", position: 1 },
+      { id: entry.kidlat, activity_id: activity.id, name: "Kidlat", position: 2 },
+      { id: entry.dalisay, activity_id: activity.id, name: "Dalisay", position: 3 },
     ]);
     await rest(`activities?id=eq.${activity.id}`, { session_state: "live" }, "PATCH");
     // Agila wins overall (90 and 80, against 70 and 70) but Bagwis has more Content: 55 and 57 average 56, against 50
-    // (shown to the results' 2 places).
+    // (shown to the results' 2 places). Kidlat has 40, Dalisay 30: 4th, off the podium.
     const score = (entryId: string, judgeId: string, content: number, delivery: number) => ({
       activity_id: activity.id,
       entry_id: entryId,
@@ -58,7 +60,10 @@ test.describe.serial("special awards", () => {
       value: content + delivery,
       breakdown: { content, delivery },
     });
-    await rest("scores", [score(entry.agila, judge.ana, 50, 40), score(entry.agila, judge.ben, 50, 30), score(entry.bagwis, judge.ana, 55, 15), score(entry.bagwis, judge.ben, 57, 13)]);
+    await rest("scores", [
+      score(entry.agila, judge.ana, 50, 40), score(entry.agila, judge.ben, 50, 30), score(entry.bagwis, judge.ana, 55, 15), score(entry.bagwis, judge.ben, 57, 13),
+      score(entry.kidlat, judge.ana, 40, 20), score(entry.kidlat, judge.ben, 40, 20), score(entry.dalisay, judge.ana, 30, 30), score(entry.dalisay, judge.ben, 30, 30),
+    ]);
   });
 
   test.afterAll(async () => {
@@ -77,10 +82,19 @@ test.describe.serial("special awards", () => {
 
     await page.goto(`/admin/${activity.id}?tab=session`);
     const standing = page.getByRole("list", { name: "Best in Content standing" });
-    await expect(standing.getByRole("listitem")).toHaveText([/^1\s*No\. 2 Bagwis\s*56\.00$/, /^2\s*No\. 1 Agila\s*50\.00$/], REALTIME);
+    await expect(standing.getByRole("listitem")).toHaveText(
+      [/^1\s*No\. 2 Bagwis\s*56\.00$/, /^2\s*No\. 1 Agila\s*50\.00$/, /^3\s*No\. 3 Kidlat\s*40\.00$/, /^4\s*No\. 4 Dalisay\s*30\.00$/],
+      REALTIME,
+    );
+    // The top three are highlighted; 4th isn't.
+    await expect(standing.locator("li[data-podium]")).toHaveCount(3);
+    await expect(standing.getByRole("listitem").nth(3)).not.toHaveAttribute("data-podium");
 
     await page.goto(`/live/${activity.publicId}`);
-    await expect(page.getByRole("list", { name: "Best in Content standing" }).getByRole("listitem")).toHaveText([/^1\s*Bagwis\s*56\.00$/, /^2\s*Agila\s*50\.00$/], REALTIME);
+    // A screen this size shows the live results as a stage: each award's top three, every one highlighted.
+    const live = page.getByRole("list", { name: "Best in Content standing" });
+    await expect(live.getByRole("listitem")).toHaveText([/^1\s*Bagwis\s*56\.00$/, /^2\s*Agila\s*50\.00$/, /^3\s*Kidlat\s*40\.00$/], REALTIME);
+    await expect(live.locator("li[data-podium]")).toHaveCount(3);
   });
 
   test("chosen on the LED tab, the wall shows the award in place of the entry on air", async ({ page }) => {

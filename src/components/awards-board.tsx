@@ -1,9 +1,10 @@
-import { awardTotalText } from "@/lib/awards";
+import { awardTotalText, onPodium } from "@/lib/awards";
 import type { AwardStanding } from "@/lib/types";
 
 /**
  * The live results' special awards, once the results are out (see awards.ts): each one's standing, its points added
- * up from the criteria it counts. Only those every judge has given all their points for. On a stage (see useStage),
+ * up from the criteria it counts, its top three on the main board's podium colours. Only those every judge has given
+ * all their points for. On a stage (see useStage),
  * where the page is one screen, they're a strip under the board with each award's top three, the board paging through
  * the height left.
  */
@@ -24,12 +25,16 @@ export function AwardsBoard({ awards, places, stage = false }: { awards: AwardSt
           <div key={award.id} className="min-w-0">
             <h3 className={stage ? "truncate font-semibold text-powder" : "text-[clamp(1.1rem,1.5vw,1.5rem)] font-semibold"}>{award.name}</h3>
             {!stage && <p className="mt-1 text-[clamp(0.9rem,1vw,1.05rem)] text-powder">{award.criteria.join(", ")}</p>}
-            <ol aria-label={`${award.name} standing`} className={`divide-y divide-powder/15 ${stage ? "mt-[0.8vh]" : "mt-3 border-y border-powder/15"}`}>
+            <ol aria-label={`${award.name} standing`} className={`space-y-1 ${stage ? "mt-[0.8vh]" : "mt-3"}`}>
               {award.rows
                 .filter((r) => r.total !== null)
                 .slice(0, stage ? 3 : undefined)
                 .map((r) => (
-                  <li key={r.entryId} className={`flex items-baseline ${stage ? "gap-[0.8em] py-[0.5vh]" : "gap-4 py-2.5 text-[clamp(1rem,1.15vw,1.25rem)]"}`}>
+                  <li
+                    key={r.entryId}
+                    data-podium={onPodium(r.rank) || undefined}
+                    className={`flex items-baseline rounded-lg ${r.rank === 1 ? "bg-regal font-semibold" : onPodium(r.rank) ? "bg-oxford font-semibold" : ""} ${stage ? "gap-[0.8em] px-[0.6em] py-[0.5vh]" : "gap-4 px-3 py-2.5 text-[clamp(1rem,1.15vw,1.25rem)]"}`}
+                  >
                     <span className="tabular w-[1.6em] shrink-0 font-bold">{r.rank}</span>
                     <span className="min-w-0 flex-1 truncate">{r.name}</span>
                     <span className="tabular font-semibold">{awardTotalText(r.total, places)}</span>

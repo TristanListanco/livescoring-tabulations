@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { correctionView, withoutValues, type Correction } from "@/lib/corrections";
 import { activityChangedAt, getActivityAccessCodes, getActivityNotes, getActivitySignatories, getAdminBoard, getBoard, getCorrections, getEntryDetails, getRoundSignatures, getSignatures, listActivityDevices, listAdmins, resultsReleased, withBreakdowns, withEntryDetails } from "@/lib/data";
-import { awardStandings } from "@/lib/awards";
+import { awardStandings, awardTies } from "@/lib/awards";
 import { deliberationResults } from "@/lib/deliberation";
 import { combinedBoard } from "@/lib/event-parts";
 import { chairMovesEntries, judgesLocked, startReady } from "@/lib/judging";
@@ -246,7 +246,11 @@ export default async function ActivityPage({ params, searchParams }: PageProps<"
               liveUrl={liveUrl}
               liveQr={liveQr}
               corrections={corrections?.map(deskCorrection) ?? []}
-              deliberation={activity.sessionState === "deliberation" ? deliberationResults(board, signatures) : undefined}
+              deliberation={
+                activity.sessionState === "deliberation"
+                  ? deliberationResults(board, signatures, activity.specialAwards.length ? awardTies(await withBreakdowns(board)) : [])
+                  : undefined
+              }
               archived={archived}
               hasNotes={(notes?.length ?? 0) > 0}
               signatures={signatures}

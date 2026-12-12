@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { Avatar } from "@/components/avatar";
 import { LegalLinks } from "@/components/legal-links";
 import { accountInUse } from "@/lib/in-use-server";
+import { listPasskeys, PASSKEYS_HINT } from "@/lib/passkeys";
 import { listAdminSessions, requireAdmin } from "@/lib/session";
 import { Section } from "../section";
 import { ChangePassword } from "./change-password";
+import { Passkeys } from "./passkeys";
 import { SignedInDevices } from "./signed-in-devices";
 import { BackLink } from "../back-link";
 
@@ -12,12 +14,16 @@ export const metadata: Metadata = { title: "Profile" };
 
 
 /**
- * Your own profile: for an organizer, who they are on the results PDF, and their password; for anyone,
- * the browsers signed in to their account.
+ * Your own profile: for an organizer, who they are on the results PDF, and their password; for anyone, their passkeys
+ * and the browsers signed in to their account.
  */
 export default async function ProfilePage() {
   const session = await requireAdmin();
-  const [sessions, inUse] = await Promise.all([listAdminSessions(session), accountInUse(session.kind === "organizer" ? session.admin.id : null)]);
+  const [sessions, inUse, passkeyRows] = await Promise.all([
+    listAdminSessions(session),
+    accountInUse(session.kind === "organizer" ? session.admin.id : null),
+    listPasskeys(session),
+  ]);
   // Signing other devices out (or changing the password, which does) while judges are on an activity could take the
   // desk away mid-show: said where it happens, with the activity's name.
   const warning = inUse && (
@@ -29,6 +35,18 @@ export default async function ProfilePage() {
   const super_ = session.kind !== "organizer";
   // The privacy policy and terms of service live here, with the account, rather than at the foot of every page.
   const legal = <LegalLinks className="mt-8 text-prussian/70" />;
+  const passkeys = (
+    <Section title="Passkeys">
+      {passkeyRows ? (
+        <Passkeys
+          passkeys={passkeyRows.map((p) => ({ id: p.id, name: p.name, createdAt: p.created_at, lastUsedAt: p.last_used_at }))}
+          signOutNote={super_ ? "Changing ADMIN_PASSWORD removes them." : "Changing your password removes them."}
+        />
+      ) : (
+        <p className="hint">{PASSKEYS_HINT}</p>
+      )}
+    </Section>
+  );
   const devices = sessions && (
     <Section title="Signed-in devices">
       {warning}
@@ -41,7 +59,10 @@ export default async function ProfilePage() {
       <>
         <BackLink href="/admin">Activities</BackLink>
         <h1 className="title mt-1">Profile</h1>
-        <div className="mt-6 max-w-4xl">{devices ?? <p className="hint">Signed-in devices need a database update: run supabase/migrations/022_admin_sessions.sql.</p>}</div>
+        <div className="mt-6 max-w-4xl">
+          {passkeys}
+          {devices ?? <p className="hint">Signed-in devices need a database update: run supabase/migrations/022_admin_sessions.sql.</p>}
+        </div>
         {legal}
       </>
     );
@@ -71,6 +92,7 @@ export default async function ProfilePage() {
           )}
           <ChangePassword />
         </Section>
+        {passkeys}
         {devices}
       </div>
       {legal}

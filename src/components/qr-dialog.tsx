@@ -41,7 +41,7 @@ function useLyingFlat(open: boolean): boolean {
 /**
  * A QR code behind a button: it opens in a dialog, large enough for a phone's camera from across the desk, with what
  * scanning it does under it. Closed with Close, Escape or the backdrop. On a phone or tablet it hides while the device
- * lies flat (see useLyingFlat).
+ * lies flat (see useLyingFlat), and so does what's under it (a judge's code, the link).
  */
 export function QrDialog({
   trigger,
@@ -110,15 +110,18 @@ export function QrDialog({
               </p>
             )}
           </div>
-          <div className="mt-4 leading-relaxed text-balance text-prussian/75">{children}</div>
-          {link && (
-            <div className="mt-4 flex items-center gap-2 text-left">
-              <code className="tabular min-w-0 flex-1 truncate rounded-full border border-line bg-white px-3.5 py-2 text-sm" title={link}>
-                {link.replace(/^https?:\/\//, "")}
-              </code>
-              <CopyButton value={link} label="Copy link" ariaLabel={`Copy link: ${link}`} className="btn btn-quiet btn-sm shrink-0" />
-            </div>
-          )}
+          {/* What's under the QR goes with it: a judge's code, and the link that carries it. */}
+          <div className={`transition-[filter,opacity] duration-200 ${flat ? "opacity-40 blur-md" : ""}`} inert={flat}>
+            <div className="mt-4 leading-relaxed text-balance text-prussian/75">{children}</div>
+            {link && (
+              <div className="mt-4 flex items-center gap-2 text-left">
+                <code className="tabular min-w-0 flex-1 truncate rounded-full border border-line bg-white px-3.5 py-2 text-sm" title={link}>
+                  {link.replace(/^https?:\/\//, "")}
+                </code>
+                <CopyButton value={link} label="Copy link" ariaLabel={`Copy link: ${link}`} className="btn btn-quiet btn-sm shrink-0" />
+              </div>
+            )}
+          </div>
           <button type="button" className="btn btn-quiet mt-6 w-full" onClick={close}>
             Close
           </button>

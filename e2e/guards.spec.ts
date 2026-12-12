@@ -12,7 +12,7 @@ test("admin pages send visitors to sign in", async ({ page }) => {
 test("a wrong super admin password is rejected", async ({ page }) => {
   await page.goto("/admin/login?as=super");
   await page.getByLabel("Super admin password").fill("definitely-not-the-password");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   // Next.js adds its own empty role="alert" route announcer, so match by text.
   await expect(page.getByRole("alert").filter({ hasText: "That password isn't right." })).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/login\?as=super$/);
@@ -22,7 +22,7 @@ test("an unknown organizer email is rejected", async ({ page }) => {
   await page.goto("/admin/login");
   await page.getByLabel("Email").fill("nobody@example.com");
   await page.getByLabel("Password", { exact: true }).fill("not-a-real-password");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "don't match an organizer account" })).toBeVisible();
 });
 
@@ -42,7 +42,7 @@ test("an unknown judge code is rejected", async ({ page }) => {
 test("a form that won't send says why in the app's own tip, not the browser's bubble", async ({ page }) => {
   const tip = page.locator("#field-tip");
   await page.goto("/admin/login");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   const email = page.getByLabel("Email");
   await expect(tip).toBeVisible();
   await expect(tip).toContainText(await email.evaluate((el: HTMLInputElement) => el.validationMessage));

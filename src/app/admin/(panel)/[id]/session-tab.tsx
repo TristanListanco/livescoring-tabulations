@@ -1446,7 +1446,9 @@ export function SessionTab({
               const breaks = board.tieBreaks ?? [];
               const nameOf = new Map(entries.map((e) => [e.id, e.name]));
               const ties = (deliberation?.ties ?? []).map((tie) => ({ tie, settled: breakFor(tie, breaks) }));
-              const openTies = ties.filter((t) => !t.settled).length;
+              // A special award's ties are broken the same way: by a corrected score.
+              const awardTies = deliberation?.awardTies ?? [];
+              const openTies = ties.filter((t) => !t.settled).length + awardTies.length;
               return (
                 <section aria-labelledby="desk-heading" className="admin-desk keep-light overflow-hidden rounded-[1.25rem] bg-prussian text-mint">
                   {offline}
@@ -1486,7 +1488,7 @@ export function SessionTab({
                         );
                       })}
                     </ul>
-                    {ties.length > 0 && (
+                    {ties.length + awardTies.length > 0 && (
                       <ul aria-label="Ties in the ranking" className="mt-4 space-y-2">
                         {ties.map(({ tie, settled }) => (
                           <li key={tie.key} className={`rounded-xl px-3 py-2.5 ${settled ? "bg-oxford/45" : "bg-caution/15 ring-1 ring-caution"}`}>
@@ -1500,6 +1502,14 @@ export function SessionTab({
                             )}
                           </li>
                         ))}
+                        {awardTies.map((tie) => (
+                          <li key={tie.key} className="rounded-xl bg-caution/15 px-3 py-2.5 ring-1 ring-caution">
+                            <span className="font-semibold text-caution">
+                              Tie for {ordinal(tie.rank)} in {tie.award}
+                            </span>
+                            <span>: {listNames(tie.entryIds.map((id) => ({ name: nameOf.get(id) ?? "an entry" })))}. A judge corrects a score to break it before anyone signs.</span>
+                          </li>
+                        ))}
                       </ul>
                     )}
                   </div>
@@ -1508,7 +1518,7 @@ export function SessionTab({
                       {signatures === null
                         ? "Signatures need a database update. Run supabase/migrations/021_deliberation.sql in the Supabase SQL editor."
                         : openTies > 0
-                          ? `${openTies === 1 ? "A tie" : `${openTies} ties`} in the ranking ${openTies === 1 ? "isn't" : "aren't"} broken yet. A judge corrects a score to break ${openTies === 1 ? "it" : "each"}; the judges sign after.`
+                          ? `${openTies === 1 ? "A tie" : `${openTies} ties`} ${awardTies.length ? "" : "in the ranking "}${openTies === 1 ? "isn't" : "aren't"} broken yet. A judge corrects a score to break ${openTies === 1 ? "it" : "each"}; the judges sign after.`
                           : allSigned
                             ? "Sign the results to end the session."
                             : openCorrection
@@ -1544,8 +1554,7 @@ export function SessionTab({
           {state === "ended" && !archived && (
             <section aria-labelledby="desk-heading" className="card overflow-hidden">
               {/* One row on a wide screen: what happened, then what's left to do. Quiet once the show is over: a plain card
-                  rather than the live desk's navy, its one filled button the download. The report ID is on every PDF it
-                  downloads, so the desk leaves it to them. */}
+                  rather than the live desk's navy, its one filled button the download. */}
               <div className="flex flex-wrap items-center gap-x-6 gap-y-4 px-6 py-5">
                 <div className="mr-auto">
                   <h2 id="desk-heading" className="title-sm">

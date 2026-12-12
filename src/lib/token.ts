@@ -8,8 +8,19 @@ export const JUDGE_COOKIE = "ls_judge";
  * sub: "super", an organizer's id, or a judge's id. pv: the password version (the organizer's, or the super admin's).
  * dev: the judge's device. sid: an admin session's row in admin_sessions, which signing out deletes.
  * role "tally": an admin's unlock of one activity's private tally (act), for that admin session (sid) alone.
+ * role "passkey": a WebAuthn challenge (ch) waiting for its answer, for adding a passkey to an account (sub) or signing
+ * in with one (sub "in"); see passkeys.ts.
  */
-export type SessionPayload = { role: "admin" | "judge" | "tally"; sub: string; pv?: string; dev?: string; sid?: string; act?: string; exp: number };
+export type SessionPayload = {
+  role: "admin" | "judge" | "tally" | "passkey";
+  sub: string;
+  pv?: string;
+  dev?: string;
+  sid?: string;
+  act?: string;
+  ch?: string;
+  exp: number;
+};
 
 /**
  * The secrets tokens are checked with: SESSION_SECRET, which signs every new one, and while it's being rotated the one

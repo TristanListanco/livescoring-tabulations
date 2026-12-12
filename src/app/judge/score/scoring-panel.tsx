@@ -32,6 +32,7 @@ import { ChairBreaksTie, TieSettled, type CutTieView } from "./cut-tie";
 import { Spinner } from "@/components/spinner";
 import type { JudgeAssistance } from "@/lib/assistance";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { ChairIntro, type ChairMoves } from "./chair-intro";
 
 /** Whether the organizer has approved this device for the judge. Only the approved device can score. */
 export type DeviceGate = { status: "approved" } | { status: "pending"; pairingCode: string; label: string } | { status: "revoked" };
@@ -60,6 +61,8 @@ type Props = {
   gate: DeviceGate;
   /** Only for the chair, who can move entries. */
   panel: PanelJudge[] | null;
+  /** Where the chair moves everyone from entry to entry: told once, as judging gets under way (see ChairIntro). */
+  chairMoves?: ChairMoves | null;
   /**
    * A pageant's sub-activity being judged now (its rules are already in `activity`). `ledOutOfTen`: the LED wall shows
    * its criteria totals out of 10 (see wallBoard), so the judge is told what theirs will show as.
@@ -188,6 +191,8 @@ export type DeliberationTie = {
   entries: { id: string; name: string; number: number; mine: boolean }[];
   step: string | null;
   broken: { order: string[]; reason: string; by: string | null } | null;
+  /** A tie in a special award rather than the ranking: the award, and the criteria it adds up. */
+  award?: { name: string; criteria: string[] };
 };
 
 const DIGITS: Key[] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
@@ -331,6 +336,7 @@ export function ScoringPanel({
   deliberationReady,
   gate,
   panel,
+  chairMoves = null,
   round,
   serverNow,
   offPanel = false,
@@ -841,6 +847,9 @@ export function ScoringPanel({
       {pending && <SlowSend key={pending.entry.id} pending={pending} shown={myScoreText(pending.value, activity)} />}
       {/* Another judge's correction waits for this judge's vote: it can't be put off, only held while they score. */}
       {!busyScoring && toVote.length > 0 && <CorrectionVote key={toVote[0].id} view={toVote[0]} onVoted={(agree) => onVoted(toVote[0], agree)} />}
+      {chairMoves && activity.sessionState === "live" && (view.kind === "waiting" || view.kind === "scoring" || view.kind === "scored") && (
+        <ChairIntro chair={chairMoves} />
+      )}
     </div>
   );
 }
@@ -1592,7 +1601,7 @@ function OverallRanking({ ranking, part }: { ranking: DeliberationRank[]; part?:
 }
 
 /**
- * The ties in the ranking, at the top of the deliberation where no judge can miss them: every tie is broken before
+ * The ties in the ranking (and in any special award), at the top of the deliberation where no judge can miss them: every tie is broken before
  * anyone signs, by a judge correcting their score for one of the tied entries, saying why. Only who's level, never the
  * scores. An activity whose chair put a tie in order, before ties were broken this way, shows that order.
  */
@@ -1643,11 +1652,19 @@ function TieCard({ tie, canCorrect, onCorrect }: { tie: DeliberationTie; canCorr
           <path d="M3 7.5h14M3 12.5h14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
         </svg>
         Tie for {ordinal(tie.place)}
+        {tie.award && <> in {tie.award.name}</>}
       </h3>
-      <p className="mt-1">
-        {listNames(tie.entries)} have the same average. A judge breaks the tie by correcting their score for one of them, saying why. Nobody signs until
-        it&apos;s broken.
-      </p>
+      {tie.award ? (
+        <p className="mt-1">
+          {listNames(tie.entries)} have the same points on {tie.award.criteria.join(", ")}. A judge breaks the tie by correcting their score for one
+          of them, saying why. Nobody signs until it&apos;s broken.
+        </p>
+      ) : (
+        <p className="mt-1">
+          {listNames(tie.entries)} have the same average. A judge breaks the tie by correcting their score for one of them, saying why. Nobody signs
+          until it&apos;s broken.
+        </p>
+      )}
       {tie.step && <p className="mt-1.5 text-sm text-powder">A change of {tie.step} or more moves the average: the averages are compared as shown.</p>}
       {canCorrect && mine.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -1669,6 +1686,8 @@ function TieCard({ tie, canCorrect, onCorrect }: { tie: DeliberationTie; canCorr
 function SignOffPanel({ deliberation }: { deliberation: Deliberation }) {
   const { signature, signed, judgeCount, anyOpen, canSign } = deliberation;
   const tied = deliberation.ties.some((t) => !t.broken);
+  const awardTied = deliberation.ties.find((t) => !t.broken && t.award)?.award;
+  const rankTied = deliberation.ties.some((t) => !t.broken && !t.award);
   // A touchscreen anywhere on the device (a tablet with a keyboard still has one) draws; otherwise the checkbox.
   const touch = useMediaQuery("(any-pointer: coarse)");
   const [drawing, setDrawing] = useState("");
@@ -1706,7 +1725,8 @@ function SignOffPanel({ deliberation }: { deliberation: Deliberation }) {
         </p>
       ) : tied ? (
         <p role="status" className="mt-1 text-powder">
-          A tie in the ranking isn&apos;t broken yet. You sign once a judge has corrected a score to break it. {count}
+          A tie in {rankTied || !awardTied ? "the ranking" : awardTied.name} isn&apos;t broken yet. You sign once a judge has corrected a score to break it.{" "}
+          {count}
         </p>
       ) : (
         <form

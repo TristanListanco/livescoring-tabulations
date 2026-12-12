@@ -93,6 +93,12 @@ describe("editable", () => {
       expect(editable(PHASES.archived, part)).toBe(false);
     }
   });
+  it("lets a deliberated event's special awards change until its deliberation starts, and a live one's until it's archived", () => {
+    expect(editable(PHASES.live, "awards")).toBe(true);
+    for (const phase of ["deliberation", "ended", "signed-off", "archived"] as Phase[]) expect(editable(PHASES[phase], "awards")).toBe(false);
+    expect(editable({ ...PHASES.ended, liveScoring: true }, "awards")).toBe(true);
+    expect(editable({ ...PHASES.archived, liveScoring: true }, "awards")).toBe(false);
+  });
 });
 
 describe("a pageant's segments", () => {

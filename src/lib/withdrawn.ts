@@ -57,7 +57,7 @@ export function signedOffOf(judged: Round[]): string | null {
 
 /**
  * A signed-off sub-activity's results as its judges signed them (`signedOffAt`): a candidate withdrawn since is ranked
- * as they were then, so the sheet under their signatures, and its report ID, don't change. Reinstating someone
+ * as they were then, so the sheet under their signatures doesn't change. Reinstating someone
  * withdrawn when it was signed is refused for the same reason (see reinstateGap).
  */
 export function asSigned(board: Board, signedOffAt: string | null): Board {

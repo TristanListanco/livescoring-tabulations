@@ -1,8 +1,6 @@
 import "server-only";
 import { correctionView, type Correction, type CorrectionView } from "./corrections";
 import { getActivityNotes, getActivitySignatories, getAdmin, getCorrections, getEntryDetails, getRoundSignatures, getSignatures, withBreakdowns } from "./data";
-import { siteOrigin } from "./origin";
-import { reportId } from "./report";
 import { awaitingSignoff, cutChair, cutPlan, finalCutRound, judgesForRounds, partsOf, partWeights, programOrder, roundBoard, roundLabel, roundPool, roundProgress, roundReleased, standings, standingsBy, type StandingRow } from "./pageant";
 // Drawn on a worker thread, so a big PDF doesn't hold up other requests to this server (see pdf.ts).
 import { pdfDrawnOn, renderJudgeSheetsPdf, renderNotesPdf, renderResultsPdf, renderStandingsPdf } from "./pdf";
@@ -14,8 +12,8 @@ import { awardStandings } from "./awards";
 import { PRELIMINARY, type Activity, type Board, type Deduction, type Round, type Signatory } from "./types";
 
 /**
- * An activity's downloads: its results, judges' score sheets and notes, as PDFs only. Each sheet is worked out once (see
- * sheetFor), then drawn, so a sheet and the check page (see sheetsNow) agree on its report ID.
+ * An activity's downloads: its results, judges' score sheets and notes, as PDFs only. Each sheet is worked out (see
+ * sheetFor), then drawn.
  */
 
 function slug(name: string): string {
@@ -71,20 +69,14 @@ async function reportOrganizer(ownerId: string | null): Promise<ReportOrganizer 
   return { name: admin.name, photo };
 }
 
-/**
- * Who a results sheet is from and who signs it (the organizer, in the header, and the activity's signatories), and where
- * anyone holding it can check it against the results as they stand (see the verify page), printed in its footer.
- */
-async function reportPeople(activity: Activity): Promise<{ organizer: ReportOrganizer | null; signatories: Signatory[]; checkUrl: string }> {
-  const [organizer, signatories, origin] = await Promise.all([reportOrganizer(activity.ownerId), getActivitySignatories(activity.id), siteOrigin()]);
-  return { organizer, signatories: signatories ?? [], checkUrl: `${origin.replace(/^https?:\/\//, "")}/verify/${activity.publicId}` };
+/** Who a results sheet is from and who signs it: the organizer, in the header, and the activity's signatories. */
+async function reportPeople(activity: Activity): Promise<{ organizer: ReportOrganizer | null; signatories: Signatory[] }> {
+  const [organizer, signatories] = await Promise.all([reportOrganizer(activity.ownerId), getActivitySignatories(activity.id)]);
+  return { organizer, signatories: signatories ?? [] };
 }
 
-/** One download, worked out: what it's called, its report ID, and how to draw it as a PDF. */
+/** One download, worked out: what it's called, and how to draw it as a PDF. */
 type Sheet = {
-  /** Which sheet, in the checker's answer: "Results", "Swimsuit results", "Judges' scores". */
-  label: string;
-  reportId: string | null;
   files: { pdf: string };
   pdf: (timeZone: string | undefined) => Promise<Buffer>;
 };
@@ -109,16 +101,10 @@ function pageantSheet(board: Board, search: URLSearchParams, corrections: Correc
     board = asSigned(board, signedOffOf(judged));
     const signed = async () => (round.liveScoring ? null : ((await getRoundSignatures(round.id))?.signatures ?? null));
 
-    // A sub-activity in parts: each judge's sheets for every part, in one PDF (its standings' report ID).
+    // A sub-activity in parts: each judge's sheets for every part, in one PDF.
     if (wantsJudgeSheets(search) && partsOf(board.rounds, round.id).length) {
       const pieces = partsOf(board.rounds, round.id);
-      const weights = partWeights(board.rounds, round);
-      const { rows } = standingsBy(board, roundPool(board, round.id).entries, weights);
-      const ids = new Set(pieces.map((r) => r.id));
-      const id = reportId({ ...board, entries: rows.map((r) => r.entry), scores: board.scores.filter((s) => s.roundId && ids.has(s.roundId)), deductions: undefined }, `subactivity:${round.id}`);
       return {
-        label: `${label} judges' scores`,
-        reportId: id,
         files: { pdf: sheetsFiles(activity.name, label).pdf },
         pdf: async (timeZone) => {
           const full = await withBreakdowns(board);
@@ -130,23 +116,18 @@ function pageantSheet(board: Board, search: URLSearchParams, corrections: Correc
               signatures: p.liveScoring ? null : ((await getRoundSignatures(p.id))?.signatures ?? null),
             })),
           );
-          return renderJudgeSheetsPdf(full, { timeZone, reportId: id, ...(await people()), part: label, parts });
+          return renderJudgeSheetsPdf(full, { timeZone, ...(await people()), part: label, parts });
         },
       };
     }
 
     if (wantsJudgeSheets(search)) {
-      // The results sheet's report ID: the two go together.
-      const id = reportId({ ...roundBoard(board, round), deductions: undefined }, `round:${round.id}`);
       const part = async () => roundBoard(await withBreakdowns(board), round);
       return {
-        label: `${label} judges' scores`,
-        reportId: id,
         files: sheetsFiles(activity.name, label),
         pdf: async (timeZone) =>
           renderJudgeSheetsPdf(await part(), {
             timeZone,
-            reportId: id,
             ...(await people()),
             part: label,
             corrections: appliedTo(board, corrections, round.id) ?? [],
@@ -159,28 +140,20 @@ function pageantSheet(board: Board, search: URLSearchParams, corrections: Correc
     if (partsOf(board.rounds, round.id).length) {
       const weights = partWeights(board.rounds, round);
       const { rows } = standingsBy(board, roundPool(board, round.id).entries, weights);
-      const parts = new Set(weights.map((w) => w.round.id));
-      const scope: Board = { ...board, entries: rows.map((r) => r.entry), scores: board.scores.filter((s) => s.roundId && parts.has(s.roundId)), deductions: undefined };
       const sheet: StandingsSheet = { kind: "subactivity", title: `${round.name} results`, weights, rows, placed: null, tieBroken: [], deductions: [] };
-      const id = reportId(scope, `subactivity:${round.id}`);
       return {
-        label: sheet.title,
-        reportId: id,
         files: resultsFiles(activity.name, round.name),
-        pdf: async (timeZone) => renderStandingsPdf(signedBy(board, [round]), sheet, { timeZone, reportId: id, ...(await people()) }),
+        pdf: async (timeZone) => renderStandingsPdf(signedBy(board, [round]), sheet, { timeZone, ...(await people()) }),
       };
     }
 
     // One sub-activity's results: deductions come off the preliminary as a whole, not here.
     const part: Board = { ...roundBoard(board, round), deductions: undefined };
-    const id = reportId(part, `round:${round.id}`);
     return {
-      label: `${label} results`,
-      reportId: id,
       files: resultsFiles(activity.name, label),
       pdf: async (timeZone) => {
         const [who, details, signatures] = await Promise.all([people(), getEntryDetails(activity.id), signed()]);
-        return renderResultsPdf(part, { timeZone, reportId: id, ...who, part: label, corrections: appliedTo(board, corrections, round.id), details, signatures });
+        return renderResultsPdf(part, { timeZone, ...who, part: label, corrections: appliedTo(board, corrections, round.id), details, signatures });
       },
     };
   }
@@ -193,13 +166,6 @@ function pageantSheet(board: Board, search: URLSearchParams, corrections: Correc
     if (!round) return new Response("Cut not found.", { status: 404 });
     if (round.cutEntryIds === null) return notYet(`Confirm the ${round.name} cut on the Session tab first.`);
     const plan = cutPlan(board, round);
-    const basisRounds = new Set(plan.weights.flatMap((w) => [w.round.id, ...partsOf(board.rounds, w.round.id).map((p) => p.id)]));
-    const scope: Board = {
-      ...board,
-      entries: plan.rows.map((r) => r.entry),
-      scores: board.scores.filter((s) => s.roundId && basisRounds.has(s.roundId)),
-      deductions: countedDeductions(board, plan.rows),
-    };
     const title = plan.final ? "Final results" : `Top ${round.cutEntryIds.length} after ${round.name}`;
     const chair = cutChair(board, round);
     const sheet: StandingsSheet = {
@@ -211,14 +177,11 @@ function pageantSheet(board: Board, search: URLSearchParams, corrections: Correc
       tieBroken: plan.ties.flatMap((t) => t.rows.map((r) => r.entry.id)),
       // The chair breaks a cut's ties (cut_ties); one confirmed before that had the organizer break them.
       ...(round.cutTies && { tieDecidedBy: chair ? `${chair.name}, the chair of the board of judges,` : "the chair of the board of judges" }),
-      deductions: scope.deductions ?? [],
+      deductions: countedDeductions(board, plan.rows) ?? [],
     };
-    const id = reportId(scope, `cut:${round.id}:${round.cutEntryIds.join(",")}`);
     return {
-      label: title,
-      reportId: id,
       files: resultsFiles(activity.name, plan.final ? "final" : `top ${round.cutEntryIds.length}`),
-      pdf: async (timeZone) => renderStandingsPdf(signedBy(board, plan.weights.map((w) => w.round)), sheet, { timeZone, reportId: id, ...(await people()) }),
+      pdf: async (timeZone) => renderStandingsPdf(signedBy(board, plan.weights.map((w) => w.round)), sheet, { timeZone, ...(await people()) }),
     };
   }
 
@@ -231,15 +194,10 @@ function pageantSheet(board: Board, search: URLSearchParams, corrections: Correc
     if (unsigned.length) return notYet(`The preliminary results are ready once the deliberation of ${roundLabel(board.rounds, unsigned[0])} is signed off.`);
     const entries = roundPool(board, prelim[0].id).entries;
     const { weights, rows } = standings(board, entries, [PRELIMINARY]);
-    const prelimIds = new Set(prelim.flatMap((r) => [r.id, ...partsOf(board.rounds, r.id).map((p) => p.id)]));
-    const scope: Board = { ...board, scores: board.scores.filter((s) => s.roundId && prelimIds.has(s.roundId)), deductions: countedDeductions(board, rows) };
-    const sheet: StandingsSheet = { kind: "preliminary", title: "Preliminary results", weights, rows, placed: null, tieBroken: [], deductions: scope.deductions ?? [] };
-    const id = reportId(scope, "segment:preliminary");
+    const sheet: StandingsSheet = { kind: "preliminary", title: "Preliminary results", weights, rows, placed: null, tieBroken: [], deductions: countedDeductions(board, rows) ?? [] };
     return {
-      label: sheet.title,
-      reportId: id,
       files: resultsFiles(activity.name, "preliminary"),
-      pdf: async (timeZone) => renderStandingsPdf(signedBy(board, prelim), sheet, { timeZone, reportId: id, ...(await people()) }),
+      pdf: async (timeZone) => renderStandingsPdf(signedBy(board, prelim), sheet, { timeZone, ...(await people()) }),
     };
   }
 
@@ -258,8 +216,6 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
     const notes = await getActivityNotes(activity.id);
     if (!notes) return new Response("Judges' notes need a database update. Run supabase/migrations/018_judge_notes.sql.", { status: 409 });
     return {
-      label: "Judges' notes",
-      reportId: null,
       files: { pdf: `${base(activity.name)}-judges-notes.pdf` },
       pdf: async (timeZone) => renderNotesPdf(board, notes, { timeZone, organizer: await reportOrganizer(activity.ownerId) }),
     };
@@ -270,8 +226,8 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
   }
   if (activity.kind === "pageant") return pageantSheet(board, search, corrections);
 
-  // An event judged in parts: its results rank the totals over every part (see combinedBoard); its report ID covers each
-  // part's scores, and its judges' sheets give each part.
+  // An event judged in parts: its results rank the totals over every part (see combinedBoard), and its judges' sheets
+  // give each part.
   const parts = eventParts(board);
   const ranked = combinedBoard(board);
   // The corrections that changed a score: an event's own, or (in parts) any part's.
@@ -280,14 +236,10 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
   if (!progress.complete) return notYet(`Results can be exported once all scores are in (${progress.submitted} of ${progress.possible} so far).`);
   // Without live scoring the results are official once every judge has signed, at the end of the deliberation.
   if (!activity.liveScoring && !activity.signedOffAt) return notYet("The results PDF is ready once every judge has signed, at the end of the deliberation.");
-
-  const id = reportId(board);
   // Signed in the deliberation, by every judge (each drawn or "(Sgd.)").
   const signed = async () => (activity.liveScoring ? null : await getSignatures(activity.id));
   if (wantsJudgeSheets(search)) {
     return {
-      label: "Judges' scores",
-      reportId: id,
       files: sheetsFiles(activity.name),
       pdf: async (timeZone) => {
         const [signatures, full] = await Promise.all([signed(), withBreakdowns(board)]);
@@ -295,7 +247,6 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
         if (parts.length) {
           return renderJudgeSheetsPdf(full, {
             timeZone,
-            reportId: id,
             ...people,
             // Each part's sheet says its share; then each judge's totals over every part.
             parts: parts.map((p) => ({
@@ -307,13 +258,11 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
             totals: judgeTotals(board),
           });
         }
-        return renderJudgeSheetsPdf(full, { timeZone, reportId: id, ...people, signatures, corrections: applied ?? [] });
+        return renderJudgeSheetsPdf(full, { timeZone, ...people, signatures, corrections: applied ?? [] });
       },
     };
   }
   return {
-    label: "Results",
-    reportId: id,
     files: resultsFiles(activity.name),
     pdf: async (timeZone) => {
       // Its special awards, ranked on the points behind the scores (see awards.ts): a page each after the results.
@@ -324,7 +273,6 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
       ]);
       return renderResultsPdf(ranked, {
         timeZone,
-        reportId: id,
         ...(await reportPeople(activity)),
         signatures,
         corrections: applied,
@@ -335,29 +283,6 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
       });
     },
   };
-}
-
-/**
- * Every sheet an activity's results give now, for checking a copy someone has (see checkSheet): each one's name and
- * report ID. The same sheets the downloads draw, so a copy matches only while the scores it was made from stand.
- */
-export async function sheetsNow(board: Board): Promise<{ label: string; reportId: string | null }[]> {
-  const corrections = await getCorrections(board.activity.id);
-  const queries =
-    board.activity.kind === "pageant"
-      ? [
-          ...board.rounds.flatMap((r) => [`round=${r.id}`, `round=${r.id}&sheet=judges`]),
-          ...board.rounds.filter((r) => r.cutSize !== null && r.cutEntryIds !== null).map((r) => `cut=${r.id}`),
-          "segment=preliminary",
-        ]
-      : ["", "sheet=judges"];
-  const sheets: Awaited<ReturnType<typeof sheetsNow>> = [];
-  for (const query of queries) {
-    const sheet = await sheetFor(board, new URLSearchParams(query), corrections);
-    if (sheet instanceof Response) continue;
-    sheets.push({ label: sheet.label, reportId: sheet.reportId });
-  }
-  return sheets;
 }
 
 /** A download for the export route: the sheet the query asks for, as a PDF, or why not. */
@@ -375,8 +300,6 @@ export async function exportResponse(board: Board, search: URLSearchParams): Pro
       "Cache-Control": "no-store",
       // Where it was drawn, for a browser's developer tools and the tests: on the worker, as it should be.
       "Server-Timing": `pdf;desc=${pdfDrawnOn()}`,
-      // The report ID printed on it, for the tests and anything that files the download.
-      ...(sheet.reportId ? { "X-Report-Id": sheet.reportId } : {}),
     },
   });
 }

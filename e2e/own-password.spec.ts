@@ -37,7 +37,7 @@ test("an organizer changes the password they were given", async ({ page, browser
   await form.getByLabel("Current password").fill(ORGANIZER.password);
   await form.getByLabel("New password").fill(NEW_PASSWORD);
   await form.getByRole("button", { name: "Change password" }).click();
-  await expect(form.getByRole("status")).toHaveText("Password changed. Your other devices are signed out.");
+  await expect(form.getByRole("status")).toHaveText("Password changed. Your other devices are signed out, and your passkeys removed.");
   await expect(form.getByLabel("Current password")).toHaveValue("");
 
   // This browser carries on; the tablet is signed out.
@@ -49,7 +49,7 @@ test("an organizer changes the password they were given", async ({ page, browser
   // The new password signs in; the one they were given doesn't.
   await tablet.getByLabel("Email").fill(ORGANIZER.email);
   await tablet.getByLabel("Password", { exact: true }).fill(ORGANIZER.password);
-  await tablet.getByRole("button", { name: "Sign in" }).click();
+  await tablet.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(tablet.getByRole("alert").filter({ hasText: "don't match an organizer account" })).toBeVisible();
   await signInAsOrganizer(tablet, ORGANIZER.email, NEW_PASSWORD);
 
