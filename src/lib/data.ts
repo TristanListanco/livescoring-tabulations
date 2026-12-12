@@ -16,7 +16,7 @@ import { db, ORGANIZER_BUCKET, photoUrl } from "./supabase/server";
 import type { Correction } from "./corrections";
 import { detailsLine, toEntryDetails, toEntryFields, type EntryDetails, type EntryField } from "./entry-details";
 import type { BrokenTie } from "./ties";
-import type { Activity, AdminAccount, Board, Criterion, Decimals, Deduction, Entry, Judge, JudgeDevice, JudgeSignature, ResultDecimals, Round, Score, SessionState, Signatory, Violation } from "./types";
+import type { Activity, AdminAccount, Board, Criterion, Decimals, Deduction, DeductionType, Entry, Judge, JudgeDevice, JudgeSignature, ResultDecimals, Round, Score, SessionState, Signatory, Violation } from "./types";
 
 export type ActivityRow = {
   id: string;
@@ -37,6 +37,8 @@ export type ActivityRow = {
   led_average_decimals?: number | null;
   special_awards?: unknown;
   led_award_id?: string | null;
+  /** Migration 053. */
+  deduction_types?: unknown;
   owner_id?: string | null;
   session_state?: string;
   /** Migration 020. */
@@ -118,7 +120,16 @@ type JudgeRow = {
 };
 type EntryRow = { id: string; name: string; photo_path?: string | null; position: number; withdrawn_at?: string | null; withdrawn_reason?: string | null };
 type ScoreRow = { entry_id: string; judge_id: string; value: number | string; round_id?: string | null };
-type DeductionRow = { id: string; entry_id: string; points: number | string; reason: string; created_at: string };
+type DeductionRow = { id: string; entry_id: string; points: number | string; reason: string; created_at: string; per_judge?: boolean };
+
+const toDeduction = (row: DeductionRow): Deduction => ({
+  id: row.id,
+  entryId: row.entry_id,
+  points: Number(row.points),
+  reason: row.reason,
+  createdAt: row.created_at,
+  perJudge: row.per_judge === true,
+});
 
 // "*" rather than a column list so the app keeps working on databases that
 // haven't run the migrations in supabase/migrations/ yet.
@@ -152,6 +163,15 @@ function toViolations(value: unknown): Violation[] | null {
     .filter((v) => v.id && v.reason && Number.isFinite(v.points) && v.points > 0);
 }
 
+/** An event's deductions, stored as JSON: null when it has none (or before migration 053). Malformed ones are dropped. */
+function toDeductionTypes(value: unknown): DeductionType[] | null {
+  if (!Array.isArray(value)) return null;
+  return value
+    .filter((v): v is { id: unknown; name: unknown; perJudge: unknown } => typeof v === "object" && v !== null)
+    .map((v) => ({ id: String(v.id ?? ""), name: String(v.name ?? ""), perJudge: v.perJudge === true }))
+    .filter((v) => v.id && v.name);
+}
+
 /** A session state as stored; anything unknown reads as not started. */
 export const toSessionState = (value: string | undefined): SessionState =>
   value === "live" || value === "deliberation" || value === "ended" ? value : "draft";
@@ -183,6 +203,7 @@ export function toActivity(row: ActivityRow): Activity {
     ledAverageDecimals: row.led_average_decimals === 0 || row.led_average_decimals === 1 || row.led_average_decimals === 2 || row.led_average_decimals === 3 ? row.led_average_decimals : null,
     // Before migration 050 there are none.
     specialAwards: parseAwards(row.special_awards),
+    deductionTypes: row.kind === "event" ? toDeductionTypes(row.deduction_types) : null,
     ledAwardId: row.led_award_id ?? null,
     ownerId: row.owner_id ?? null,
     // Pageants always score live; databases without migration 021 do too.
@@ -527,6 +548,12 @@ export async function getAdmin(id: string): Promise<AdminAccount | null> {
   return data ? toAdmin(data as AdminRow) : null;
 }
 
+/** The super admin's profile photo (migration 053), or null: none set, or no table to keep it in yet. */
+export const superAdminPhoto = cache(async (): Promise<string | null> => {
+  const { data, error } = await db().from("super_admin").select("photo_path").maybeSingle();
+  return error ? null : photoUrl((data as { photo_path: string | null } | null)?.photo_path ?? null, ORGANIZER_BUCKET);
+});
+
 /** For signing in and checking sessions only: includes the password hash. */
 export async function getAdminCredentials(idOrEmail: string): Promise<{ admin: AdminAccount; passwordHash: string } | null> {
   const column = isUuid(idOrEmail) ? "id" : "email";
@@ -550,6 +577,8 @@ type BoardRows = {
   tieBreaks: { data: unknown; error: { message: string } | null };
   /** Missing in boards read elsewhere (and before migration 040): no sub-activity is signed off then. */
   signoffs?: { data: unknown; error: unknown };
+  /** An event's deductions; missing in boards read elsewhere. */
+  deductions?: { data: unknown; error: { message: string } | null };
 };
 
 /**
@@ -560,6 +589,8 @@ function toBoard(activity: Activity, rows: BoardRows): Board {
   fail(rows.judges.error);
   fail(rows.entries.error);
   fail(rows.scores.error);
+  // Counted in an event's results: a read that failed fails the board rather than ranking it without them.
+  if (activity.deductionTypes !== null && rows.deductions) fail(rows.deductions.error);
   const pageant = activity.kind === "pageant";
   if (pageant && rows.rounds) fail(rows.rounds.error);
   return {
@@ -572,6 +603,7 @@ function toBoard(activity: Activity, rows: BoardRows): Board {
       activity.kind === "event" && !activity.liveScoring && !rows.tieBreaks.error
         ? (rows.tieBreaks.data as TieBreakRow[]).map((r) => ({ tieKey: r.tie_key, entryIds: r.entry_ids, reason: r.reason, judgeId: r.judge_id, createdAt: r.created_at }))
         : [],
+    ...(activity.deductionTypes !== null && rows.deductions ? { deductions: (rows.deductions.data as DeductionRow[]).map(toDeduction) } : {}),
   };
 }
 
@@ -597,7 +629,10 @@ function boardRows(activityId: string) {
     db().from("tie_breaks").select("tie_key, entry_ids, reason, judge_id, created_at").eq("activity_id", activityId),
     // A pageant's sub-activities signed off after their deliberation (migration 040).
     db().from("round_signoffs").select("round_id, signed_at").eq("activity_id", activityId),
-  ]).then(([judges, entries, scores, rounds, tieBreaks, signoffs]) => ({ judges, entries, scores, rounds, tieBreaks, signoffs }));
+    // An event's deductions, which its results count ("*": per_judge comes with migration 053). A pageant's are the
+    // organizer's alone (see getAdminBoard).
+    db().from("deductions").select("*").eq("activity_id", activityId).order("created_at"),
+  ]).then(([judges, entries, scores, rounds, tieBreaks, signoffs, deductions]) => ({ judges, entries, scores, rounds, tieBreaks, signoffs, deductions }));
 }
 
 async function loadBoard(activity: Activity): Promise<Board> {
@@ -629,7 +664,8 @@ export const getBoard = cache(async (id: string): Promise<Board | null> => {
  * actions see. Judges' screens and the public pages use getBoard and getLiveBoard, without them.
  */
 export const getAdminBoard = cache(async (id: string): Promise<Board | null> => {
-  // The deductions are read alongside the board, not after it (an event has none; before migration 015, no table).
+  // The deductions are read alongside the board, not after it (an event's come with every board; before migration
+  // 015, no table).
   const [board, deductions] = await Promise.all([
     getBoard(id),
     isUuid(id) ? db().from("deductions").select("id, entry_id, points, reason, created_at").eq("activity_id", id).order("created_at") : null,
@@ -637,7 +673,6 @@ export const getAdminBoard = cache(async (id: string): Promise<Board | null> => 
   if (!board || board.activity.violations === null || !deductions) return board;
   const { data, error } = deductions;
   fail(error);
-  const toDeduction = (row: DeductionRow): Deduction => ({ id: row.id, entryId: row.entry_id, points: Number(row.points), reason: row.reason, createdAt: row.created_at });
   return { ...board, deductions: (data as DeductionRow[]).map(toDeduction) };
 });
 
@@ -910,10 +945,12 @@ async function loadPublicBoard(publicId: string): Promise<Board | null> {
   // Its special awards, once the results are out: their standings alone, never the points behind them (see awards.ts).
   if (resultsReleased(board.activity)) {
     const awards = board.activity.kind === "event" && board.activity.specialAwards.length ? awardStandings(await withBreakdowns(board)) : undefined;
-    return { ...board, activity, judges, organizer, ...(awards ? { awards } : {}) };
+    // Its deductions' points count in the averages shown; what they were for is the organizer's to know.
+    const deductions = board.deductions?.map((d) => ({ ...d, reason: "" }));
+    return { ...board, activity, judges, organizer, ...(awards ? { awards } : {}), ...(deductions ? { deductions } : {}) };
   }
-  // A broken tie says which entries were level: that waits for the results too.
-  return { ...withheldScores(board), activity, judges, organizer, tieBreaks: [] };
+  // A broken tie says which entries were level, and a deduction who lost points: those wait for the results too.
+  return { ...withheldScores(board), activity, judges, organizer, tieBreaks: [], deductions: undefined };
 }
 
 /** The activity behind a public link. A link never changes activity, so it's cached for a long while (null: none). */

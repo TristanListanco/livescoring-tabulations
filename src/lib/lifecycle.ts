@@ -139,8 +139,10 @@ export function canReset(activity: Parameters<typeof phaseOf>[0], scope: ResetSc
  * - judgeOptions: what judges see while they correct and deliberate. Until judging ends.
  * - awards: an event's special awards. Until its deliberation starts, where their ties are broken, so the judges sign
  *   them as they'll stand; with live scoring there's none, so until it's archived.
+ * - deductions: giving and taking back an event's deductions (a pageant's follow its segments, see deductionsOpen).
+ *   Until judging ends: before the deliberation, so the judges sign the results as they'll stand.
  */
-export type Part = "judges" | "rules" | "order" | "program" | "guides" | "entries" | "judgeOptions" | "awards";
+export type Part = "judges" | "rules" | "order" | "program" | "guides" | "entries" | "judgeOptions" | "awards" | "deductions";
 
 const EDITABLE: Record<Part, readonly Phase[]> = {
   judges: ["setup"],
@@ -151,6 +153,7 @@ const EDITABLE: Record<Part, readonly Phase[]> = {
   entries: ["setup", "setup-after-reset", "live", "deliberation"],
   judgeOptions: ["setup", "setup-after-reset", "live", "deliberation"],
   awards: ["setup", "setup-after-reset", "live"],
+  deductions: ["setup", "setup-after-reset", "live"],
 };
 
 /**

@@ -1,6 +1,6 @@
 import { partsOf, programOrder, resultsByPart } from "./pageant";
 import { checkScoring, type Scoring } from "./scoring-rules";
-import { PRELIMINARY, type CriteriaDisplay, type Decimals, type JudgePanel, type Round, type ScoringMode, type Segment, type Violation } from "./types";
+import { PRELIMINARY, type CriteriaDisplay, type Decimals, type DeductionType, type JudgePanel, type Round, type ScoringMode, type Segment, type Violation } from "./types";
 
 /**
  * A pageant's program as the setup form holds it: the preliminary segment's share, and every sub-activity with its
@@ -461,6 +461,28 @@ export function checkViolations(
     violations.push({ id: v.id || newId(), reason, points });
   }
   return { ok: true, violations };
+}
+
+/**
+ * An event's deductions from the create form (`sent`: [{name, perJudge}], or null when it has none), checked: no name
+ * twice. Rows with no name are ignored, and with none named the event has none. `newId` names them.
+ */
+export function checkDeductionTypes(sent: unknown, newId: () => string): { ok: true; types: DeductionType[] | null } | { ok: false; error: string } {
+  if (sent === null || sent === undefined) return { ok: true, types: null };
+  if (!Array.isArray(sent)) return { ok: false, error: "The deductions couldn't be read. Try again." };
+  const rows = sent.filter((d): d is { name?: unknown; perJudge?: unknown } => typeof d === "object" && d !== null && typeof d.name === "string" && !!d.name.trim());
+  if (rows.length > MAX_VIOLATIONS) return { ok: false, error: `List up to ${MAX_VIOLATIONS} deductions.` };
+  const seen = new Set<string>();
+  const types: DeductionType[] = [];
+  for (const d of rows) {
+    const name = String(d.name).replace(/\s+/g, " ").trim();
+    if (name.length > MAX_REASON) return { ok: false, error: `Keep the deduction "${name.slice(0, 20)}…" to ${MAX_REASON} characters.` };
+    if (seen.has(name.toLowerCase())) return { ok: false, error: `"${name}" is listed twice. List each deduction once.` };
+    seen.add(name.toLowerCase());
+    types.push({ id: newId(), name, perJudge: d.perJudge === true });
+  }
+  // None named: nothing to give at the desk, so the event has none.
+  return { ok: true, types: types.length ? types : null };
 }
 
 /**

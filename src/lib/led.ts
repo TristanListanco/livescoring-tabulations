@@ -1,7 +1,7 @@
 import { firstNames } from "./names";
 import { judgingOrder, showingBoard } from "./pageant";
 import { combinedBoard, partsContainer } from "./event-parts";
-import { rankEntries, type DisplayRules } from "./scoring";
+import { eventDeductions, rankEntries, type DisplayRules } from "./scoring";
 import type { Activity, AwardStanding, Board, Entry, Judge, Round } from "./types";
 
 /** The green screen overlay is drawn on a fixed 1920×1080 stage and scaled to fit the screen. */
@@ -40,7 +40,7 @@ export type LedScene =
  */
 export function ledScene(board: Board): LedScene {
   const { activity, judges } = board;
-  const row = rankEntries(board.entries, judges, board.scores, activity).find((r) => r.entry.id === activity.ledEntryId);
+  const row = rankEntries(board.entries, judges, board.scores, activity, eventDeductions(board)).find((r) => r.entry.id === activity.ledEntryId);
   if (!row) return { kind: "empty" };
 
   const held = !activity.liveScoring && !activity.signedOffAt;

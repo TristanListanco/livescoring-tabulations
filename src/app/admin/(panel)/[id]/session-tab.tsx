@@ -12,11 +12,12 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import type { CorrectionView } from "@/lib/corrections";
 import { atOwnPace, entryNeighbors, eventTimer, signInGap } from "@/lib/judging";
 import { listNames } from "@/lib/names";
-import { byCandidate, candidateMarks, finalCutRound, judgesFor, nextUp, placeTitle, preliminaryEndGap, roundDeliberating, roundLabel, roundProgress, showingBoard, unitOf } from "@/lib/pageant";
+import { byCandidate, candidateMarks, deductionsOpen, finalCutRound, judgesFor, nextUp, placeTitle, preliminaryEndGap, roundDeliberating, roundLabel, roundProgress, showingBoard, unitOf } from "@/lib/pageant";
 import { reach } from "@/lib/reach";
-import { averageText, isWithdrawn, liveStandings, rankEntries } from "@/lib/scoring";
+import { averageText, eventDeductions, isWithdrawn, liveStandings, rankEntries, rowAverageText } from "@/lib/scoring";
 import { unsignedJudges, type DeliberationResults } from "@/lib/deliberation";
-import { breakFor, ordinal } from "@/lib/ties";
+import { onPodium } from "@/lib/awards";
+import { applyTieBreaks, breakFor, ordinal } from "@/lib/ties";
 import type { ActionResult, AwardStanding, Board, Entry, Judge, JudgeDevice, JudgeSignature } from "@/lib/types";
 import { JUDGING_OVER, useLiveRefresh, type LiveStatus } from "@/lib/use-live-refresh";
 import { moveSegment, setCurrentEntry, setCurrentRound, setSessionState } from "../../actions";
@@ -588,7 +589,7 @@ export function SessionTab({
   const ranks = counted ?? { entries, judges, scores, activity };
   const totalWord = eventParts(board).length ? "total" : "average";
   const standing =
-    entry && !heldBack ? liveStandings(rankEntries(ranks.entries, ranks.judges, ranks.scores, ranks.activity), ranks.judges.length).find((r) => r.entry.id === entry.id) : undefined;
+    entry && !heldBack ? liveStandings(rankEntries(ranks.entries, ranks.judges, ranks.scores, ranks.activity, eventDeductions(board)), ranks.judges.length).find((r) => r.entry.id === entry.id) : undefined;
   const liveNow = heldBack
     ? "A tick for each score in; the scores show once the judges have signed"
     : !standing
@@ -939,6 +940,24 @@ export function SessionTab({
     <kbd aria-hidden className="hidden rounded border border-current/35 px-1.5 text-xs leading-5 font-semibold opacity-80 lg:pointer-fine:inline-block">
       {key}
     </kbd>
+  );
+
+  /*
+   * An event's deductions: how many it has given, and the dialog to give or take one back (until judging ends), or to
+   * read them after. Only for an event created with them.
+   */
+  const deductionsCard = !pageant && board.activity.deductionTypes !== null && (
+    <section aria-labelledby="deductions-card" className="card flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 text-sm">
+      <h2 id="deductions-card" className="font-semibold">
+        Deductions
+      </h2>
+      <span className="text-prussian/75">{deductionCount === 0 ? "None given" : `${deductionCount} given`}</span>
+      {(deductionsOpen(board) || deductionCount > 0) && (
+        <DeductionsButton board={board} className="btn btn-quiet btn-sm ml-auto">
+          {deductionsOpen(board) ? "Give a deduction" : "See them"}
+        </DeductionsButton>
+      )}
+    </section>
   );
 
   /** The running order. `compact` is the live desk's rundown: it scrolls inside its column and keeps the entry on air in view. */
@@ -1324,6 +1343,7 @@ export function SessionTab({
               </details>
             )}
             {runningOrder(true)}
+            {deductionsCard}
             {awards !== undefined && <AwardsPanel awards={awards} places={board.activity.resultDecimals} compact />}
 
             {screens(progress.complete && !pageant && activity.liveScoring && (
@@ -1337,6 +1357,42 @@ export function SessionTab({
       </PdfHold>
     );
   }
+
+  /*
+   * Once judging is over and the results are out, the desk ranks them in place of the running order: an event's as its
+   * results PDF does (ties broken, deductions taken off), a pageant's by its final placements.
+   */
+  const standings = state === "ended" && !heldBack && counted ? applyTieBreaks(rankEntries(counted.entries, counted.judges, counted.scores, counted.activity, eventDeductions(counted)), counted.tieBreaks ?? []) : null;
+  const results = pageant ? (
+    state === "ended" && finalCut?.cutEntryIds?.length ? (
+      <div className="card p-5 sm:px-6">
+        <FinalPlacements board={board} onLight />
+      </div>
+    ) : null
+  ) : (
+    standings && counted && (
+      <section aria-labelledby="standings-heading" className="card p-5 sm:px-6">
+        <h2 id="standings-heading" className="title-sm">
+          Results
+        </h2>
+        <ol aria-labelledby="standings-heading" className="mt-4 divide-y divide-line">
+          {standings.map((r) => (
+            <li
+              key={r.entry.id}
+              data-podium={onPodium(r.rank) || undefined}
+              className={`flex items-baseline gap-3 py-2 ${onPodium(r.rank) ? "-mx-2 rounded-md border-transparent bg-wash px-2 font-semibold" : ""} ${isWithdrawn(r.entry) ? "text-prussian/60" : ""}`}
+            >
+              <span className="tabular w-8 shrink-0 font-semibold">{r.rank ?? "—"}</span>
+              <span className="min-w-0 flex-1 truncate" title={r.entry.name}>
+                <span className="tabular text-prussian/70">No. {r.number}</span> {r.entry.name}
+              </span>
+              <span className="tabular font-semibold">{rowAverageText(r, counted.activity)}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    )
+  );
 
   return (
     <PdfHold value={held}>
@@ -1618,6 +1674,8 @@ export function SessionTab({
           )}
         </div>
 
+        {deductionsCard}
+        {results}
         {awards !== undefined && <AwardsPanel awards={awards} places={board.activity.resultDecimals} />}
         {pageant && <ProgramPanel board={board} live={false} onReviewCut={setCutOpen} />}
         {pageant && (
@@ -1629,7 +1687,7 @@ export function SessionTab({
             <PageantScoring key={scoringOf?.id ?? "none"} rounds={board.rounds} initialId={scoringOf?.id} />
           </section>
         )}
-        {runningOrder(false)}
+        {!results && runningOrder(false)}
         {cutDialog}
 
       </div>

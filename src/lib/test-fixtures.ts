@@ -20,6 +20,7 @@ export function activityFixture(overrides: Partial<Activity> = {}): Activity {
     ledFinish: "glass",
     ledAverageDecimals: null,
     specialAwards: [],
+    deductionTypes: null,
     ledAwardId: null,
     ownerId: null,
     scoringMode: "simple",

@@ -334,6 +334,11 @@ test.describe.serial("deliberation", () => {
     await expect(agila).toContainText("8.90");
 
     await page.goto(`${adminPath}?tab=session`);
+    // Signed off, the desk ranks the results in place of the running order, the top three highlighted.
+    const ranked = page.getByRole("list", { name: "Results", exact: true }).getByRole("listitem");
+    await expect(ranked.first()).toContainText(/No\. 1 Agila\s*8\.90$/);
+    await expect(ranked.first()).toHaveAttribute("data-podium", "true");
+    await expect(page.getByRole("heading", { name: /^Running order/ })).toHaveCount(0);
     const download = await exportFile(page, "Results (PDF)");
     expect(readFileSync(await download.path()).subarray(0, 5).toString()).toBe("%PDF-");
     // Ana's note downloads beside the results, as a PDF of its own.

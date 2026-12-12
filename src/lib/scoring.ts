@@ -1,4 +1,4 @@
-import type { Activity, Board, Criterion, Decimals, Entry, Judge, Score } from "./types";
+import type { Activity, Board, Criterion, Decimals, Deduction, Entry, Judge, Score } from "./types";
 
 /** What changes how results are shown: the scoring mode, how criteria totals are shown, and decimal places. */
 export type DisplayRules = Pick<Activity, "scoringMode" | "criteriaDisplay" | "decimals" | "resultDecimals">;
@@ -96,7 +96,12 @@ export type RankedRow = {
    */
   average: number | null;
   rank: number | null;
+  /** What an event's deductions took off the average, as shown (see eventDeductions); missing with none. */
+  deducted?: number;
 };
+
+/** An event's deductions, for rankEntries. A pageant's come off its preliminary score instead (see standings). */
+export const eventDeductions = (board: Pick<Board, "activity" | "deductions">) => (board.activity.kind === "event" ? board.deductions : undefined);
 
 /** Criteria totals shown "scaled to 10" are the total out of 100 divided by 10. */
 export function shownDivisor(rules: DisplayRules): number {
@@ -117,9 +122,10 @@ export const isWithdrawn = (entry: Pick<Entry, "withdrawnAt">) => !!entry.withdr
 /**
  * Rank entries by the average of the scores submitted so far.
  * Ties share a rank (1, 1, 3). Unscored entries go last, unranked, in entry order; withdrawn ones after them, with no
- * average, though their scores stay in `scores`.
+ * average, though their scores stay in `scores`. `deductions` (an event's, see eventDeductions) come off the scores
+ * added up, or off each judge's (`perJudge`), before the average; it never goes below 0.
  */
-export function rankEntries(entries: Entry[], judges: Judge[], scores: Score[], rules: DisplayRules): RankedRow[] {
+export function rankEntries(entries: Entry[], judges: Judge[], scores: Score[], rules: DisplayRules, deductions?: readonly Deduction[]): RankedRow[] {
   const divisor = shownDivisor(rules);
   const judgeIds = new Set(judges.map((j) => j.id));
   const ordered = [...entries].sort((a, b) => a.position - b.position);
@@ -133,13 +139,18 @@ export function rankEntries(entries: Entry[], judges: Judge[], scores: Score[], 
       sum += thousandths(s.value);
     }
     const count = mine.size;
+    // In thousandths too, so the same deductions always take off the same: once off the total, or off each judge's score.
+    const off = count ? (deductions ?? []).reduce((n, d) => (d.entryId === entry.id ? n + thousandths(d.points) * (d.perJudge ? count : 1) : n), 0) : 0;
+    const taken = Math.min(off, sum);
+    const counts = count > 0 && !isWithdrawn(entry);
     return {
       entry,
       number: entry.number ?? index + 1,
       scores: mine,
       count,
-      average: count && !isWithdrawn(entry) ? roundShown(sum, THOUSANDTHS * count * divisor, rules.resultDecimals) : null,
+      average: counts ? roundShown(sum - taken, THOUSANDTHS * count * divisor, rules.resultDecimals) : null,
       rank: null,
+      ...(counts && taken > 0 ? { deducted: roundShown(taken, THOUSANDTHS * count * divisor, rules.resultDecimals) } : {}),
     };
   });
 

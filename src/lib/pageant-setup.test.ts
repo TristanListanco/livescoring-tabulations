@@ -4,6 +4,7 @@ import {
   blankScoring,
   chairGap,
   aloneAfterCut,
+  checkDeductionTypes,
   checkPageant,
   checkViolations,
   criteriaForCheck,
@@ -608,5 +609,31 @@ describe("each part's results set on its own", () => {
     // Every part deliberated again: the sub-activity is, and can be paced; nothing live, so nothing out of 10 on the wall.
     const back = partsWithResults({ ...mixed, ledOutOfTen: true }, mixed.parts!, { key: "Q&A", deliberate: true });
     expect([back.deliberate, back.eachPart, back.ledOutOfTen]).toEqual([true, false, false]);
+  });
+});
+
+describe("checkDeductionTypes", () => {
+  const ids = () => {
+    let n = 0;
+    return () => `d${++n}`;
+  };
+
+  it("keeps an event's named deductions with how each counts, and none when none is named", () => {
+    expect(checkDeductionTypes(null, ids())).toEqual({ ok: true, types: null });
+    expect(checkDeductionTypes([{ name: "  ", perJudge: true }], ids())).toEqual({ ok: true, types: null });
+    expect(checkDeductionTypes([{ name: " Over  time ", perJudge: true }, { name: "Late" }, { name: "" }], ids())).toEqual({
+      ok: true,
+      types: [
+        { id: "d1", name: "Over time", perJudge: true },
+        { id: "d2", name: "Late", perJudge: false },
+      ],
+    });
+  });
+
+  it("refuses a name twice, a long one, or more than it can list", () => {
+    expect(checkDeductionTypes([{ name: "Late" }, { name: "late" }], ids())).toMatchObject({ ok: false, error: '"late" is listed twice. List each deduction once.' });
+    expect(checkDeductionTypes([{ name: "x".repeat(81) }], ids())).toMatchObject({ ok: false });
+    expect(checkDeductionTypes(Array.from({ length: 21 }, (_, i) => ({ name: `D${i}` })), ids())).toMatchObject({ ok: false, error: "List up to 20 deductions." });
+    expect(checkDeductionTypes("nope", ids())).toMatchObject({ ok: false });
   });
 });

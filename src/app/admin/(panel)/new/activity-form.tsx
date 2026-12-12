@@ -16,6 +16,7 @@ import { PartsEditor } from "../program-editor";
 import { describedBy, FieldProblem, FieldProblemsProvider, problemId, useFieldProblem } from "../field-errors";
 import { blankEntry, entryLines, EntryRows, namedEntries, type EntryRow } from "../entry-rows";
 import { Section, SectionIndex } from "../section";
+import { DeductionsFields, openDeductions, sentDeductions, type DeductionDraft } from "./deductions-fields";
 import { filledSignatories, openSignatories, SIGNATORY_ID, signatoryProblem, SignatoryRows, type SignatoryRow } from "../signatories-editor";
 import { blankJudge, JudgesFields, MAX_JUDGES, type DraftJudge } from "./judges-fields";
 import { CONSENT_ID, CONSENT_PROBLEM, ConsentField } from "./consent-field";
@@ -53,6 +54,7 @@ function opened(data: unknown) {
     inParts: d.inParts === true,
     parts: parsePartDrafts(d.parts) ?? blankParts(),
     partOrder: (d.partOrder === "part" ? "part" : "entry") as "entry" | "part",
+    deductions: openDeductions(d.deductions),
   };
 }
 
@@ -108,6 +110,7 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
   const [inParts, setInParts] = useState(start.inParts);
   const [parts, setParts] = useState<PartDraft[]>(start.parts);
   const [partOrder, setPartOrder] = useState(start.partOrder);
+  const [deductions, setDeductions] = useState<DeductionDraft[] | null>(start.deductions);
   // The parts as the pageant form's parts editor takes them: one sub-activity worth the whole score.
   const partsRound: RoundDraft = {
     key: "event",
@@ -171,6 +174,7 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
       inParts,
       parts,
       partOrder,
+      deductions,
       judges.map((j) => [j.first, j.last, j.preview]),
       chairIndex,
       keptEntries,
@@ -189,6 +193,7 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
       inParts,
       parts,
       partOrder,
+      deductions: deductions?.map(({ name, perJudge }) => ({ name, perJudge })) ?? null,
       judges: await saveJudges(judges),
       chair: chairIndex < 0 ? null : chairIndex,
       entries: keptEntries,
@@ -347,6 +352,8 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
             <TimerField value={timer} onChange={setTimer} ownPace={liveScoring === false && independentScoring} />
           </>
         )}
+        <input type="hidden" name="deductions" value={sentDeductions(deductions)} />
+        <DeductionsFields value={deductions} onChange={setDeductions} />
       </Section>
 
       <Section

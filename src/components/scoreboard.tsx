@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { firstNames } from "@/lib/names";
-import { formatBound, isWithdrawn, liveStandings, rankEntries, rowAverageText, scoreText, type RankedRow } from "@/lib/scoring";
+import { eventDeductions, formatBound, isWithdrawn, liveStandings, rankEntries, rowAverageText, scoreText, type RankedRow } from "@/lib/scoring";
 import type { StandingRow } from "@/lib/pageant";
 import { applyTieBreaks } from "@/lib/ties";
 import type { Board, Round, ScoredMark } from "@/lib/types";
@@ -111,7 +111,7 @@ export function Scoreboard({
   // Worked out again only when the board changes, so the effects below run when there's something new to show.
   const { rows, done, firstRestIndex } = useMemo(() => {
     // Ties the judges broke in the deliberation place in the chair's order (the public board has them once the results are out).
-    const ranking = applyTieBreaks(rankEntries(board.entries, board.judges, board.scores, board.activity), board.tieBreaks ?? []);
+    const ranking = applyTieBreaks(rankEntries(board.entries, board.judges, board.scores, board.activity, eventDeductions(board)), board.tieBreaks ?? []);
     // Ranked, a place goes only to an average every judge is in on (see liveStandings): one on a single judge can still fall.
     const sorted = ranked ? liveStandings(ranking, board.judges.length) : [...ranking].sort((a, b) => a.number - b.number);
     const marks = new Set((scored ?? []).map((m) => `${m.entryId}:${m.judgeId}`));

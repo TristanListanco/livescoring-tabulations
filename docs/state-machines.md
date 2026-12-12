@@ -53,6 +53,7 @@ Guard columns below: **S** server action, **D** database trigger or constraint, 
 | entries | until ended | Each action has finer rules: no adding in deliberation, and nothing scored or on screen can be removed |
 | judges' options (see ranking) | until ended | |
 | an event's special awards | setup, setup-after-reset, live; with live scoring, until archived | **S** (`setSpecialAwards`). They lock once the deliberation starts, where their ties are broken (`awardTies`, refused at both sign-offs), so the judges sign them as they'll stand. |
+| an event's deductions (giving and taking back) | setup, setup-after-reset, live | **S** (`addDeduction`, `removeDeduction` via `deductionsOpen`). Before the deliberation, so the judges sign the results as they'll stand. A pageant's follow its segments instead: until pageant proper starts. |
 
 Pass the segment (`editable(activity, part, "proper")`) for a pageant's pageant proper judges and program.
 

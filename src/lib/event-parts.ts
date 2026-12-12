@@ -1,5 +1,5 @@
 import { partsOf, partWeights, standingsBy, type StandingRow, type Weight } from "./pageant";
-import { isWithdrawn, rankEntries } from "./scoring";
+import { eventDeductions, isWithdrawn, rankEntries } from "./scoring";
 import type { Board, Round, Score } from "./types";
 
 /**
@@ -76,7 +76,7 @@ export function partPoints(board: Board): { weights: Weight[]; rows: StandingRow
   const scores = board.scores.filter((s) => !totalled.has(s.entryId) || counted.has(`${s.entryId}|${s.judgeId}`));
   const { weights, rows } = standingsBy({ ...board, scores }, board.entries, partWeights(board.rounds, container));
   const byEntry = new Map(rows.map((r) => [r.entry.id, r]));
-  const ranked = rankEntries(combined.entries, combined.judges, combined.scores, combined.activity);
+  const ranked = rankEntries(combined.entries, combined.judges, combined.scores, combined.activity, eventDeductions(combined));
   return { weights, rows: ranked.map((r) => ({ ...byEntry.get(r.entry.id)!, total: r.average, rank: r.rank })) };
 }
 

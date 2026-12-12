@@ -154,6 +154,11 @@ export type Activity = {
   ledAverageDecimals: ResultDecimals | null;
   /** Special awards (migration 050): entries ranked on a few criteria. Empty before it, or with none. */
   specialAwards: SpecialAward[];
+  /**
+   * An event's deductions (migration 053), named when it's created: null when it has none. The organizer gives them
+   * at the desk, with their points.
+   */
+  deductionTypes: DeductionType[] | null;
   /** The special award the LED wall shows in place of the entry on air, or null (migration 050). */
   ledAwardId: string | null;
   /** The organizer who owns the activity; null when only the super admin manages it. */
@@ -291,10 +296,17 @@ export type Entry = {
 export type Violation = { id: string; reason: string; points: number };
 
 /**
- * Points taken off a candidate's preliminary score for a violation, with its reason. Only the organizer sees them
- * listed (on the desk and the results PDFs); everyone else sees totals.
+ * An event's deduction, e.g. "Overtime". `perJudge`: its points come off each judge's score, so the result loses all of
+ * them; otherwise they come off the judges' scores added up (the total raw score), so it loses its share.
  */
-export type Deduction = { id: string; entryId: string; points: number; reason: string; createdAt: string };
+export type DeductionType = { id: string; name: string; perJudge: boolean };
+
+/**
+ * Points taken off a candidate's preliminary score for a violation, with its reason; or off an event entry's score,
+ * named for its deduction (`perJudge` as its DeductionType's, from migration 053). Only the organizer sees them listed
+ * (on the desk and the results PDFs); everyone else sees totals.
+ */
+export type Deduction = { id: string; entryId: string; points: number; reason: string; createdAt: string; perJudge?: boolean };
 
 export type Score = {
   entryId: string;
@@ -319,7 +331,8 @@ export type Board = {
   rounds: Round[];
   /**
    * A pageant's deductions, on boards loaded for the organizer (getAdminBoard). Missing elsewhere, such as the
-   * judges' screens and the public results, which never list them.
+   * judges' screens and the public results, which never list them. An event's are on every board, since its results
+   * count them: on the public results without their reasons, and only once the results are out.
    */
   deductions?: Deduction[];
   /**

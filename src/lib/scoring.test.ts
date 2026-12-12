@@ -120,6 +120,34 @@ describe("rankEntries", () => {
     expect([0, 1, 2, 3, 4].map((d) => shown(d as 0 | 1 | 2 | 3 | 4))).toEqual(["9", "8.7", "8.67", "8.667", "8.6667"]);
   });
 
+  it("takes an event's deductions off the judges' scores added up, or off each judge's score", () => {
+    const r = activityFixture({ min: 0, max: 100 });
+    const scores = [
+      { entryId: "e1", judgeId: "j1", value: 90 },
+      { entryId: "e1", judgeId: "j2", value: 85 },
+      { entryId: "e1", judgeId: "j3", value: 80 },
+      { entryId: "e2", judgeId: "j1", value: 84 },
+      { entryId: "e2", judgeId: "j2", value: 84 },
+      { entryId: "e2", judgeId: "j3", value: 84 },
+    ];
+    const off = (points: number, perJudge: boolean, entryId = "e1") => ({ id: `d${points}${perJudge}`, entryId, points, reason: "Overtime", createdAt: "", perJudge });
+    const shown = (deductions: ReturnType<typeof off>[]) =>
+      rankEntries(entries.slice(0, 3), three, scores, r, deductions).map((row) => [row.entry.id, row.rank, averageText(row.average, r), row.deducted]);
+    // 255 less 5, over three judges; then 5 off each judge's score, the full 5 off the result.
+    expect(shown([off(5, false)])).toEqual([
+      ["e2", 1, "84.00", undefined],
+      ["e1", 2, "83.33", 1.67],
+      ["e3", null, "—", undefined],
+    ]);
+    expect(shown([off(5, true)])[1]).toEqual(["e1", 2, "80.00", 5]);
+    // Both kinds add up, and a result never goes below 0.
+    expect(shown([off(5, false), off(5, true)])[1]).toEqual(["e1", 2, "78.33", 6.67]);
+    expect(shown([off(100, true)])[1].slice(0, 3)).toEqual(["e1", 2, "0.00"]);
+    // A deduction can make a tie, or break one; an entry with no scores yet loses nothing.
+    expect(shown([off(3, false)]).slice(0, 2).map((row) => row[1])).toEqual([1, 1]);
+    expect(shown([off(1, false, "e3")])[2]).toEqual(["e3", null, "—", undefined]);
+  });
+
   it("rounds halves up, whatever the floating point error", () => {
     // 8.125 and 1.005 aren't exact in binary; the average still rounds up.
     const r = activityFixture({ resultDecimals: 2 });

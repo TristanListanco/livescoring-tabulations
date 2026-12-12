@@ -47,6 +47,13 @@ create table if not exists public.admin_passkeys (
 );
 create index if not exists admin_passkeys_admin_idx on public.admin_passkeys (admin_id);
 
+-- The super admin's profile photo (migration 053): one row, since they have no account row in admins.
+create table if not exists public.super_admin (
+  id         boolean primary key default true check (id),
+  photo_path text,
+  updated_at timestamptz not null default now()
+);
+
 -- Activities ---------------------------------------------------------------
 
 create table if not exists public.activities (
@@ -424,10 +431,13 @@ alter table public.activities add column if not exists proper_started_at timesta
 alter table public.activities add column if not exists paused_at timestamptz;
 -- The violations an organizer can deduct points for during the preliminary; null when a pageant has no deductions.
 alter table public.activities add column if not exists violations jsonb;
+-- An event's deductions, named when it's created ([{id, name, perJudge}], migration 053); null when it has none.
+alter table public.activities add column if not exists deduction_types jsonb;
 
 -- Deductions -----------------------------------------------------------------
--- Points off a candidate's preliminary score for a violation, with its reason. No row level security policies, so
--- only the server reads them: the public results never list them.
+-- Points off a candidate's preliminary score for a violation, with its reason; or off an event entry's score, named
+-- for its deduction. per_judge (migration 053): off each judge's score, rather than once off them added up. No row
+-- level security policies, so only the server reads them: the public results never list them.
 
 create table if not exists public.deductions (
   id          uuid primary key default gen_random_uuid(),
@@ -438,6 +448,7 @@ create table if not exists public.deductions (
   created_at  timestamptz not null default now()
 );
 create index if not exists deductions_activity_idx on public.deductions (activity_id, created_at);
+alter table public.deductions add column if not exists per_judge boolean not null default false;
 
 -- Drafts ---------------------------------------------------------------------
 -- Activities still being set up, saved from the create form. No row level security policies, so only the server
@@ -1048,6 +1059,7 @@ create index if not exists assistance_judge_idx on public.assistance_requests (j
 alter table public.admins       enable row level security;
 alter table public.admin_sessions enable row level security;
 alter table public.admin_passkeys enable row level security;
+alter table public.super_admin  enable row level security;
 alter table public.activities   enable row level security;
 alter table public.judges       enable row level security;
 alter table public.judge_access enable row level security;

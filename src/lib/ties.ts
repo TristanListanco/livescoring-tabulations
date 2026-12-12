@@ -1,4 +1,4 @@
-import { rankEntries, shownDivisor, type DisplayRules, type RankedRow } from "./scoring";
+import { eventDeductions, rankEntries, shownDivisor, type DisplayRules, type RankedRow } from "./scoring";
 import type { Board, TieBreak } from "./types";
 
 /**
@@ -75,11 +75,11 @@ export type BrokenTie = { place: number; entryIds: string[] };
  * The tie a judge's corrected score ends, if it does: the one the entry was in, gone once its score is `value`. Null
  * when the entry wasn't tied, or still is (the averages shown are level all the same).
  */
-export function tieBrokenBy(board: Pick<Board, "entries" | "judges" | "scores" | "activity">, judgeId: string, entryId: string, value: number): BrokenTie | null {
-  const before = tiesIn(rankEntries(board.entries, board.judges, board.scores, board.activity)).find((t) => t.entryIds.includes(entryId));
+export function tieBrokenBy(board: Pick<Board, "entries" | "judges" | "scores" | "activity" | "deductions">, judgeId: string, entryId: string, value: number): BrokenTie | null {
+  const before = tiesIn(rankEntries(board.entries, board.judges, board.scores, board.activity, eventDeductions(board))).find((t) => t.entryIds.includes(entryId));
   if (!before) return null;
   const scores = board.scores.map((s) => (s.judgeId === judgeId && s.entryId === entryId ? { ...s, value } : s));
-  const after = tiesIn(rankEntries(board.entries, board.judges, scores, board.activity));
+  const after = tiesIn(rankEntries(board.entries, board.judges, scores, board.activity, eventDeductions(board)));
   return after.some((t) => t.key === before.key) ? null : { place: before.rank, entryIds: before.entryIds };
 }
 

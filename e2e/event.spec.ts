@@ -405,6 +405,9 @@ test.describe.serial("a full event", () => {
     // The last score of the last entry: with live scoring every score is final, so judging ends by itself, with no one
     // to end it and nothing to reopen.
     await expect(page.getByRole("region", { name: "Judging has ended" })).toContainText("Every judge scored every entry, so it ended by itself.", REALTIME);
+    // The results are out, so the desk ranks them in place of the running order.
+    await expect(page.getByRole("list", { name: "Results", exact: true }).getByRole("listitem")).toHaveText([/Agila\s*9\.50$/, /Kidlat\s*9\.25$/, /Bagwis\s*7\.28$/]);
+    await expect(page.getByRole("heading", { name: /^Running order/ })).toHaveCount(0);
 
     await expect(live.locator("li[data-entry]", { hasText: "Kidlat" })).toContainText("9.50");
 
@@ -496,11 +499,10 @@ test.describe.serial("a full event", () => {
     // The live results say it's over, and when, in place of "Live".
     await expect(live.getByText(/^Ended · \w{3} \d{1,2}, \d{4}/).first()).toBeVisible(REALTIME);
 
-    // The running order says every entry was judged, with nothing left to judge.
-    const order = page.getByRole("region", { name: "Running order" });
-    await expect(order.getByText("Judged", { exact: true })).toHaveCount(3);
-    await expect(order.getByText("Now judging", { exact: true })).toHaveCount(0);
-    await expect(order.getByRole("button", { name: "Judge now" })).toHaveCount(0);
+    // The results, ranked, take the running order's place: nothing is left to judge.
+    await expect(page.getByRole("region", { name: "Running order" })).toHaveCount(0);
+    await expect(page.getByRole("list", { name: "Results", exact: true }).getByRole("listitem")).toHaveCount(3);
+    await expect(page.getByRole("button", { name: "Judge now" })).toHaveCount(0);
 
     // Entries can't change once judging has ended.
     await page.goto(`${adminPath}?tab=entries`);

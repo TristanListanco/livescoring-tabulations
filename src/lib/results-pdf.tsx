@@ -3,7 +3,7 @@ import { Document, Font, Image, Page, Path, StyleSheet, Svg, Text, View, renderT
 import type { CorrectionView } from "./corrections";
 import type { EntryDetails, EntryField } from "./entry-details";
 import { placeTitle, type StandingRow } from "./pageant";
-import { formatBound, formatScore, isWithdrawn, judgeSheet, rankEntries, rowAverageText, scoreText, type JudgeSheetRow } from "./scoring";
+import { eventDeductions, formatBound, formatScore, isWithdrawn, judgeSheet, rankEntries, rowAverageText, scoreText, type JudgeSheetRow } from "./scoring";
 import type { JudgeNote } from "./data";
 import { SIGNATURE_BOX } from "./deliberation";
 import { listNames } from "./names";
@@ -287,8 +287,8 @@ function CorrectionsList({ corrections }: { corrections: CorrectionView[] }) {
   );
 }
 
-/** One activity's results, or one pageant sub-activity's (`part`: its name). */
-function ResultsDocument({
+/** One activity's results, or one pageant sub-activity's (`part`: its name). Exported for its test. */
+export function ResultsDocument({
   board,
   info,
   part,
@@ -311,20 +311,32 @@ function ResultsDocument({
   const { activity, judges } = board;
   const fields = details?.fields ?? [];
   const pointsOf = new Map((parts?.rows ?? []).map((r) => [r.entry.id, r.points]));
-  const columns = (parts?.weights.length ?? 0) + judges.length;
+  // An event's deductions, a column before the average and listed with what they were for under the table.
+  const deductions = eventDeductions(board) ?? [];
+  const columns = (parts?.weights.length ?? 0) + judges.length + (deductions.length ? 1 : 0);
   // Each part is rounded on its own; the total adds up the exact values. A judge's column is their total over every part.
-  const meta = parts
-    ? "Each part's column is its points toward the total, averaged across the judges and rounded on its own, so a row's parts may not add up exactly to its total. Each judge's column is their own total, out of 100."
-    : undefined;
+  const meta =
+    [
+      parts
+        ? "Each part's column is its points toward the total, averaged across the judges and rounded on its own, so a row's parts may not add up exactly to its total. Each judge's column is their own total, out of 100."
+        : "",
+      deductions.length
+        ? `Deductions come off the judges' scores before the ${parts ? "total" : "average"}: one off the total raw score loses its points shared across the judges, one off each judge's score all of them. Each is rounded on its own.`
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" ") || undefined;
   // Ties broken in the deliberation are broken by corrected scores (listed with the corrections). Activities whose chair
   // put a tie in order before keep that order, listed here; any other tie shares its rank.
-  const ranked = rankEntries(board.entries, judges, board.scores, activity);
+  const ranked = rankEntries(board.entries, judges, board.scores, activity, eventDeductions(board));
   const rows = applyTieBreaks(ranked, board.tieBreaks ?? []);
   const broken = tiesIn(ranked).flatMap((tie) => {
     const settled = breakFor(tie, board.tieBreaks ?? []);
     return settled ? [{ tie, settled }] : [];
   });
   const nameOf = new Map(board.entries.map((e) => [e.id, e.name]));
+  const rowOf = new Map(rows.map((r) => [r.entry.id, r]));
+  const listed = [...deductions].sort((a, b) => (rowOf.get(a.entryId)?.number ?? 0) - (rowOf.get(b.entryId)?.number ?? 0));
   const label = part ? `${activity.name}, ${part}` : activity.name;
 
   return (
@@ -352,6 +364,7 @@ function ResultsDocument({
                 {j.name}
               </Text>
             ))}
+            {deductions.length > 0 && <Text style={[s.cell, s.deducted]}>Deductions</Text>}
             <Text style={[s.cell, s.average]}>{parts ? "Total" : "Average"}</Text>
           </View>
           {rows.map((row) => (
@@ -378,11 +391,29 @@ function ResultsDocument({
                   </Text>
                 );
               })}
+              {deductions.length > 0 && <Text style={[s.cell, s.deducted]}>{row.deducted ? `\u2212${row.deducted.toFixed(activity.resultDecimals)}` : "—"}</Text>}
               <Text style={[s.cell, s.average]}>{rowAverageText(row, activity)}</Text>
             </View>
           ))}
         </View>
 
+        {listed.length > 0 && (
+          <View>
+            <Text style={s.sectionTitle} minPresenceAhead={48}>
+              Deductions
+            </Text>
+            {listed.map((d) => {
+              const row = rowOf.get(d.entryId);
+              return (
+                <View key={d.id} style={s.deductionRow} wrap={false}>
+                  <Text style={s.deductionWho}>{row ? `No. ${row.number} ${row.entry.name}` : "—"}</Text>
+                  <Text style={s.deductionWhy}>{`${d.reason}, ${d.perJudge ? "off each judge's score" : "off the total raw score"}`}</Text>
+                  <Text style={s.deductionPoints}>{`${formatBound(d.points)} ${d.points === 1 ? "point" : "points"}`}</Text>
+                </View>
+              );
+            })}
+          </View>
+        )}
         {broken.length > 0 && (
           <View>
             <Text style={s.sectionTitle} minPresenceAhead={48}>

@@ -6,7 +6,7 @@ import { ShowStatus } from "@/components/show-status";
 import { cutPlan, finalCutRound, judgingOrder, partsOf, programOrder, programProgress, roundBoard, roundLabel, roundPool, roundProgress, roundReleased, standings, type StandingRow } from "@/lib/pageant";
 import { combinedBoard, eventParts, PARTS_ROUNDING_NOTE, partPoints } from "@/lib/event-parts";
 import { segmentLabel } from "@/lib/pageant-setup";
-import { formatBound, formatScore, isWithdrawn, judgeSheet, rankEntries, rowAverageText, scoreProgress, scoreText } from "@/lib/scoring";
+import { eventDeductions, formatBound, formatScore, isWithdrawn, judgeSheet, rankEntries, rowAverageText, scoreProgress, scoreText } from "@/lib/scoring";
 import { PRELIMINARY, type Board, type Round } from "@/lib/types";
 import type { JudgeNote } from "@/lib/data";
 import { JUDGING_OVER, useLiveRefresh } from "@/lib/use-live-refresh";
@@ -185,8 +185,10 @@ function NotesTally({ board, notes }: { board: Board; notes: JudgeNote[] }) {
  */
 function EntryTally({ board, official, noun }: { board: Board; official: boolean; noun: "Entry" | "Candidate" }) {
   const { activity, judges } = board;
-  const rows = [...rankEntries(board.entries, judges, board.scores, activity)].sort((a, b) => a.number - b.number);
+  const rows = [...rankEntries(board.entries, judges, board.scores, activity, eventDeductions(board))].sort((a, b) => a.number - b.number);
   const criteria = activity.scoringMode === "criteria" ? activity.criteria : [];
+  // An event's deductions come off before the average: shown, so the judges' columns still add up to it.
+  const deducting = (eventDeductions(board)?.length ?? 0) > 0;
   return (
     <>
     <section aria-labelledby="tally-by-entry">
@@ -204,6 +206,7 @@ function EntryTally({ board, official, noun }: { board: Board; official: boolean
                   {j.name}
                 </th>
               ))}
+              {deducting && <th className="px-3 py-2 text-right font-semibold">Deductions</th>}
               <th className="px-3 py-2 text-right font-semibold">{official ? "Average" : "Average so far"}</th>
               <th className="py-2 pl-3 text-right font-semibold">Scored</th>
             </tr>
@@ -221,6 +224,7 @@ function EntryTally({ board, official, noun }: { board: Board; official: boolean
                     </td>
                   );
                 })}
+                {deducting && <td className="px-3 py-2.5 text-right">{row.deducted ? `\u2212${row.deducted.toFixed(activity.resultDecimals)}` : empty}</td>}
                 <td className="px-3 py-2.5 text-right font-bold">{row.average === null && !isWithdrawn(row.entry) ? empty : rowAverageText(row, activity)}</td>
                 <td className="py-2.5 pl-3 text-right text-prussian/70">
                   {row.count} of {judges.length}

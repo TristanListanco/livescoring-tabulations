@@ -174,6 +174,11 @@ export const signOutOtherDevices = traced("signOutOtherDevices", async function 
 export const setOrganizerPhoto = traced("setOrganizerPhoto", async function setOrganizerPhoto(adminId: string, formData: FormData): Promise<ActionResult> {
   await requireSuperAdmin();
   if (!isUuid(adminId)) return err("Organizer not found.");
+  return replaceOrganizerPhoto(adminId, formData);
+});
+
+/** An organizer's photo replaced by the one in `formData` (or removed, with none): the old file goes once it's saved. */
+async function replaceOrganizerPhoto(adminId: string, formData: FormData): Promise<ActionResult> {
   const { data: current } = await db().from("admins").select("photo_path").eq("id", adminId).maybeSingle();
   if (!current) return err("Organizer not found.");
 
@@ -186,6 +191,30 @@ export const setOrganizerPhoto = traced("setOrganizerPhoto", async function setO
     return dbErr(error);
   }
   removeOrganizerPhoto((current as { photo_path: string | null }).photo_path);
+  refresh();
+  return ok();
+}
+
+const SUPER_PHOTO_HINT = "Your photo needs a database update. Run supabase/migrations/053_event_deductions_and_admin_photo.sql in the Supabase SQL editor.";
+
+/**
+ * Your own profile photo, from Profile: an organizer's, also the logo on their activities' results; the super admin's
+ * (who has no account row) kept in super_admin (migration 053). With no photo in `formData`, it's removed.
+ */
+export const setOwnPhoto = traced("setOwnPhoto", async function setOwnPhoto(formData: FormData): Promise<ActionResult> {
+  const session = await requireAdmin();
+  if (session.kind === "organizer") return replaceOrganizerPhoto(session.admin.id, formData);
+  const current = await db().from("super_admin").select("photo_path").maybeSingle();
+  if (current.error) return err(SUPER_PHOTO_HINT);
+  const photo = await photoFile(formData.get("photo"));
+  if (photo === "invalid") return err("Photos must be images under 2 MB.");
+  const path = photo ? await uploadOrganizerPhoto("super", photo) : null;
+  const { error } = await db().from("super_admin").upsert({ id: true, photo_path: path, updated_at: new Date().toISOString() });
+  if (error) {
+    removeOrganizerPhoto(path);
+    return dbErr(error);
+  }
+  removeOrganizerPhoto((current.data as { photo_path: string | null } | null)?.photo_path);
   refresh();
   return ok();
 });
