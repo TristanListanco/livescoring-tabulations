@@ -519,12 +519,6 @@ export type StandingRow = {
    * adds 52.5), as shown (rounded half up). An event's results show its parts this way (see partPoints).
    */
   points: Map<string, number | null>;
-  /**
-   * The preliminary segment's points toward the total, its sub-activities' shares added up exactly and rounded once (the
-   * LED wall's standings show it as one column, see wallStandings); null when the basis doesn't count the preliminary, or
-   * a preliminary score is missing. Before deductions.
-   */
-  preliminary: number | null;
   /** The weighted total out of 100, rounded half up to the results' decimal places, once every part has a score. */
   total: number | null;
   rank: number | null;
@@ -579,6 +573,31 @@ export function standings(board: Board, entries: Entry[], basis: string[]): { we
   return standingsBy(board, entries, weights, deduct);
 }
 
+/**
+ * A candidate's scores by judge, for each segment a basis counts (the LED wall's standings): each of the segment's judges'
+ * percentage over its sub-activities in the basis, weighted as the basis weighs them, and the segment's average, which is
+ * what the total counts (the judges' mean, exactly, before rounding). Null for a judge yet to score one of them, or an
+ * average before each has a score. Before deductions; rounded half up to the results' decimal places.
+ */
+export function segmentScores(board: Board, entryId: string, weights: Weight[]): { segment: Round["segment"]; judges: Map<string, number | null>; average: number | null }[] {
+  return (["preliminary", "proper"] as const).flatMap((segment) => {
+    const counted = weights.filter((w) => w.round.segment === segment);
+    if (counted.length === 0) return [];
+    const whole = counted.reduce((n, w) => plus(n, w.exact), ZERO);
+    const judges = judgesFor(board, { segment });
+    const average = (judgeIds: Set<string>) => {
+      let sum = ZERO;
+      for (const w of counted) {
+        const { percent } = percentOf(w.round, entryId, board.scores, judgeIds, board.rounds);
+        if (percent === null) return null;
+        sum = plus(sum, times(w.exact, percent));
+      }
+      return whole.n > BigInt(0) ? roundHalfUp(over(sum, whole), board.activity.resultDecimals) : null;
+    };
+    return [{ segment, judges: new Map(judges.map((j) => [j.id, average(new Set([j.id]))])), average: average(new Set(judges.map((j) => j.id))) }];
+  });
+}
+
 /** Each candidate's deductions added up, in points off their preliminary score. */
 export function deductionTotals(deductions: Deduction[] | undefined): Map<string, number> {
   const totals = new Map<string, number>();
@@ -624,7 +643,6 @@ export function standingsBy(
     let sum = ZERO;
     let scored = true;
     let complete = true;
-    let prelim: Fraction | null = ZERO;
     for (const { round, exact: weight } of weights) {
       const judgeIds = panels.get(round.id)!;
       const { percent } = percentOf(round, entry.id, board.scores, judgeIds, board.rounds);
@@ -633,7 +651,6 @@ export function standingsBy(
       points.set(round.id, share === null ? null : roundHalfUp(share, places));
       if (share === null) scored = false;
       else sum = plus(sum, share);
-      if (round.segment === "preliminary") prelim = share === null || prelim === null ? null : plus(prelim, share);
       // Held back or not (see withheldRounds): every judge has given theirs.
       if (judgeIds.size === 0 || givenCount(round, entry.id, scoreMarks(board), judgeIds, board.rounds) < judgeIds.size) complete = false;
     }
@@ -647,7 +664,6 @@ export function standingsBy(
       number: entry.number ?? i + 1,
       parts,
       points,
-      preliminary: prelim !== null && weights.some((w) => w.round.segment === "preliminary") ? roundHalfUp(prelim, places) : null,
       total,
       rank: null,
       complete: complete || withdrawn,

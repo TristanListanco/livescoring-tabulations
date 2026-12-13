@@ -28,6 +28,7 @@ import {
   programOrder,
   publicRounds,
   roundLabel,
+  segmentScores,
   roundPool,
   roundAtOwnPace,
   roundDeliberating,
@@ -710,20 +711,54 @@ describe("a sub-activity judged candidate by candidate", () => {
   });
 });
 
-describe("the preliminary as one column", () => {
-  it("adds its sub-activities' shares exactly, rounding once", () => {
-    // Three preliminary sub-activities of 10 each: 83.35% of each is 8.335, shown as 8.34, but the three come to 25.005,
-    // which rounds to 25.01, not the 25.02 the shown ones add up to.
-    const parts = ["p1", "p2", "p3"].map((id, position) => roundFixture({ id, segment: "preliminary", position, weight: 1, decimals: 3 }));
-    const top = roundFixture({ id: "top", segment: "proper", position: 3, weight: 1, cutSize: 1, cutBasis: [PRELIMINARY, "top"] });
-    const board = pageant([...parts, top], [...parts.flatMap((p) => both(p.id, { A: 8.335 })), ...both("top", { A: 10 })]);
-    const a = standings(board, [board.entries[0]], top.cutBasis).rows[0];
-    expect(parts.map((p) => a.points.get(p.id))).toEqual([8.34, 8.34, 8.34]);
-    expect(a.preliminary).toBe(25.01);
-    // Pageant proper's 70 comes on top: 95.005 in all.
-    expect(a.total).toBe(95.01);
-    // A cut that doesn't count the preliminary has no such column.
-    expect(standings(board, [board.entries[0]], ["top"]).rows[0].preliminary).toBeNull();
+describe("a candidate's scores by judge", () => {
+  const basis = [PRELIMINARY, "swim"];
+  const by = (board: Board, entryId: string, weights = basisWeights(board.rounds, 30, basis)) =>
+    segmentScores(board, entryId, weights).map((s) => [s.segment, Object.fromEntries(s.judges), s.average]);
+
+  it("weighs each judge's sub-activities as the cut does, and averages the judges for what the total counts", () => {
+    const scores = [
+      { entryId: "A", judgeId: "j1", roundId: "interview", value: 9 },
+      { entryId: "A", judgeId: "j1", roundId: "costume", value: 8 },
+      { entryId: "A", judgeId: "j2", roundId: "interview", value: 8 },
+      { entryId: "A", judgeId: "j2", roundId: "costume", value: 6 },
+      { entryId: "A", judgeId: "j1", roundId: "swim", value: 9 },
+      { entryId: "A", judgeId: "j2", roundId: "swim", value: 8 },
+    ];
+    const board = pageant([interview, costume, swim], scores);
+    // j1: 60% of 90 and 40% of 80; j2: 60% of 80 and 40% of 60.
+    expect(by(board, "A")).toEqual([
+      ["preliminary", { j1: 86, j2: 72 }, 79],
+      ["proper", { j1: 90, j2: 80 }, 85],
+    ]);
+    // The total is the averages at their shares: 30% of 79 and 70% of 85.
+    expect(standings(board, [board.entries[0]], basis).rows[0].total).toBe(83.2);
+  });
+
+  it("averages exactly, rather than the judges' scores as shown", () => {
+    // 83.335 and 83.325 show as 83.34 and 83.33, which would average 83.34; exactly, it's 83.33.
+    const talk = roundFixture({ id: "talk", segment: "proper", position: 0, max: 100, decimals: 3, cutSize: 1, cutBasis: ["talk"] });
+    const board = pageant([talk], [
+      { entryId: "A", judgeId: "j1", roundId: "talk", value: 83.335 },
+      { entryId: "A", judgeId: "j2", roundId: "talk", value: 83.325 },
+    ]);
+    expect(by(board, "A", basisWeights([talk], 30, ["talk"]))).toEqual([["proper", { j1: 83.34, j2: 83.33 }, 83.33]]);
+  });
+
+  it("leaves a judge yet to score empty, the average counting those in so far", () => {
+    const board = pageant([interview, costume, swim], [...both("interview", { A: 9 }), ...both("costume", { A: 9 }), { entryId: "A", judgeId: "j1", roundId: "swim", value: 9 }]);
+    expect(by(board, "A")).toEqual([
+      ["preliminary", { j1: 90, j2: 90 }, 90],
+      ["proper", { j1: 90, j2: null }, 90],
+    ]);
+  });
+
+  it("gives each segment its own panel's judges, a judge on both in both", () => {
+    const board = { ...pageant([interview, swim], []), judges: [{ ...judge("p"), panel: "preliminary" as const }, { ...judge("q"), panel: "proper" as const }, judge("b")] };
+    expect(by(board, "A").map(([segment, judges]) => [segment, Object.keys(judges as object)])).toEqual([
+      ["preliminary", ["p", "b"]],
+      ["proper", ["q", "b"]],
+    ]);
   });
 });
 

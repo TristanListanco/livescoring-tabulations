@@ -518,8 +518,8 @@ test.describe.serial("a pageant", () => {
     await expect(sent.getByRole("button", { name: /No\. 3 Cora$/ })).toHaveCount(0);
     await expect(sent.getByRole("button", { name: "Change" })).toBeVisible();
 
-    // The LED wall can show the cut's standings (migration 054): ranked as the scores came in, the preliminary as one
-    // column, and nobody grayed out before the cut is confirmed.
+    // The LED wall can show the cut's standings (migration 054): ranked as the scores came in, each judge's score under
+    // their segment, each segment's average and the total, and nobody grayed out before the cut is confirmed.
     const api = supabaseAdmin()!;
     const has054 = (await fetch(`${api.url}/rest/v1/activities?select=led_standings&limit=1`, { headers: api.headers })).ok;
     const ledTab = has054 ? await page.context().newPage() : null;
@@ -531,14 +531,16 @@ test.describe.serial("a pageant", () => {
       await ledTab.getByLabel("On the wall", { exact: true }).selectOption({ label: "Standings: Top 2 after Evening wear" });
       await wall.goto(ledPath);
       await expect(standing.getByRole("columnheader", { name: /^Preliminary/ })).toContainText("40%", REALTIME);
-      await expect(standing.getByRole("columnheader", { name: /^Evening wear/ })).toContainText("60%");
+      await expect(standing.getByRole("columnheader", { name: /^Pageant proper/ })).toContainText("60%");
+      for (const judge of ["Dina", "Ana", "Ben", "Cara"]) await expect(standing.getByRole("columnheader", { name: judge, exact: true })).toBeVisible();
       await expect(ranked).toHaveCount(3);
       await expect(ranked.nth(0)).toContainText("Ayla");
-      await expect(ranked.nth(0)).toContainText("90.00");
-      // Bea and Cora tie at 74, in running order.
+      await expect(ranked.nth(0).getByRole("cell").last()).toHaveText("90.00");
+      // Bea and Cora tie at 74, in running order: Dina's 80 is the preliminary's, the three 70s pageant proper's.
       await expect(ranked.nth(1)).toContainText("Bea");
+      await expect(ranked.nth(1).getByRole("cell")).toHaveText(["2", "80.00", "80.00", "70.00", "70.00", "70.00", "70.00", "74.00"]);
       await expect(ranked.nth(2)).toContainText("Cora");
-      await expect(ranked.nth(2)).toContainText("74.00");
+      await expect(standing).not.toContainText("No. ");
       await expect(standing.locator("[data-out]")).toHaveCount(0);
       await snap(wall, "standings on the LED wall before the cut");
     }
@@ -557,9 +559,16 @@ test.describe.serial("a pageant", () => {
       await expect(ranked.nth(2)).toHaveAttribute("data-out", "true");
       await expect(standing.locator("[data-out]")).toHaveCount(1);
       await snap(wall, "standings on the LED wall after the cut");
+      // Evening wear's own standings: its judges and their average, nobody grayed out.
+      await ledTab.getByLabel("On the wall", { exact: true }).selectOption({ label: "Evening wear standings" });
+      const own = wall.getByRole("table", { name: "Evening wear standings" });
+      const ownRows = own.locator('[role="row"]:has([role="rowheader"])');
+      await expect(ownRows.nth(0)).toContainText("Ayla", REALTIME);
+      await expect(ownRows.nth(1).getByRole("cell")).toHaveText(["2", "70.00", "70.00", "70.00", "70.00"]);
+      await expect(own.locator("[data-out]")).toHaveCount(0);
       // Back to the candidate on air.
       await ledTab.getByLabel("On the wall", { exact: true }).selectOption({ label: "The candidate on air" });
-      await expect(standing).toHaveCount(0, REALTIME);
+      await expect(own).toHaveCount(0, REALTIME);
       await ledTab.close();
       await wall.close();
     }
