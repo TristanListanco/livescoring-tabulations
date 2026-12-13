@@ -60,6 +60,7 @@ import { canApprove, canMove, canMoveSegment, canReset, editable, pausedPageant,
 import { combinedBoard } from "@/lib/event-parts";
 import { awardTies, checkAwards } from "@/lib/awards";
 import { toLedFinish, toLedFont, toLedTheme, type LedFinish, type LedFont, type LedTheme } from "@/lib/led-style";
+import { standingsChoices } from "@/lib/led";
 import {
   awaitingSignoff,
   byCandidate,
@@ -2036,10 +2037,20 @@ export const setLedOptions = traced("setLedOptions", async function setLedOption
     averageDecimals?: number | null;
     /** A special award to show in place of the entry on air (see awards.ts), or null for the entry. */
     awardId?: string | null;
+    /** A pageant's standings to show in place of the candidate on air (see wallStandings), or null for the candidate. */
+    standings?: string | null;
   },
 ): Promise<ActionResult> {
   if (!(await manage(activityId))) return NOT_FOUND;
   const update: Record<string, boolean | string | number | null> = {};
+  if (options.standings === null) update.led_standings = null;
+  else if (options.standings !== undefined) {
+    const board = await getBoard(activityId);
+    if (board?.activity.kind !== "pageant" || !standingsChoices(board.rounds).some((c) => c.value === options.standings)) {
+      return err("Those standings aren't this pageant's. Reload and try again.");
+    }
+    update.led_standings = options.standings;
+  }
   if (options.awardId === null) update.led_award_id = null;
   else if (options.awardId !== undefined) {
     const activity = await getActivity(activityId);
@@ -2062,6 +2073,9 @@ export const setLedOptions = traced("setLedOptions", async function setLedOption
   }
   if (error && /led_average_decimals|led_award_id/.test(error.message)) {
     return needsMigration("The LED wall's average places need a database update. Run supabase/migrations/050_parts_awards_no_reopen.sql in the Supabase SQL editor.");
+  }
+  if (error && /led_standings/.test(error.message)) {
+    return needsMigration("Standings on the LED wall need a database update. Run supabase/migrations/054_led_standings.sql in the Supabase SQL editor.");
   }
   if (error && /led_finish/.test(error.message)) {
     return needsMigration("The LED wall's finish needs a database update. Run supabase/migrations/046_led_finish.sql in the Supabase SQL editor.");

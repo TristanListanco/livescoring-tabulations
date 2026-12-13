@@ -6,7 +6,7 @@ import { LED_THEMES, type LedFinish, type LedFont, type LedTheme } from "@/lib/l
 import { entryNeighbors } from "@/lib/judging";
 import { judgesFor, roundLabel, withRoundRules } from "@/lib/pageant";
 import { reach } from "@/lib/reach";
-import { sampleRound } from "@/lib/led";
+import { sampleRound, standingsChoices } from "@/lib/led";
 import type { Board, Entry, Judge, Round, Score } from "@/lib/types";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { JUDGING_OVER, useLiveRefresh } from "@/lib/use-live-refresh";
@@ -24,6 +24,8 @@ type LedOptions = {
   averageDecimals: number | null;
   /** A special award shown in place of the entry on air, or null. */
   awardId: string | null;
+  /** A pageant's standings shown in place of the candidate on air, or null. */
+  standings: string | null;
 };
 
 /** A choice's radio, unseen over its whole label: the label is drawn as the control, and a tap anywhere on it is the radio's. */
@@ -125,6 +127,7 @@ function WallSettings({
   live,
   resultDecimals,
   awards,
+  standings,
 }: {
   options: LedOptions;
   onChange: (next: Partial<LedOptions>) => void;
@@ -134,10 +137,15 @@ function WallSettings({
   resultDecimals: number;
   /** The event's special awards, any of which the wall can show in place of the entry on air. */
   awards: { id: string; name: string }[];
+  /** A pageant's standings the wall can show in place of the candidate on air (see standingsChoices); null for an event. */
+  standings: { value: string; label: string }[] | null;
 }) {
+  // An event's awards, or a pageant's standings, in place of what's on air.
+  const choices = standings ?? awards.map((a) => ({ value: a.id, label: `Special award: ${a.name}` }));
+  const chosen = standings ? options.standings : options.awardId;
   return (
     <div className="space-y-6">
-      {awards.length > 0 && (
+      {choices.length > 0 && (
         <div>
           <label htmlFor="led-award" className="label">
             On the wall
@@ -145,20 +153,22 @@ function WallSettings({
           <select
             id="led-award"
             className="field"
-            value={options.awardId ?? ""}
-            onChange={(e) => onChange({ awardId: e.target.value || null })}
+            value={chosen ?? ""}
+            onChange={(e) => onChange(standings ? { standings: e.target.value || null } : { awardId: e.target.value || null })}
             disabled={disabled}
             aria-describedby="led-award-hint"
           >
-            <option value="">The entry on air</option>
-            {awards.map((a) => (
-              <option key={a.id} value={a.id}>
-                Special award: {a.name}
+            <option value="">{standings ? "The candidate on air" : "The entry on air"}</option>
+            {choices.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
               </option>
             ))}
           </select>
           <p id="led-award-hint" className="hint mt-1.5">
-            An award shows once the results are out and every judge has given the points it counts.
+            {standings
+              ? "Standings show the totals as the scores come in, so put them up when you're ready to show them. Once you confirm a cut, those who don't go through gray out."
+              : "An award shows once the results are out and every judge has given the points it counts."}
           </p>
         </div>
       )}
@@ -240,6 +250,7 @@ export function LedTab({ board, ledUrl }: { board: Board; ledUrl: string }) {
       finish: activity.ledFinish,
       averageDecimals: activity.ledAverageDecimals,
       awardId: activity.ledAwardId,
+      standings: activity.ledStandings,
     },
     (current, change) => ({ ...current, ...change }),
   );
@@ -272,6 +283,7 @@ export function LedTab({ board, ledUrl }: { board: Board; ledUrl: string }) {
       ledFinish: options.finish,
       ledAverageDecimals: options.averageDecimals as Board["activity"]["ledAverageDecimals"],
       ledAwardId: options.awardId,
+      ledStandings: options.standings,
     },
   };
 
@@ -294,6 +306,7 @@ export function LedTab({ board, ledUrl }: { board: Board; ledUrl: string }) {
             live={activity.kind === "event" ? activity.liveScoring : board.rounds.some((r) => r.liveScoring)}
             resultDecimals={activity.resultDecimals}
             awards={activity.specialAwards}
+            standings={pageant ? standingsChoices(board.rounds) : null}
           />
           <FormMessage state={error ? { ok: false, error } : null} small />
         </div>

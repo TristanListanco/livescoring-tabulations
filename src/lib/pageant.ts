@@ -166,16 +166,18 @@ export function withheldRounds(board: Board): Board {
 /**
  * A pageant's sub-activities as the audience's screens get them. The chair's picks for a tie at a cut stay off (they're
  * the organizer's to confirm), and a confirmed cut is who went through, not in what order. The final cut's placements
- * aren't sent at all, since the organizer announces them, unless a sub-activity follows it and needs to know who's in.
+ * aren't sent at all, since the organizer announces them, unless a sub-activity follows it and needs to know who's in,
+ * or the organizer has put its standings on the LED wall (`onWall`, see wallStandings): that's announcing who placed,
+ * though still not in what order.
  */
-export function publicRounds(rounds: Round[]): Round[] {
+export function publicRounds(rounds: Round[], onWall: string | null = null): Round[] {
   const order = programOrder(rounds);
   const last = finalCutRound(rounds);
-  const announced = last !== null && order[order.length - 1]?.id === last.id;
+  const sendFinal = last !== null && (order[order.length - 1]?.id !== last.id || last.id === onWall);
   return rounds.map((r) => ({
     ...r,
     cutTies: r.cutTies === undefined ? undefined : null,
-    cutEntryIds: r.cutEntryIds === null || (announced && r.id === last.id) ? null : [...r.cutEntryIds].sort(),
+    cutEntryIds: r.cutEntryIds === null || (!sendFinal && r.id === last?.id) ? null : [...r.cutEntryIds].sort(),
   }));
 }
 
@@ -517,6 +519,12 @@ export type StandingRow = {
    * adds 52.5), as shown (rounded half up). An event's results show its parts this way (see partPoints).
    */
   points: Map<string, number | null>;
+  /**
+   * The preliminary segment's points toward the total, its sub-activities' shares added up exactly and rounded once (the
+   * LED wall's standings show it as one column, see wallStandings); null when the basis doesn't count the preliminary, or
+   * a preliminary score is missing. Before deductions.
+   */
+  preliminary: number | null;
   /** The weighted total out of 100, rounded half up to the results' decimal places, once every part has a score. */
   total: number | null;
   rank: number | null;
@@ -616,6 +624,7 @@ export function standingsBy(
     let sum = ZERO;
     let scored = true;
     let complete = true;
+    let prelim: Fraction | null = ZERO;
     for (const { round, exact: weight } of weights) {
       const judgeIds = panels.get(round.id)!;
       const { percent } = percentOf(round, entry.id, board.scores, judgeIds, board.rounds);
@@ -624,6 +633,7 @@ export function standingsBy(
       points.set(round.id, share === null ? null : roundHalfUp(share, places));
       if (share === null) scored = false;
       else sum = plus(sum, share);
+      if (round.segment === "preliminary") prelim = share === null || prelim === null ? null : plus(prelim, share);
       // Held back or not (see withheldRounds): every judge has given theirs.
       if (judgeIds.size === 0 || givenCount(round, entry.id, scoreMarks(board), judgeIds, board.rounds) < judgeIds.size) complete = false;
     }
@@ -637,6 +647,7 @@ export function standingsBy(
       number: entry.number ?? i + 1,
       parts,
       points,
+      preliminary: prelim !== null && weights.some((w) => w.round.segment === "preliminary") ? roundHalfUp(prelim, places) : null,
       total,
       rank: null,
       complete: complete || withdrawn,

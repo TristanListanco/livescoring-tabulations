@@ -161,6 +161,11 @@ export type Activity = {
   deductionTypes: DeductionType[] | null;
   /** The special award the LED wall shows in place of the entry on air, or null (migration 050). */
   ledAwardId: string | null;
+  /**
+   * A pageant's standings the LED wall shows in place of the candidate on air (migration 054): PRELIMINARY for the
+   * preliminary's, or a cut sub-activity's id for that cut's; null for the candidate on air. See wallStandings.
+   */
+  ledStandings: string | null;
   /** The organizer who owns the activity; null when only the super admin manages it. */
   ownerId: string | null;
   scoringMode: ScoringMode;
@@ -330,9 +335,10 @@ export type Board = {
   /** A pageant's sub-activities in order; empty for events. */
   rounds: Round[];
   /**
-   * A pageant's deductions, on boards loaded for the organizer (getAdminBoard). Missing elsewhere, such as the
-   * judges' screens and the public results, which never list them. An event's are on every board, since its results
-   * count them: on the public results without their reasons, and only once the results are out.
+   * The activity's deductions, which its rankings count. A pageant's reasons are on boards loaded for the organizer
+   * (getAdminBoard) alone; elsewhere (the judges' screens, the public results) it has their points, which its standings
+   * count, with the reasons blank. An event's are on every board too: on the public results without their reasons,
+   * and only once the results are out.
    */
   deductions?: Deduction[];
   /**

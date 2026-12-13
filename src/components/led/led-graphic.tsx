@@ -1,9 +1,9 @@
 "use client";
 
-import { KEY_GREEN, ledScene, wallAverageRules, wallAward, wallBoard, wallText, type LedScene, type TileState } from "@/lib/led";
+import { KEY_GREEN, ledScene, wallAverageRules, wallAward, wallBoard, wallStandings, wallText, type LedScene, type TileState, type WallStandings } from "@/lib/led";
 import { awardTotalText, onPodium } from "@/lib/awards";
 import { ledStyle } from "@/lib/led-style";
-import { averageText, scoreText } from "@/lib/scoring";
+import { averageText, formatBound, scoreText } from "@/lib/scoring";
 import type { Activity, AwardStanding, Board, Judge } from "@/lib/types";
 import { useId } from "react";
 import { Avatar } from "../avatar";
@@ -404,12 +404,122 @@ function AwardBar({ award, activity }: { award: AwardStanding; activity: Activit
   );
 }
 
+// A pageant's standings ------------------------------------------------------------
+
+/** A share as its column heads it: "30%", "33.33%". */
+const share = (weight: number) => `${formatBound(Math.round(weight * 100) / 100)}%`;
+
+/**
+ * A pageant's standings as a broadcast's summary table (see wallStandings): the title and the column heads along the
+ * top, each with its share, then a row per candidate, ranked: their photo, name and number, each column's points toward
+ * the total, and the total in its own band. Once the cut is confirmed, those who didn't go through gray out, in solid
+ * colours, so nothing lets the green through. The rows share the panel's height and the type scales with them, so 5 or
+ * 30 candidates fill it. Sized to its own box (container units), so it serves the full screen and the green screen alike.
+ */
+function StandingsBoard({ table, activity, className = "", style }: { table: WallStandings; activity: Activity; className?: string; style?: React.CSSProperties }) {
+  const places = activity.resultDecimals;
+  const shown = (v: number | null) => (v === null ? "\u2014" : v.toFixed(places));
+  const template = `minmax(0, 0.45fr) minmax(0, 3fr) repeat(${table.columns.length + (table.deducting ? 1 : 0)}, minmax(0, 1fr)) minmax(0, 1.15fr)`;
+  // A few candidates don't make giant rows: the type tops out as if there were 6.
+  const row = `calc(78cqh / ${Math.max(table.rows.length, 6)})`;
+  const value = `min(2.3cqw, calc(${row} * 0.42))`;
+  // Grayed out: the ink mixed into the panel, solid; the total's band likewise.
+  const dim = "color-mix(in srgb, var(--color-mint) 38%, var(--color-prussian))";
+  const band = "var(--color-regal)";
+  const dimBand = "color-mix(in srgb, var(--color-regal) 35%, var(--color-prussian))";
+
+  return (
+    <div
+      role="table"
+      aria-label={table.title}
+      className={`led-glass led-glass-tall led-fade flex flex-col px-[2.4cqw] pt-[2.6cqh] pb-[2cqh] text-mint [--led-fill:var(--color-prussian)] ${className}`}
+      style={{ containerType: "size", borderRadius: "calc(var(--led-radius, 0px) * 1.5)", ...style }}
+    >
+      {/* The title where the rank and name columns are, and each column's head over it. */}
+      <div role="row" className="grid items-end gap-x-[0.8cqw] pb-[1.4cqh]" style={{ gridTemplateColumns: template }}>
+        <div role="columnheader" aria-colspan={2} className="col-span-2 min-w-0" aria-label="Candidate">
+          <FitText className="text-[length:min(1.5cqw,2.6cqh)] font-semibold tracking-[0.08em] text-powder uppercase" minScale={0.5}>
+            {activity.name}
+          </FitText>
+          <FitText className="text-[length:min(3.6cqw,6.4cqh)] leading-[1.05] font-bold tracking-tight uppercase" minScale={0.4}>
+            {table.title}
+          </FitText>
+        </div>
+        {table.columns.map((c) => (
+          <div key={c.id} role="columnheader" className="min-w-0 text-center">
+            <FitText className="text-[length:min(1.25cqw,2.3cqh)] leading-tight font-semibold tracking-[0.06em] uppercase" align="center" minScale={0.45}>
+              {c.name}
+            </FitText>
+            <span className="tabular block text-[length:min(1.15cqw,2.1cqh)] font-semibold text-powder">{share(c.weight)}</span>
+          </div>
+        ))}
+        {table.deducting && (
+          <div role="columnheader" className="min-w-0 text-center">
+            <FitText className="text-[length:min(1.25cqw,2.3cqh)] leading-tight font-semibold tracking-[0.06em] uppercase" align="center" minScale={0.45}>
+              Deductions
+            </FitText>
+          </div>
+        )}
+        <div role="columnheader" className="flex h-full min-w-0 items-end justify-center pt-[1cqh] pb-[0.4cqh]" style={{ background: band, borderRadius: `${ROUNDED} ${ROUNDED} 0 0` }}>
+          <span className="text-[length:min(1.4cqw,2.5cqh)] font-bold tracking-[0.08em] uppercase">Total</span>
+        </div>
+      </div>
+
+      <div className="grid min-h-0 flex-1" style={{ gridTemplateRows: `repeat(${table.rows.length}, minmax(0, 1fr))` }}>
+        {table.rows.map((r) => {
+          const gray = r.out || r.withdrawn;
+          return (
+            <div
+              key={r.entry.id}
+              role="row"
+              data-out={r.out || undefined}
+              className="grid min-h-0 items-center gap-x-[0.8cqw] border-t border-[color-mix(in_srgb,var(--color-powder)_30%,var(--color-prussian))]"
+              style={{ gridTemplateColumns: template, color: gray ? dim : undefined }}
+            >
+              <span role="cell" className="tabular text-center font-bold" style={{ fontSize: `min(2.6cqw, calc(${row} * 0.5))` }}>
+                {r.rank ?? "\u2014"}
+              </span>
+              <div role="rowheader" className="flex min-w-0 items-center gap-[0.8cqw]">
+                <span className="shrink-0" style={{ filter: gray ? "grayscale(1) brightness(0.6)" : undefined }}>
+                  <Avatar name={r.entry.name} src={r.entry.photoUrl} size={`calc(${row} * 0.8)`} className="led-ring" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <FitText className="leading-tight font-bold tracking-[0.02em] uppercase" style={{ fontSize: `min(1.9cqw, calc(${row} * 0.36))` }} minScale={0.45}>
+                    {r.entry.name}
+                  </FitText>
+                  <FitText className={`leading-tight font-semibold ${gray ? "" : "text-powder"}`} style={{ fontSize: `min(1.2cqw, calc(${row} * 0.22))` }} minScale={0.6}>
+                    {r.entry.details ? `No. ${r.number} \u00b7 ${r.entry.details}` : `No. ${r.number}`}
+                  </FitText>
+                </div>
+              </div>
+              {r.cells.map((v, i) => (
+                <span key={table.columns[i].id} role="cell" className="tabular text-center font-semibold" style={{ fontSize: value }}>
+                  {shown(v)}
+                </span>
+              ))}
+              {table.deducting && (
+                <span role="cell" className="tabular text-center font-semibold" style={{ fontSize: value }}>
+                  {r.hasDeduction ? `\u2212${r.deducted.toFixed(places)}` : "\u2014"}
+                </span>
+              )}
+              <span role="cell" className="tabular flex h-full items-center justify-center font-bold" style={{ fontSize: `min(2.6cqw, calc(${row} * 0.48))`, background: gray ? dimBand : band }}>
+                {r.withdrawn ? <span style={{ fontSize: "0.5em" }}>Withdrawn</span> : shown(r.total)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function LedOutput({ board: full, className = "" }: { board: Board; className?: string }) {
   const { board, round } = wallBoard(full);
   const scene = ledScene(board);
   const { activity } = board;
-  // A special award the organizer put on the wall, in place of the entry on air.
+  // A special award the organizer put on the wall, in place of the entry on air; a pageant's standings, likewise.
   const award = wallAward(full);
+  const standings = wallStandings(full);
   const look = { font: activity.ledFont, theme: activity.ledTheme };
   if (activity.ledFullscreen) {
     return (
@@ -419,7 +529,9 @@ export function LedOutput({ board: full, className = "" }: { board: Board; class
         className={`led-stage relative overflow-hidden bg-prussian text-mint ${LED_FONT_VARIABLES} ${className}`}
         style={{ containerType: "size", ...ledStyle(look, true) }}
       >
-        {award ? (
+        {standings ? (
+          <StandingsBoard key={`standings-${activity.ledStandings}`} table={standings} activity={full.activity} className="absolute inset-x-[3cqw] inset-y-[4cqh]" />
+        ) : award ? (
           <AwardFullScreen award={award} activity={activity} />
         ) : (
           <FullScreen board={board} scene={scene} heading={round ? `${activity.name} · ${round.name}` : activity.name} />
@@ -431,7 +543,14 @@ export function LedOutput({ board: full, className = "" }: { board: Board; class
     <FitStage className={className} background={KEY_GREEN}>
       {/* The look goes on this wrapper: it lays out as its children, but they still take its colours and font. */}
       <div data-led-theme={activity.ledTheme} data-led-finish={activity.ledFinish} className={`contents ${LED_FONT_VARIABLES}`} style={ledStyle(look, false)}>
-        {award ? <AwardBar award={award} activity={activity} /> : <PhotoBar board={board} scene={scene} subtitle={round?.name ?? activity.name} />}
+        {standings ? (
+          // A panel over the stage, inset from the frame's edges, as a broadcast puts its summary over the picture.
+          <StandingsBoard key={`standings-${activity.ledStandings}`} table={standings} activity={full.activity} className="absolute" style={{ inset: "64px 72px" }} />
+        ) : award ? (
+          <AwardBar award={award} activity={activity} />
+        ) : (
+          <PhotoBar board={board} scene={scene} subtitle={round?.name ?? activity.name} />
+        )}
       </div>
     </FitStage>
   );

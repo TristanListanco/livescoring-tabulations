@@ -218,6 +218,8 @@ alter table public.activities drop constraint if exists activities_led_average_d
 alter table public.activities add constraint activities_led_average_decimals_check check (led_average_decimals is null or led_average_decimals between 0 and 3);
 alter table public.activities add column if not exists special_awards jsonb not null default '[]'::jsonb;
 alter table public.activities add column if not exists led_award_id text;
+-- A pageant's standings the wall shows in place of the candidate on air: 'preliminary', or a cut sub-activity's id.
+alter table public.activities add column if not exists led_standings text;
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'activities_led_transition_check') then

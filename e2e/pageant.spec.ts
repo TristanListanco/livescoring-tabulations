@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { devices, expect, test, type BrowserContextOptions, type Browser, type Page } from "@playwright/test";
-import { ADMIN_PASSWORD, deleteActivityNamed, expectAccessible, exportFile, judgeCodes, openJudgeLink, PHOTO, SAVED, signInAsSuperAdmin, snap, submitScore, tapScore } from "./helpers";
+import { ADMIN_PASSWORD, deleteActivityNamed, expectAccessible, exportFile, judgeCodes, openJudgeLink, PHOTO, SAVED, signInAsSuperAdmin, snap, submitScore, supabaseAdmin, tapScore } from "./helpers";
 
 // A pageant from setup to the final results, against a real database. Each step builds on the last.
 // Three candidates and separate boards of judges: Dina judges the preliminary, and Ana (chair), Ben and Cara judge
@@ -518,6 +518,31 @@ test.describe.serial("a pageant", () => {
     await expect(sent.getByRole("button", { name: /No\. 3 Cora$/ })).toHaveCount(0);
     await expect(sent.getByRole("button", { name: "Change" })).toBeVisible();
 
+    // The LED wall can show the cut's standings (migration 054): ranked as the scores came in, the preliminary as one
+    // column, and nobody grayed out before the cut is confirmed.
+    const api = supabaseAdmin()!;
+    const has054 = (await fetch(`${api.url}/rest/v1/activities?select=led_standings&limit=1`, { headers: api.headers })).ok;
+    const ledTab = has054 ? await page.context().newPage() : null;
+    const wall = has054 ? await page.context().newPage() : null;
+    const standing = wall?.getByRole("table", { name: "Top 2 after Evening wear" });
+    const ranked = standing?.locator('[role="row"]:has([role="rowheader"])');
+    if (ledTab && wall && standing && ranked) {
+      await ledTab.goto(`${adminPath}?tab=led`);
+      await ledTab.getByLabel("On the wall", { exact: true }).selectOption({ label: "Standings: Top 2 after Evening wear" });
+      await wall.goto(ledPath);
+      await expect(standing.getByRole("columnheader", { name: /^Preliminary/ })).toContainText("40%", REALTIME);
+      await expect(standing.getByRole("columnheader", { name: /^Evening wear/ })).toContainText("60%");
+      await expect(ranked).toHaveCount(3);
+      await expect(ranked.nth(0)).toContainText("Ayla");
+      await expect(ranked.nth(0)).toContainText("90.00");
+      // Bea and Cora tie at 74, in running order.
+      await expect(ranked.nth(1)).toContainText("Bea");
+      await expect(ranked.nth(2)).toContainText("Cora");
+      await expect(ranked.nth(2)).toContainText("74.00");
+      await expect(standing.locator("[data-out]")).toHaveCount(0);
+      await snap(wall, "standings on the LED wall before the cut");
+    }
+
     // The desk has her pick, and the organizer confirms the cut with it.
     await expect(dialog).toContainText("Ana Cruz, the chair, chose No. 3 Cora.", REALTIME);
     await confirm.click();
@@ -525,6 +550,19 @@ test.describe.serial("a pageant", () => {
     // Ana's screen says so, until judges move on to Q&A.
     await expect(ana.getByRole("region", { name: "Top 2 confirmed" })).toContainText("Exactly as you sent it.", REALTIME);
     await expect(dialog).toContainText("Confirmed. These 2 candidates go through to Q&A.");
+    // Confirmed, Bea, who didn't go through, grays out on the wall, below Cora on the same total.
+    if (ledTab && wall && standing && ranked) {
+      await expect(ranked.nth(1)).toContainText("Cora", REALTIME);
+      await expect(ranked.nth(2)).toContainText("Bea");
+      await expect(ranked.nth(2)).toHaveAttribute("data-out", "true");
+      await expect(standing.locator("[data-out]")).toHaveCount(1);
+      await snap(wall, "standings on the LED wall after the cut");
+      // Back to the candidate on air.
+      await ledTab.getByLabel("On the wall", { exact: true }).selectOption({ label: "The candidate on air" });
+      await expect(standing).toHaveCount(0, REALTIME);
+      await ledTab.close();
+      await wall.close();
+    }
 
     await dialog.getByRole("button", { name: "Judge Q&A" }).click();
     await expect(dialog).toBeHidden();
