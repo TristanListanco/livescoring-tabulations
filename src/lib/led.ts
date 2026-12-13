@@ -1,5 +1,5 @@
 import { firstNames } from "./names";
-import { cutPlan, finalCutRound, judgingOrder, programOrder, roundPool, showingBoard, standings, type StandingRow, type Weight } from "./pageant";
+import { cutPlan, finalCutRound, judgesFor, judgingOrder, programOrder, roundPool, segmentScores, showingBoard, standings, type StandingRow, type Weight } from "./pageant";
 import { combinedBoard, partsContainer } from "./event-parts";
 import { eventDeductions, isWithdrawn, rankEntries, type DisplayRules } from "./scoring";
 import { PRELIMINARY, type Activity, type AwardStanding, type Board, type Entry, type Judge, type Round } from "./types";
@@ -119,34 +119,39 @@ export function sampleRound(rounds: Round[]): Round | null {
 
 // A pageant's standings ------------------------------------------------------------
 
+/** A pageant proper sub-activity's own standings, as Activity.ledStandings keeps them: this, then its id. */
+const ALONE = "alone:";
+
 /**
  * The standings a pageant's wall can show in place of the candidate on air (Activity.ledStandings): the preliminary's,
- * then each cut's, in program order. `value` is what's kept; `label` names it in the LED tab's list; `title` heads it on
- * the wall.
+ * then in program order each pageant proper sub-activity's own and its cut's. `value` is what's kept; `label` names it
+ * in the LED tab's list; `title` heads it on the wall.
  */
 export function standingsChoices(rounds: Round[]): { value: string; label: string; title: string }[] {
   const order = programOrder(rounds);
   const final = finalCutRound(rounds);
   return [
     ...(order.some((r) => r.segment === "preliminary") ? [{ value: PRELIMINARY, label: "Preliminary standings", title: "Preliminary standings" }] : []),
-    ...order
-      .filter((r) => r.cutSize !== null)
-      .map((r) => {
-        const cut = `Top ${r.cutSize} after ${r.name}`;
-        return r.id === final?.id ? { value: r.id, label: `Final standings: ${cut}`, title: "Final standings" } : { value: r.id, label: `Standings: ${cut}`, title: cut };
-      }),
+    ...order.flatMap((r) => {
+      const own = r.segment === "proper" ? [{ value: `${ALONE}${r.id}`, label: `${r.name} standings`, title: `${r.name} standings` }] : [];
+      if (r.cutSize === null) return own;
+      const cut = `Top ${r.cutSize} after ${r.name}`;
+      return [...own, r.id === final?.id ? { value: r.id, label: `Final standings: ${cut}`, title: "Final standings" } : { value: r.id, label: `Standings: ${cut}`, title: cut }];
+    }),
   ];
 }
 
-/** A column of the wall's standings: a sub-activity (or the whole preliminary, PRELIMINARY), and its share in percent. */
-export type WallColumn = { id: string; name: string; weight: number };
+/**
+ * A segment the wall's standings count, and its share in percent: a column per judge on its panel (label: their first
+ * name, null when the activity keeps judges anonymous), then, with two segments, its average.
+ */
+export type WallGroup = { segment: Round["segment"]; name: string; weight: number; judges: { judge: Judge; label: string | null }[] };
 
 export type WallStandingsRow = {
   entry: Entry;
-  number: number;
   rank: number | null;
-  /** Each column's points toward the total, as shown (rounded on its own, half up), or null before its scores. */
-  cells: (number | null)[];
+  /** Per group: each judge's percentage, and the average the total counts, as shown (see segmentScores), or null before their scores. */
+  segments: { judges: (number | null)[]; average: number | null }[];
   /** Points off for deductions, as shown, and whether there are any (see StandingRow). */
   deducted: number;
   hasDeduction: boolean;
@@ -157,39 +162,50 @@ export type WallStandingsRow = {
   withdrawn: boolean;
 };
 
-export type WallStandings = { title: string; columns: WallColumn[]; rows: WallStandingsRow[]; deducting: boolean };
+export type WallStandings = { title: string; groups: WallGroup[]; rows: WallStandingsRow[]; deducting: boolean };
 
 /**
- * The standings the organizer put on a pageant's wall, as a summary table: each candidate's points toward the total
- * from the preliminary (one column, whatever sub-activities make it up) and from each pageant proper sub-activity the
- * cut counts, then the total, ranked as the desk ranks the cut (cutPlan). The preliminary's own standings have a column
- * per preliminary sub-activity. Once the cut is confirmed, those who didn't go through are `out`, below anyone who did
- * on the same total. Null when nothing (or nothing this pageant has) is chosen.
+ * The standings the organizer put on a pageant's wall, as a summary table: each candidate's score from each judge of the
+ * preliminary and of pageant proper (the sub-activities the cut counts, weighted as it weighs them), each segment's
+ * average, and the total, ranked as the desk ranks the cut (cutPlan). The preliminary's own standings, and a pageant
+ * proper sub-activity's, have their own judges alone; a sub-activity's ranks those it judges by it alone. Once a cut is
+ * confirmed, those who didn't go through are `out`, below anyone who did on the same total. Null when nothing (or
+ * nothing this pageant has) is chosen.
  */
 export function wallStandings(board: Board): WallStandings | null {
   const view = board.activity.kind === "pageant" ? board.activity.ledStandings : null;
   const choice = view ? standingsChoices(board.rounds).find((c) => c.value === view) : undefined;
   if (!choice) return null;
-  const column = (w: Weight): WallColumn => ({ id: w.round.id, name: w.round.name, weight: w.weight });
-
   if (choice.value === PRELIMINARY) {
     const first = programOrder(board.rounds).find((r) => r.segment === "preliminary")!;
     const { weights, rows } = standings(board, roundPool(board, first.id).entries, [PRELIMINARY]);
-    return table(choice.title, weights.map(column), rows, (r) => weights.map((w) => r.points.get(w.round.id) ?? null), null);
+    return table(board, choice.title, weights, rows, null);
   }
-
+  if (choice.value.startsWith(ALONE)) {
+    const id = choice.value.slice(ALONE.length);
+    const { weights, rows } = standings(board, roundPool(board, id).entries, [id]);
+    return table(board, choice.title, weights, rows, null);
+  }
   const round = board.rounds.find((r) => r.id === choice.value)!;
   const plan = cutPlan(board, round);
-  const prelim = plan.weights.filter((w) => w.round.segment === "preliminary");
-  const proper = plan.weights.filter((w) => w.round.segment !== "preliminary");
-  const prelimShare = Math.round(prelim.reduce((n, w) => n + w.weight, 0) * 100) / 100;
-  const columns = [...(prelim.length ? [{ id: PRELIMINARY, name: "Preliminary", weight: prelimShare }] : []), ...proper.map(column)];
-  const cells = (r: StandingRow) => [...(prelim.length ? [r.preliminary] : []), ...proper.map((w) => r.points.get(w.round.id) ?? null)];
-  return table(choice.title, columns, plan.rows, cells, round.cutEntryIds);
+  return table(board, choice.title, plan.weights, plan.rows, round.cutEntryIds);
 }
 
 /** The table's rows from ranked standings: `through`, a confirmed cut's (in any order), or null before it. */
-function table(title: string, columns: WallColumn[], ranked: StandingRow[], cells: (r: StandingRow) => (number | null)[], through: string[] | null): WallStandings {
+function table(board: Board, title: string, weights: Weight[], ranked: StandingRow[], through: string[] | null): WallStandings {
+  const labels = firstNames(board.judges);
+  const groups = (["preliminary", "proper"] as const).flatMap((segment): WallGroup[] => {
+    const counted = weights.filter((w) => w.round.segment === segment);
+    if (counted.length === 0) return [];
+    return [
+      {
+        segment,
+        name: segment === "preliminary" ? "Preliminary" : "Pageant proper",
+        weight: Math.round(counted.reduce((n, w) => n + w.weight, 0) * 100) / 100,
+        judges: judgesFor(board, { segment }).map((judge) => ({ judge, label: board.activity.ledAnonymous ? null : (labels.get(judge.id) ?? judge.name) })),
+      },
+    ];
+  });
   const passed = through ? new Set(through) : null;
   const out = (r: StandingRow) => (passed && !passed.has(r.entry.id) ? 1 : 0);
   const index = new Map(ranked.map((r, i) => [r.entry.id, i]));
@@ -197,13 +213,12 @@ function table(title: string, columns: WallColumn[], ranked: StandingRow[], cell
   const rows = [...ranked].sort((a, b) => (a.rank !== null && a.rank === b.rank ? out(a) - out(b) : 0) || index.get(a.entry.id)! - index.get(b.entry.id)!);
   return {
     title,
-    columns,
+    groups,
     deducting: rows.some((r) => r.hasDeduction),
     rows: rows.map((r) => ({
       entry: r.entry,
-      number: r.number,
       rank: r.rank,
-      cells: cells(r),
+      segments: segmentScores(board, r.entry.id, weights).map((s, i) => ({ judges: groups[i].judges.map((j) => s.judges.get(j.judge.id) ?? null), average: s.average })),
       deducted: r.deducted,
       hasDeduction: r.hasDeduction,
       total: r.total,

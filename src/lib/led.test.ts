@@ -198,12 +198,31 @@ describe("wallStandings", () => {
     rounds,
   });
 
-  it("offers the preliminary's standings and each cut's, the last as the final standings", () => {
+  it("offers the preliminary's standings, then each pageant proper sub-activity's and its cut's, the last as the final standings", () => {
     expect(standingsChoices([interview, costume, swim, qa])).toEqual([
       { value: PRELIMINARY, label: "Preliminary standings", title: "Preliminary standings" },
+      { value: "alone:swim", label: "Swimsuit standings", title: "Swimsuit standings" },
       { value: "swim", label: "Standings: Top 3 after Swimsuit", title: "Top 3 after Swimsuit" },
+      { value: "alone:qa", label: "Q&A standings", title: "Q&A standings" },
       { value: "qa", label: "Final standings: Top 2 after Q&A", title: "Final standings" },
     ]);
+  });
+
+  it("ranks a sub-activity's own standings by it alone, among the candidates it judges", () => {
+    const table = wallStandings(pageant("alone:swim"))!;
+    expect(table.title).toBe("Swimsuit standings");
+    expect(table.groups.map((g) => [g.name, g.weight, g.judges.length])).toEqual([["Pageant proper", 100, 2]]);
+    expect(table.rows.map((r) => [r.entry.id, r.rank, r.segments[0].average, r.total, r.out])).toEqual([
+      ["A", 1, 90, 90, false],
+      ["C", 1, 90, 90, false],
+      ["E", 3, 80, 80, false],
+      ["B", 4, 70, 70, false],
+      ["D", 5, 60, 60, false],
+    ]);
+    // After the swimsuit's cut, Q&A judges only those who went through.
+    const after = [interview, costume, { ...swim, cutEntryIds: ["A", "C", "E"] }, qa];
+    expect(wallStandings(pageant("alone:qa", after))!.rows.map((r) => r.entry.id)).toEqual(["A", "C", "E"]);
+    expect(wallStandings(pageant("alone:gone"))).toBeNull();
   });
 
   it("shows nothing for the candidate on air, for a cut the pageant doesn't have, or for an event", () => {
@@ -212,30 +231,44 @@ describe("wallStandings", () => {
     expect(wallStandings({ ...pageant("swim"), activity: activityFixture({ ledStandings: "swim" }) })).toBeNull();
   });
 
-  it("gives a cut the preliminary as one column, then each sub-activity it counts: each its points toward the total", () => {
+  it("gives a cut each segment's judges and their average, the preliminary's sub-activities weighted as one", () => {
     const table = wallStandings(pageant("swim"))!;
     expect(table.title).toBe("Top 3 after Swimsuit");
-    expect(table.columns).toEqual([
-      { id: PRELIMINARY, name: "Preliminary", weight: 30 },
-      { id: "swim", name: "Swimsuit", weight: 70 },
+    expect(table.groups.map((g) => [g.segment, g.name, g.weight, g.judges.map((j) => j.label)])).toEqual([
+      ["preliminary", "Preliminary", 30, ["j1", "j2"]],
+      ["proper", "Pageant proper", 70, ["j1", "j2"]],
     ]);
-    // C: 100% of the interview's 18 and 80% of the costume's 12, then 90% of 70. They add up to the total.
-    expect(table.rows.map((r) => [r.entry.id, r.rank, r.cells, r.total, r.out])).toEqual([
-      ["C", 1, [27.6, 63], 90.6, false],
-      ["A", 2, [25.8, 63], 88.8, false],
-      ["E", 3, [25.8, 56], 81.8, false],
-      ["B", 4, [24, 49], 73, false],
-      ["D", 5, [22.2, 42], 64.2, false],
+    // C: 60% of the interview's 100 and 40% of the costume's 80, then 90 in the swimsuit: 30% of 92 and 70% of 90.
+    const seg = (prelim: number, proper: number) => [
+      { judges: [prelim, prelim], average: prelim },
+      { judges: [proper, proper], average: proper },
+    ];
+    expect(table.rows.map((r) => [r.entry.id, r.rank, r.segments, r.total, r.out])).toEqual([
+      ["C", 1, seg(92, 90), 90.6, false],
+      ["A", 2, seg(86, 90), 88.8, false],
+      ["E", 3, seg(86, 80), 81.8, false],
+      ["B", 4, seg(80, 70), 73, false],
+      ["D", 5, seg(74, 60), 64.2, false],
     ]);
   });
 
-  it("gives the preliminary's own standings a column per preliminary sub-activity", () => {
+  it("shows each judge's own score, and their average", () => {
+    const split = scores.map((s) => (s.roundId === "swim" && s.entryId === "A" && s.judgeId === "j2" ? { ...s, value: 8 } : s));
+    const a = wallStandings(pageant("swim", undefined, split))!.rows.find((r) => r.entry.id === "A")!;
+    expect(a.segments[1]).toEqual({ judges: [90, 80], average: 85 });
+    expect(a.total).toBe(85.3);
+  });
+
+  it("keeps judges' names off the wall when they're anonymous", () => {
+    const board = pageant("swim");
+    const table = wallStandings({ ...board, activity: { ...board.activity, ledAnonymous: true } })!;
+    expect(table.groups.flatMap((g) => g.judges.map((j) => j.label))).toEqual([null, null, null, null]);
+  });
+
+  it("gives the preliminary's own standings its judges alone", () => {
     const table = wallStandings(pageant(PRELIMINARY))!;
-    expect(table.columns.map((c) => [c.name, c.weight])).toEqual([
-      ["Interview", 60],
-      ["Costume", 40],
-    ]);
-    expect(table.rows[0]).toMatchObject({ number: 3, cells: [60, 32], total: 92 });
+    expect(table.groups.map((g) => [g.name, g.weight, g.judges.length])).toEqual([["Preliminary", 100, 2]]);
+    expect(table.rows[0]).toMatchObject({ entry: { id: "C" }, segments: [{ judges: [92, 92], average: 92 }], total: 92 });
   });
 
   it("grays out who didn't go through once the cut is confirmed, below anyone through on the same total", () => {
@@ -264,7 +297,14 @@ describe("wallStandings", () => {
     const board = pageant("swim", undefined, scores.filter((s) => !(s.roundId === "swim" && s.entryId === "B")));
     const withdrawn = { ...board, entries: board.entries.map((e) => (e.id === "D" ? { ...e, withdrawnAt: "2026-12-13T00:00:00Z" } : e)) };
     const rows = wallStandings(withdrawn)!.rows;
-    expect(rows.find((r) => r.entry.id === "B")).toMatchObject({ cells: [24, null], total: null, rank: null });
+    expect(rows.find((r) => r.entry.id === "B")).toMatchObject({
+      segments: [
+        { judges: [80, 80], average: 80 },
+        { judges: [null, null], average: null },
+      ],
+      total: null,
+      rank: null,
+    });
     expect(rows.at(-1)).toMatchObject({ entry: { id: "D" }, withdrawn: true, total: null });
   });
 });
