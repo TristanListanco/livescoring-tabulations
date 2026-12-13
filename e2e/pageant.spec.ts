@@ -566,9 +566,16 @@ test.describe.serial("a pageant", () => {
       await expect(ownRows.nth(0)).toContainText("Ayla", REALTIME);
       await expect(ownRows.nth(1).getByRole("cell")).toHaveText(["2", "70.00", "70.00", "70.00", "70.00"]);
       await expect(own.locator("[data-out]")).toHaveCount(0);
+      // A preliminary part's own, likewise: the interview's advocacy, Dina's alone.
+      await ledTab.getByLabel("On the wall", { exact: true }).selectOption({ label: "Interview · Advocacy standings" });
+      const advocacy = wall.getByRole("table", { name: "Interview · Advocacy standings" });
+      const advocacyRows = advocacy.locator('[role="row"]:has([role="rowheader"])');
+      await expect(advocacyRows.nth(0)).toContainText("Ayla", REALTIME);
+      await expect(advocacyRows.nth(1).getByRole("cell")).toHaveText(["2", "80.00", "80.00"]);
+      await expect(advocacy.getByRole("columnheader", { name: "Dina", exact: true })).toBeVisible();
       // Back to the candidate on air.
       await ledTab.getByLabel("On the wall", { exact: true }).selectOption({ label: "The candidate on air" });
-      await expect(own).toHaveCount(0, REALTIME);
+      await expect(advocacy).toHaveCount(0, REALTIME);
       await ledTab.close();
       await wall.close();
     }
