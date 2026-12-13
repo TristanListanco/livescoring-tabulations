@@ -1,5 +1,21 @@
 import { firstNames } from "./names";
-import { cutPlan, finalCutRound, judgesFor, judgingOrder, programOrder, roundPool, segmentScores, showingBoard, standings, type StandingRow, type Weight } from "./pageant";
+import {
+  aloneWeights,
+  cutPlan,
+  finalCutRound,
+  judgesFor,
+  judgingOrder,
+  partsOf,
+  programOrder,
+  roundLabel,
+  roundPool,
+  segmentScores,
+  showingBoard,
+  standings,
+  standingsBy,
+  type StandingRow,
+  type Weight,
+} from "./pageant";
 import { combinedBoard, partsContainer } from "./event-parts";
 import { eventDeductions, isWithdrawn, rankEntries, type DisplayRules } from "./scoring";
 import { PRELIMINARY, type Activity, type AwardStanding, type Board, type Entry, type Judge, type Round } from "./types";
@@ -119,13 +135,13 @@ export function sampleRound(rounds: Round[]): Round | null {
 
 // A pageant's standings ------------------------------------------------------------
 
-/** A pageant proper sub-activity's own standings, as Activity.ledStandings keeps them: this, then its id. */
+/** A sub-activity's (or a part's) own standings, as Activity.ledStandings keeps them: this, then its id. */
 const ALONE = "alone:";
 
 /**
  * The standings a pageant's wall can show in place of the candidate on air (Activity.ledStandings): the preliminary's,
- * then in program order each pageant proper sub-activity's own and its cut's. `value` is what's kept; `label` names it
- * in the LED tab's list; `title` heads it on the wall.
+ * then in program order each sub-activity's own, each of its parts', and its cut's. `value` is what's kept; `label`
+ * names it in the LED tab's list; `title` heads it on the wall.
  */
 export function standingsChoices(rounds: Round[]): { value: string; label: string; title: string }[] {
   const order = programOrder(rounds);
@@ -133,7 +149,7 @@ export function standingsChoices(rounds: Round[]): { value: string; label: strin
   return [
     ...(order.some((r) => r.segment === "preliminary") ? [{ value: PRELIMINARY, label: "Preliminary standings", title: "Preliminary standings" }] : []),
     ...order.flatMap((r) => {
-      const own = r.segment === "proper" ? [{ value: `${ALONE}${r.id}`, label: `${r.name} standings`, title: `${r.name} standings` }] : [];
+      const own = [r, ...partsOf(rounds, r.id)].map((s) => ({ value: `${ALONE}${s.id}`, label: `${roundLabel(rounds, s)} standings`, title: `${roundLabel(rounds, s)} standings` }));
       if (r.cutSize === null) return own;
       const cut = `Top ${r.cutSize} after ${r.name}`;
       return [...own, r.id === final?.id ? { value: r.id, label: `Final standings: ${cut}`, title: "Final standings" } : { value: r.id, label: `Standings: ${cut}`, title: cut }];
@@ -167,8 +183,9 @@ export type WallStandings = { title: string; groups: WallGroup[]; rows: WallStan
 /**
  * The standings the organizer put on a pageant's wall, as a summary table: each candidate's score from each judge of the
  * preliminary and of pageant proper (the sub-activities the cut counts, weighted as it weighs them), each segment's
- * average, and the total, ranked as the desk ranks the cut (cutPlan). The preliminary's own standings, and a pageant
- * proper sub-activity's, have their own judges alone; a sub-activity's ranks those it judges by it alone. Once a cut is
+ * average, and the total, ranked as the desk ranks the cut (cutPlan). The preliminary's own standings, and a
+ * sub-activity's or a part's, have their own judges alone; a sub-activity's (or part's) ranks those it judges by it
+ * alone, with no deductions (they come off the preliminary as a whole). Once a cut is
  * confirmed, those who didn't go through are `out`, below anyone who did on the same total. Null when nothing (or
  * nothing this pageant has) is chosen.
  */
@@ -183,7 +200,7 @@ export function wallStandings(board: Board): WallStandings | null {
   }
   if (choice.value.startsWith(ALONE)) {
     const id = choice.value.slice(ALONE.length);
-    const { weights, rows } = standings(board, roundPool(board, id).entries, [id]);
+    const { weights, rows } = standingsBy(board, roundPool(board, id).entries, aloneWeights(board.rounds.find((r) => r.id === id)!));
     return table(board, choice.title, weights, rows, null);
   }
   const round = board.rounds.find((r) => r.id === choice.value)!;

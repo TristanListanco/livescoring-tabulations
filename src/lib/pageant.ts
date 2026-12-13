@@ -615,6 +615,9 @@ export function deductionsOpen(board: Board): boolean {
   return board.activity.violations !== null && segmentPhase(board.activity, "proper") === "setup";
 }
 
+/** A sub-activity, or one part, counted alone: all of the 100 (its parts weighed as it weighs them). */
+export const aloneWeights = (round: Round): Weight[] => shared([round], fraction(BigInt(100)));
+
 /** A sub-activity's parts as weights adding up to 100, for its own standings sheet. */
 export function partWeights(rounds: Round[], round: Round): Weight[] {
   return shared(partsOf(rounds, round.id), fraction(BigInt(100)));

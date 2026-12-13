@@ -198,9 +198,11 @@ describe("wallStandings", () => {
     rounds,
   });
 
-  it("offers the preliminary's standings, then each pageant proper sub-activity's and its cut's, the last as the final standings", () => {
+  it("offers the preliminary's standings, then each sub-activity's and its cut's, the last as the final standings", () => {
     expect(standingsChoices([interview, costume, swim, qa])).toEqual([
       { value: PRELIMINARY, label: "Preliminary standings", title: "Preliminary standings" },
+      { value: "alone:interview", label: "Interview standings", title: "Interview standings" },
+      { value: "alone:costume", label: "Costume standings", title: "Costume standings" },
       { value: "alone:swim", label: "Swimsuit standings", title: "Swimsuit standings" },
       { value: "swim", label: "Standings: Top 3 after Swimsuit", title: "Top 3 after Swimsuit" },
       { value: "alone:qa", label: "Q&A standings", title: "Q&A standings" },
@@ -223,6 +225,38 @@ describe("wallStandings", () => {
     const after = [interview, costume, { ...swim, cutEntryIds: ["A", "C", "E"] }, qa];
     expect(wallStandings(pageant("alone:qa", after))!.rows.map((r) => r.entry.id)).toEqual(["A", "C", "E"]);
     expect(wallStandings(pageant("alone:gone"))).toBeNull();
+  });
+
+  it("ranks a preliminary sub-activity's own standings, and each of a sub-activity's parts', by it alone", () => {
+    const own = wallStandings(pageant("alone:interview"))!;
+    expect(own.groups.map((g) => [g.name, g.weight, g.judges.length])).toEqual([["Preliminary", 100, 2]]);
+    expect(own.rows.map((r) => [r.entry.id, r.rank, r.total])).toEqual([
+      ["C", 1, 100],
+      ["A", 2, 90],
+      ["E", 2, 90],
+      ["B", 4, 80],
+      ["D", 5, 70],
+    ]);
+    // An interview in two parts of equal weight: A 90 and 60, B 80 and 100.
+    const talk = roundFixture({ id: "talk", name: "Interview", segment: "preliminary", position: 0 });
+    const qs = roundFixture({ id: "qs", name: "Questions", segment: "preliminary", parentId: "talk", position: 0, weight: 50 });
+    const adv = roundFixture({ id: "adv", name: "Advocacy", segment: "preliminary", parentId: "talk", position: 1, weight: 50 });
+    const parts = [talk, qs, adv, swim];
+    expect(standingsChoices(parts).slice(1, 4).map((c) => [c.value, c.label])).toEqual([
+      ["alone:talk", "Interview standings"],
+      ["alone:qs", "Interview · Questions standings"],
+      ["alone:adv", "Interview · Advocacy standings"],
+    ]);
+    const given = [...both("qs", { A: 9, B: 8 }), ...both("adv", { A: 6, B: 10 })];
+    const top = (view: string) => wallStandings(pageant(view, parts, given))!.rows.slice(0, 2).map((r) => [r.entry.id, r.total]);
+    expect(top("alone:adv")).toEqual([
+      ["B", 100],
+      ["A", 60],
+    ]);
+    expect(top("alone:talk")).toEqual([
+      ["B", 90],
+      ["A", 75],
+    ]);
   });
 
   it("shows nothing for the candidate on air, for a cut the pageant doesn't have, or for an event", () => {
