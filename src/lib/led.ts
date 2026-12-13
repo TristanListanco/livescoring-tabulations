@@ -1,8 +1,8 @@
 import { firstNames } from "./names";
-import { judgingOrder, showingBoard } from "./pageant";
+import { cutPlan, finalCutRound, judgingOrder, programOrder, roundPool, showingBoard, standings, type StandingRow, type Weight } from "./pageant";
 import { combinedBoard, partsContainer } from "./event-parts";
-import { eventDeductions, rankEntries, type DisplayRules } from "./scoring";
-import type { Activity, AwardStanding, Board, Entry, Judge, Round } from "./types";
+import { eventDeductions, isWithdrawn, rankEntries, type DisplayRules } from "./scoring";
+import { PRELIMINARY, type Activity, type AwardStanding, type Board, type Entry, type Judge, type Round } from "./types";
 
 /** The green screen overlay is drawn on a fixed 1920×1080 stage and scaled to fit the screen. */
 export const STAGE_W = 1920;
@@ -115,4 +115,100 @@ export function wallText(text: string, rules: DisplayRules): string {
 export function sampleRound(rounds: Round[]): Round | null {
   const live = judgingOrder(rounds).filter((r) => r.liveScoring);
   return live.find((r) => r.segment === "proper") ?? live[0] ?? null;
+}
+
+// A pageant's standings ------------------------------------------------------------
+
+/**
+ * The standings a pageant's wall can show in place of the candidate on air (Activity.ledStandings): the preliminary's,
+ * then each cut's, in program order. `value` is what's kept; `label` names it in the LED tab's list; `title` heads it on
+ * the wall.
+ */
+export function standingsChoices(rounds: Round[]): { value: string; label: string; title: string }[] {
+  const order = programOrder(rounds);
+  const final = finalCutRound(rounds);
+  return [
+    ...(order.some((r) => r.segment === "preliminary") ? [{ value: PRELIMINARY, label: "Preliminary standings", title: "Preliminary standings" }] : []),
+    ...order
+      .filter((r) => r.cutSize !== null)
+      .map((r) => {
+        const cut = `Top ${r.cutSize} after ${r.name}`;
+        return r.id === final?.id ? { value: r.id, label: `Final standings: ${cut}`, title: "Final standings" } : { value: r.id, label: `Standings: ${cut}`, title: cut };
+      }),
+  ];
+}
+
+/** A column of the wall's standings: a sub-activity (or the whole preliminary, PRELIMINARY), and its share in percent. */
+export type WallColumn = { id: string; name: string; weight: number };
+
+export type WallStandingsRow = {
+  entry: Entry;
+  number: number;
+  rank: number | null;
+  /** Each column's points toward the total, as shown (rounded on its own, half up), or null before its scores. */
+  cells: (number | null)[];
+  /** Points off for deductions, as shown, and whether there are any (see StandingRow). */
+  deducted: number;
+  hasDeduction: boolean;
+  /** Out of 100, or null before every score (or withdrawn). */
+  total: number | null;
+  /** The cut is confirmed and they didn't go through. */
+  out: boolean;
+  withdrawn: boolean;
+};
+
+export type WallStandings = { title: string; columns: WallColumn[]; rows: WallStandingsRow[]; deducting: boolean };
+
+/**
+ * The standings the organizer put on a pageant's wall, as a summary table: each candidate's points toward the total
+ * from the preliminary (one column, whatever sub-activities make it up) and from each pageant proper sub-activity the
+ * cut counts, then the total, ranked as the desk ranks the cut (cutPlan). The preliminary's own standings have a column
+ * per preliminary sub-activity. Once the cut is confirmed, those who didn't go through are `out`, below anyone who did
+ * on the same total. Null when nothing (or nothing this pageant has) is chosen.
+ */
+export function wallStandings(board: Board): WallStandings | null {
+  const view = board.activity.kind === "pageant" ? board.activity.ledStandings : null;
+  const choice = view ? standingsChoices(board.rounds).find((c) => c.value === view) : undefined;
+  if (!choice) return null;
+  const column = (w: Weight): WallColumn => ({ id: w.round.id, name: w.round.name, weight: w.weight });
+
+  if (choice.value === PRELIMINARY) {
+    const first = programOrder(board.rounds).find((r) => r.segment === "preliminary")!;
+    const { weights, rows } = standings(board, roundPool(board, first.id).entries, [PRELIMINARY]);
+    return table(choice.title, weights.map(column), rows, (r) => weights.map((w) => r.points.get(w.round.id) ?? null), null);
+  }
+
+  const round = board.rounds.find((r) => r.id === choice.value)!;
+  const plan = cutPlan(board, round);
+  const prelim = plan.weights.filter((w) => w.round.segment === "preliminary");
+  const proper = plan.weights.filter((w) => w.round.segment !== "preliminary");
+  const prelimShare = Math.round(prelim.reduce((n, w) => n + w.weight, 0) * 100) / 100;
+  const columns = [...(prelim.length ? [{ id: PRELIMINARY, name: "Preliminary", weight: prelimShare }] : []), ...proper.map(column)];
+  const cells = (r: StandingRow) => [...(prelim.length ? [r.preliminary] : []), ...proper.map((w) => r.points.get(w.round.id) ?? null)];
+  return table(choice.title, columns, plan.rows, cells, round.cutEntryIds);
+}
+
+/** The table's rows from ranked standings: `through`, a confirmed cut's (in any order), or null before it. */
+function table(title: string, columns: WallColumn[], ranked: StandingRow[], cells: (r: StandingRow) => (number | null)[], through: string[] | null): WallStandings {
+  const passed = through ? new Set(through) : null;
+  const out = (r: StandingRow) => (passed && !passed.has(r.entry.id) ? 1 : 0);
+  const index = new Map(ranked.map((r, i) => [r.entry.id, i]));
+  // Ranked rows on the same total stand together: within them, whoever went through first. Otherwise as ranked.
+  const rows = [...ranked].sort((a, b) => (a.rank !== null && a.rank === b.rank ? out(a) - out(b) : 0) || index.get(a.entry.id)! - index.get(b.entry.id)!);
+  return {
+    title,
+    columns,
+    deducting: rows.some((r) => r.hasDeduction),
+    rows: rows.map((r) => ({
+      entry: r.entry,
+      number: r.number,
+      rank: r.rank,
+      cells: cells(r),
+      deducted: r.deducted,
+      hasDeduction: r.hasDeduction,
+      total: r.total,
+      out: out(r) === 1,
+      withdrawn: isWithdrawn(r.entry),
+    })),
+  };
 }

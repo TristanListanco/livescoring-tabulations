@@ -22,6 +22,7 @@ export function activityFixture(overrides: Partial<Activity> = {}): Activity {
     specialAwards: [],
     deductionTypes: null,
     ledAwardId: null,
+    ledStandings: null,
     ownerId: null,
     scoringMode: "simple",
     criteria: [],

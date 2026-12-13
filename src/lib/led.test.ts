@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ledScene, sampleRound, wallAverageRules, wallBoard, wallText } from "./led";
+import { ledScene, sampleRound, standingsChoices, wallAverageRules, wallBoard, wallStandings, wallText } from "./led";
 import { averageText, scoreText } from "./scoring";
 import { activityFixture, roundFixture } from "./test-fixtures";
-import type { Board } from "./types";
+import { PRELIMINARY, type Board, type Round, type Score } from "./types";
 
 function board(options: { hold: boolean; onAir: string | null; scores: [string, string, number][]; anonymous?: boolean }): Board {
   return {
@@ -174,5 +174,97 @@ describe("the wall's average", () => {
     expect(averageText(9.256, wallAverageRules(activity))).toBe("9.3");
     expect(averageText(9.256, wallAverageRules({ ...activity, ledAverageDecimals: 2 }))).toBe("9.26");
     expect(averageText(9.256, wallAverageRules({ ...activity, ledAverageDecimals: 0 }))).toBe("9");
+  });
+});
+
+describe("wallStandings", () => {
+  // The preliminary (interview 60, costume 40) counts for 30% of the swimsuit cut, the swimsuit for 70%.
+  const interview = roundFixture({ id: "interview", name: "Interview", segment: "preliminary", position: 0, weight: 60 });
+  const costume = roundFixture({ id: "costume", name: "Costume", segment: "preliminary", position: 1, weight: 40 });
+  const swim = roundFixture({ id: "swim", name: "Swimsuit", segment: "proper", position: 2, weight: 50, cutSize: 3, cutBasis: [PRELIMINARY, "swim"] });
+  const qa = roundFixture({ id: "qa", name: "Q&A", segment: "proper", position: 3, weight: 50, cutSize: 2, cutBasis: ["qa"] });
+  const both = (roundId: string, scores: Record<string, number>): Score[] =>
+    Object.entries(scores).flatMap(([entryId, value]) => ["j1", "j2"].map((judgeId) => ({ entryId, judgeId, value, roundId })));
+  const scores = [
+    ...both("interview", { A: 9, B: 8, C: 10, D: 7, E: 9 }),
+    ...both("costume", { A: 8, B: 8, C: 8, D: 8, E: 8 }),
+    ...both("swim", { A: 9, B: 7, C: 9, D: 6, E: 8 }),
+  ];
+  const pageant = (ledStandings: string | null, rounds: Round[] = [interview, costume, swim, qa], given: Score[] = scores): Board => ({
+    activity: activityFixture({ kind: "pageant", preliminaryWeight: 30, ledStandings }),
+    judges: ["j1", "j2"].map((id, position) => ({ id, name: id, photoUrl: null, position, firstName: null, lastName: null, isChair: false, panel: "all" as const })),
+    entries: ["A", "B", "C", "D", "E"].map((id, position) => ({ id, name: id, photoUrl: null, position })),
+    scores: given,
+    rounds,
+  });
+
+  it("offers the preliminary's standings and each cut's, the last as the final standings", () => {
+    expect(standingsChoices([interview, costume, swim, qa])).toEqual([
+      { value: PRELIMINARY, label: "Preliminary standings", title: "Preliminary standings" },
+      { value: "swim", label: "Standings: Top 3 after Swimsuit", title: "Top 3 after Swimsuit" },
+      { value: "qa", label: "Final standings: Top 2 after Q&A", title: "Final standings" },
+    ]);
+  });
+
+  it("shows nothing for the candidate on air, for a cut the pageant doesn't have, or for an event", () => {
+    expect(wallStandings(pageant(null))).toBeNull();
+    expect(wallStandings(pageant("gone"))).toBeNull();
+    expect(wallStandings({ ...pageant("swim"), activity: activityFixture({ ledStandings: "swim" }) })).toBeNull();
+  });
+
+  it("gives a cut the preliminary as one column, then each sub-activity it counts: each its points toward the total", () => {
+    const table = wallStandings(pageant("swim"))!;
+    expect(table.title).toBe("Top 3 after Swimsuit");
+    expect(table.columns).toEqual([
+      { id: PRELIMINARY, name: "Preliminary", weight: 30 },
+      { id: "swim", name: "Swimsuit", weight: 70 },
+    ]);
+    // C: 100% of the interview's 18 and 80% of the costume's 12, then 90% of 70. They add up to the total.
+    expect(table.rows.map((r) => [r.entry.id, r.rank, r.cells, r.total, r.out])).toEqual([
+      ["C", 1, [27.6, 63], 90.6, false],
+      ["A", 2, [25.8, 63], 88.8, false],
+      ["E", 3, [25.8, 56], 81.8, false],
+      ["B", 4, [24, 49], 73, false],
+      ["D", 5, [22.2, 42], 64.2, false],
+    ]);
+  });
+
+  it("gives the preliminary's own standings a column per preliminary sub-activity", () => {
+    const table = wallStandings(pageant(PRELIMINARY))!;
+    expect(table.columns.map((c) => [c.name, c.weight])).toEqual([
+      ["Interview", 60],
+      ["Costume", 40],
+    ]);
+    expect(table.rows[0]).toMatchObject({ number: 3, cells: [60, 32], total: 92 });
+  });
+
+  it("grays out who didn't go through once the cut is confirmed, below anyone through on the same total", () => {
+    const only = roundFixture({ id: "only", name: "Gown", segment: "proper", cutSize: 2, cutBasis: ["only"] });
+    const tied = both("only", { A: 9, B: 9, C: 9, D: 5, E: 4 });
+    const live = wallStandings(pageant("only", [interview, only, qa], tied))!;
+    expect(live.rows.map((r) => [r.entry.id, r.rank, r.out])).toEqual([
+      ["A", 1, false],
+      ["B", 1, false],
+      ["C", 1, false],
+      ["D", 4, false],
+      ["E", 5, false],
+    ]);
+    // The chair sent C and A through; the public board has them in no particular order.
+    const confirmed = wallStandings(pageant("only", [interview, { ...only, cutEntryIds: ["A", "C"] }, qa], tied))!;
+    expect(confirmed.rows.map((r) => [r.entry.id, r.rank, r.out])).toEqual([
+      ["A", 1, false],
+      ["C", 1, false],
+      ["B", 1, true],
+      ["D", 4, true],
+      ["E", 5, true],
+    ]);
+  });
+
+  it("leaves a column empty until its scores are in, and a withdrawn candidate without a total", () => {
+    const board = pageant("swim", undefined, scores.filter((s) => !(s.roundId === "swim" && s.entryId === "B")));
+    const withdrawn = { ...board, entries: board.entries.map((e) => (e.id === "D" ? { ...e, withdrawnAt: "2026-12-13T00:00:00Z" } : e)) };
+    const rows = wallStandings(withdrawn)!.rows;
+    expect(rows.find((r) => r.entry.id === "B")).toMatchObject({ cells: [24, null], total: null, rank: null });
+    expect(rows.at(-1)).toMatchObject({ entry: { id: "D" }, withdrawn: true, total: null });
   });
 });

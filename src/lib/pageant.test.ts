@@ -26,6 +26,7 @@ import {
   preliminaryComplete,
   preliminaryEndGap,
   programOrder,
+  publicRounds,
   roundLabel,
   roundPool,
   roundAtOwnPace,
@@ -706,5 +707,32 @@ describe("a sub-activity judged candidate by candidate", () => {
     // deliberation is still offered, not lost behind the part on screen.
     const costumeOn = byPart(mixed);
     expect(nextUp(board(all, { currentRoundId: "dress" }, costumeOn), costumeOn[2])).toMatchObject({ kind: "deliberate", round: { id: "perf" } });
+  });
+});
+
+describe("the preliminary as one column", () => {
+  it("adds its sub-activities' shares exactly, rounding once", () => {
+    // Three preliminary sub-activities of 10 each: 83.35% of each is 8.335, shown as 8.34, but the three come to 25.005,
+    // which rounds to 25.01, not the 25.02 the shown ones add up to.
+    const parts = ["p1", "p2", "p3"].map((id, position) => roundFixture({ id, segment: "preliminary", position, weight: 1, decimals: 3 }));
+    const top = roundFixture({ id: "top", segment: "proper", position: 3, weight: 1, cutSize: 1, cutBasis: [PRELIMINARY, "top"] });
+    const board = pageant([...parts, top], [...parts.flatMap((p) => both(p.id, { A: 8.335 })), ...both("top", { A: 10 })]);
+    const a = standings(board, [board.entries[0]], top.cutBasis).rows[0];
+    expect(parts.map((p) => a.points.get(p.id))).toEqual([8.34, 8.34, 8.34]);
+    expect(a.preliminary).toBe(25.01);
+    // Pageant proper's 70 comes on top: 95.005 in all.
+    expect(a.total).toBe(95.01);
+    // A cut that doesn't count the preliminary has no such column.
+    expect(standings(board, [board.entries[0]], ["top"]).rows[0].preliminary).toBeNull();
+  });
+});
+
+describe("a pageant's cuts on the audience's screens", () => {
+  const final = { ...qa, cutEntryIds: ["B", "A"] };
+  it("keep the final cut's placements off until a sub-activity follows it, or its standings are on the LED wall", () => {
+    expect(publicRounds([interview, swim, final]).find((r) => r.id === "qa")!.cutEntryIds).toBeNull();
+    // On the wall: who placed, not in what order.
+    expect(publicRounds([interview, swim, final], "qa").find((r) => r.id === "qa")!.cutEntryIds).toEqual(["A", "B"]);
+    expect(publicRounds([interview, swim, final], "swim").find((r) => r.id === "qa")!.cutEntryIds).toBeNull();
   });
 });

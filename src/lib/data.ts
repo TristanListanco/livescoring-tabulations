@@ -37,6 +37,8 @@ export type ActivityRow = {
   led_average_decimals?: number | null;
   special_awards?: unknown;
   led_award_id?: string | null;
+  /** Migration 054. */
+  led_standings?: string | null;
   /** Migration 053. */
   deduction_types?: unknown;
   owner_id?: string | null;
@@ -205,6 +207,7 @@ export function toActivity(row: ActivityRow): Activity {
     specialAwards: parseAwards(row.special_awards),
     deductionTypes: row.kind === "event" ? toDeductionTypes(row.deduction_types) : null,
     ledAwardId: row.led_award_id ?? null,
+    ledStandings: row.kind === "pageant" ? (row.led_standings ?? null) : null,
     ownerId: row.owner_id ?? null,
     // Pageants always score live; databases without migration 021 do too.
     liveScoring: row.kind === "pageant" ? true : (row.live_scoring ?? true),
@@ -577,7 +580,7 @@ type BoardRows = {
   tieBreaks: { data: unknown; error: { message: string } | null };
   /** Missing in boards read elsewhere (and before migration 040): no sub-activity is signed off then. */
   signoffs?: { data: unknown; error: unknown };
-  /** An event's deductions; missing in boards read elsewhere. */
+  /** The activity's deductions; missing in boards read elsewhere. */
   deductions?: { data: unknown; error: { message: string } | null };
 };
 
@@ -589,8 +592,11 @@ function toBoard(activity: Activity, rows: BoardRows): Board {
   fail(rows.judges.error);
   fail(rows.entries.error);
   fail(rows.scores.error);
-  // Counted in an event's results: a read that failed fails the board rather than ranking it without them.
-  if (activity.deductionTypes !== null && rows.deductions) fail(rows.deductions.error);
+  // Counted in an event's results, and a pageant's standings (the LED wall shows them): a read that failed fails the
+  // board rather than ranking it without them.
+  const pageantDeducts = activity.kind === "pageant" && activity.violations !== null;
+  const deductions = (activity.deductionTypes !== null || pageantDeducts) && rows.deductions ? rows.deductions : null;
+  if (deductions) fail(deductions.error);
   const pageant = activity.kind === "pageant";
   if (pageant && rows.rounds) fail(rows.rounds.error);
   return {
@@ -603,7 +609,8 @@ function toBoard(activity: Activity, rows: BoardRows): Board {
       activity.kind === "event" && !activity.liveScoring && !rows.tieBreaks.error
         ? (rows.tieBreaks.data as TieBreakRow[]).map((r) => ({ tieKey: r.tie_key, entryIds: r.entry_ids, reason: r.reason, judgeId: r.judge_id, createdAt: r.created_at }))
         : [],
-    ...(activity.deductionTypes !== null && rows.deductions ? { deductions: (rows.deductions.data as DeductionRow[]).map(toDeduction) } : {}),
+    // A pageant's with their points alone: what they were for is the organizer's (getAdminBoard reads them whole).
+    ...(deductions ? { deductions: (deductions.data as DeductionRow[]).map((r) => (pageantDeducts ? { ...toDeduction(r), reason: "" } : toDeduction(r))) } : {}),
   };
 }
 
@@ -629,8 +636,8 @@ function boardRows(activityId: string) {
     db().from("tie_breaks").select("tie_key, entry_ids, reason, judge_id, created_at").eq("activity_id", activityId),
     // A pageant's sub-activities signed off after their deliberation (migration 040).
     db().from("round_signoffs").select("round_id, signed_at").eq("activity_id", activityId),
-    // An event's deductions, which its results count ("*": per_judge comes with migration 053). A pageant's are the
-    // organizer's alone (see getAdminBoard).
+    // Its deductions, which an event's results and a pageant's standings count ("*": per_judge comes with migration
+    // 053). A pageant's reasons are the organizer's alone (see toBoard and getAdminBoard).
     db().from("deductions").select("*").eq("activity_id", activityId).order("created_at"),
   ]).then(([judges, entries, scores, rounds, tieBreaks, signoffs, deductions]) => ({ judges, entries, scores, rounds, tieBreaks, signoffs, deductions }));
 }
@@ -660,8 +667,9 @@ export const getBoard = cache(async (id: string): Promise<Board | null> => {
 });
 
 /**
- * A board for the organizer: with a pageant's deductions, which only the desk, the results PDFs and the organizer's
- * actions see. Judges' screens and the public pages use getBoard and getLiveBoard, without them.
+ * A board for the organizer: with a pageant's deductions and their reasons, which only the desk, the results PDFs and
+ * the organizer's actions see. Judges' screens and the public pages use getBoard and getLiveBoard, with their points
+ * alone.
  */
 export const getAdminBoard = cache(async (id: string): Promise<Board | null> => {
   // The deductions are read alongside the board, not after it (an event's come with every board; before migration
@@ -941,7 +949,7 @@ async function loadPublicBoard(publicId: string): Promise<Board | null> {
   // Scores are held back on the server, so they never reach the audience's screens before they're released: only
   // which judge has scored which entry does. A pageant holds back each sub-activity (or part) that deliberates, until
   // it's signed off (see roundReleased).
-  if (board.activity.kind === "pageant") return { ...withheldRounds(board), activity, judges, organizer, rounds: publicRounds(board.rounds) };
+  if (board.activity.kind === "pageant") return { ...withheldRounds(board), activity, judges, organizer, rounds: publicRounds(board.rounds, board.activity.ledStandings) };
   // Its special awards, once the results are out: their standings alone, never the points behind them (see awards.ts).
   if (resultsReleased(board.activity)) {
     const awards = board.activity.kind === "event" && board.activity.specialAwards.length ? awardStandings(await withBreakdowns(board)) : undefined;
