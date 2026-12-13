@@ -112,4 +112,24 @@ test.describe.serial("special awards", () => {
     await expect(wall.getByText("Best in Content", { exact: true })).toHaveCount(0, REALTIME);
     await wall.close();
   });
+
+  test("on a phone, a long entry name stays inside its award's card, on the desk and the live results", async ({ page }) => {
+    test.skip(missing050, "This database doesn't have migration 050 yet.");
+    const long = "Dalisay ng Mindanao Performing Arts Ensemble of the Southern Philippines";
+    await rest(`entries?id=eq.${entry.dalisay}`, { name: long }, "PATCH");
+    // Ended, the desk shows the awards in its wide card (on the live desk they're in its narrow column).
+    await rest(`activities?id=eq.${activity.id}`, { session_state: "ended" }, "PATCH");
+    await page.setViewportSize({ width: 375, height: 800 });
+    await signInAsSuperAdmin(page);
+    const fits = async (path: string) => {
+      await page.goto(path);
+      const card = page.getByRole("region", { name: "Special awards" });
+      await expect(card.getByText(long)).toBeAttached(REALTIME);
+      expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      // Nor does the page scroll sideways.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    };
+    await fits(`/admin/${activity.id}?tab=session`);
+    await fits(`/live/${activity.publicId}`);
+  });
 });

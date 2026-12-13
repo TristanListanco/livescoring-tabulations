@@ -416,20 +416,29 @@ function DeductionsDialog({ board, onClose }: { board: Board; onClose: () => voi
  * with its reason typed here. They can be added and taken back until pageant proper starts; after that they're
  * listed, final. Only the organizer sees them; the results PDFs list them with their reasons. In a dialog from the
  * program, or `inline` on the desk in the break after the preliminary, when they're tallied.
+ * An event's: one of the deductions it was created with, off an entry's score, with its points typed here, until
+ * judging ends.
  */
 export function Deductions({ board, titleId, inline = false }: { board: Board; titleId?: string; inline?: boolean }) {
   const { activity } = board;
   const id = useId();
   // Inline, the break's step heads it ("Record deductions"), so it has no title of its own.
   const Given = inline ? "h4" : "h3";
-  const violations = activity.violations ?? [];
+  const event = activity.kind === "event";
+  const types = activity.deductionTypes ?? [];
+  const kindOf = (perJudge: boolean | undefined) => (perJudge ? "off each judge's score" : "off the total raw score");
+  // An event's are its own deductions, each with its points typed; a pageant's its violations, or another typed here.
+  const violations = event ? types.map((t) => ({ id: t.id, reason: `${t.name}, ${kindOf(t.perJudge)}`, points: null })) : (activity.violations ?? []);
   const open = deductionsOpen(board);
-  // Every candidate, with the number they keep through the pageant.
-  const candidates = [...board.entries].sort((a, b) => a.position - b.position).map((e, i) => ({ ...e, number: i + 1 }));
+  const noun = event ? "entry" : "candidate";
+  // Every candidate, with the number they keep through the pageant; an event's entries with theirs.
+  const candidates = [...board.entries].sort((a, b) => a.position - b.position).map((e, i) => ({ ...e, number: (event ? e.number : null) ?? i + 1 }));
   const byId = new Map(candidates.map((c) => [c.id, c]));
   const given = [...(board.deductions ?? [])].sort((a, b) => (byId.get(a.entryId)?.number ?? 0) - (byId.get(b.entryId)?.number ?? 0));
   const [entryId, setEntryId] = useState("");
   const [choice, setChoice] = useState(violations[0]?.id ?? "other");
+  // Typed for every one of an event's; for a pageant's, only for another violation.
+  const typed = event || choice === "other";
   const [reason, setReason] = useState("");
   const [points, setPoints] = useState("");
   const [result, setResult] = useState<ActionResult | null>(null);
@@ -439,7 +448,7 @@ export function Deductions({ board, titleId, inline = false }: { board: Board; t
 
   const add = () =>
     start(async () => {
-      const r = await reach(() => addDeduction(activity.id, entryId, choice === "other" ? null : choice, reason, points, deductionId));
+      const r = await reach(() => addDeduction(activity.id, entryId, choice === "other" ? null : choice, event ? "" : reason, points, deductionId));
       setResult(r);
       // Ready for the next one; the candidate is chosen again, so the same deduction isn't given twice by accident.
       if (r.ok) {
@@ -459,11 +468,17 @@ export function Deductions({ board, titleId, inline = false }: { board: Board; t
             Deductions
           </h2>
           <p className="hint mt-1 max-w-[65ch]">
-            {open
-              ? "Points off a candidate's preliminary score. They close when pageant proper starts."
-              : activity.sessionState === "ended"
-                ? "The session has ended, so they're final."
-                : "Pageant proper has started, so they're final."}
+            {event
+              ? open
+                ? `Points off an entry's score. They close ${activity.liveScoring ? "when judging ends" : "when the deliberation starts"}.`
+                : activity.sessionState === "deliberation"
+                  ? "The deliberation has started, so they're final."
+                  : "Judging has ended, so they're final."
+              : open
+                ? "Points off a candidate's preliminary score. They close when pageant proper starts."
+                : activity.sessionState === "ended"
+                  ? "The session has ended, so they're final."
+                  : "Pageant proper has started, so they're final."}
           </p>
         </div>
       )}
@@ -479,11 +494,12 @@ export function Deductions({ board, titleId, inline = false }: { board: Board; t
         >
           <div>
             <label htmlFor={`${id}-candidate`} className="label">
-              Candidate
+              {event ? "Entry" : "Candidate"}
             </label>
             <select id={`${id}-candidate`} className="field" value={entryId} onChange={(e) => setEntryId(e.target.value)}>
-              <option value="">Choose a candidate</option>
-              {candidates.map((c) => (
+              <option value="">Choose {event ? "an entry" : "a candidate"}</option>
+              {/* A withdrawn entry's score doesn't count, so there's nothing to take off it. */}
+              {candidates.filter((c) => !event || !isWithdrawn(c)).map((c) => (
                 <option key={c.id} value={c.id}>
                   No. {c.number} {c.name}
                 </option>
@@ -493,26 +509,28 @@ export function Deductions({ board, titleId, inline = false }: { board: Board; t
           {violations.length > 0 && (
             <div>
               <label htmlFor={`${id}-violation`} className="label">
-                Violation
+                {event ? "Deduction" : "Violation"}
               </label>
               <select id={`${id}-violation`} className="field" value={choice} onChange={(e) => setChoice(e.target.value)}>
                 {violations.map((v) => (
                   <option key={v.id} value={v.id}>
-                    {v.reason}, {pointsText(v.points)}
+                    {v.points === null ? v.reason : `${v.reason}, ${pointsText(v.points)}`}
                   </option>
                 ))}
-                <option value="other">Another violation</option>
+                {!event && <option value="other">Another violation</option>}
               </select>
             </div>
           )}
-          {choice === "other" && (
+          {typed && (
             <>
+              {!event && (
               <div className={violations.length > 0 ? "" : "@lg:row-start-2"}>
                 <label htmlFor={`${id}-reason`} className="label">
                   Reason
                 </label>
                 <input id={`${id}-reason`} className="field" maxLength={MAX_REASON} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Late for call time" />
               </div>
+              )}
               <div>
                 <label htmlFor={`${id}-points`} className="label">
                   Points off
@@ -528,7 +546,7 @@ export function Deductions({ board, titleId, inline = false }: { board: Board; t
             </>
           )}
           <div className="@lg:col-span-2">
-            <button type="submit" className="btn btn-primary" disabled={pending || !entryId}>
+            <button type="submit" className="btn btn-primary" disabled={pending || !entryId || (event && (!choice || !points))}>
               {pending ? "Saving…" : "Deduct"}
             </button>
           </div>
@@ -550,8 +568,8 @@ export function Deductions({ board, titleId, inline = false }: { board: Board; t
                 <li key={d.id} className="flex items-center gap-3 py-2">
                   <span className="tabular w-12 shrink-0 text-sm text-prussian/75">No. {who?.number ?? "—"}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-semibold">{who?.name ?? "Removed candidate"}</span>
-                    <span className="block text-sm text-prussian/80">{d.reason}</span>
+                    <span className="block font-semibold">{who?.name ?? `Removed ${noun}`}</span>
+                    <span className="block text-sm text-prussian/80">{event ? `${d.reason}, ${kindOf(d.perJudge)}` : d.reason}</span>
                   </span>
                   <span className="tabular shrink-0 font-semibold">&minus;{formatBound(d.points)}</span>
                   {open && (
@@ -579,26 +597,29 @@ export function Deductions({ board, titleId, inline = false }: { board: Board; t
 
 /**
  * The final cut's placements once it's confirmed, on the desk for the organizer to announce: the winner, then the
- * runners-up. Nothing before then.
+ * runners-up. Nothing before then. `onLight`: in a card on the desk once the pageant has ended, in place of the
+ * running order.
  */
-export function FinalPlacements({ board, className = "" }: { board: Board; className?: string }) {
+export function FinalPlacements({ board, className = "", onLight = false }: { board: Board; className?: string; onLight?: boolean }) {
   const titleId = useId();
   const placed = finalCutRound(board.rounds)?.cutEntryIds;
   if (!placed?.length) return null;
   // Candidates keep their number from the full running order.
   const numberOf = new Map([...board.entries].sort((a, b) => a.position - b.position).map((e, i) => [e.id, i + 1]));
   const byId = new Map(board.entries.map((e) => [e.id, e]));
+  const Title = onLight ? "h2" : "h3";
+  const quiet = onLight ? "text-prussian/70" : "text-powder";
   return (
     <div className={`w-full ${className}`}>
-      <h3 id={titleId} className="text-sm text-powder">
+      <Title id={titleId} className={onLight ? "title-sm" : "text-sm text-powder"}>
         Final placements
-      </h3>
-      <ol aria-labelledby={titleId} className="mt-1 max-w-xl divide-y divide-oxford">
+      </Title>
+      <ol aria-labelledby={titleId} className={`max-w-xl divide-y ${onLight ? "mt-3 divide-line" : "mt-1 divide-oxford"}`}>
         {placed.map((id, i) => (
           <li key={id} className="flex items-baseline gap-4 py-3">
-            <span className={`w-36 shrink-0 text-sm font-semibold ${i === 0 ? "text-mint" : "text-powder"}`}>{placeTitle(i + 1)}</span>
+            <span className={`w-36 shrink-0 text-sm font-semibold ${i > 0 ? quiet : onLight ? "text-regal" : "text-mint"}`}>{placeTitle(i + 1)}</span>
             <span className="min-w-0 flex-1 truncate">
-              <span className="tabular text-powder">No. {numberOf.get(id) ?? "—"}</span>{" "}
+              <span className={`tabular ${quiet}`}>No. {numberOf.get(id) ?? "—"}</span>{" "}
               {/* Large enough to read out from the desk at the announcement; the winner's own headline is above. */}
               <span className="text-lg font-semibold">{byId.get(id)?.name ?? "Removed candidate"}</span>
             </span>

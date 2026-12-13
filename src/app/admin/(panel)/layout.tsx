@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { TallyMark } from "@/components/brand";
+import { superAdminPhoto } from "@/lib/data";
 import { requireAdmin } from "@/lib/session";
 import { SIDEBAR_COOKIE, THEME_COOKIE } from "@/lib/theme";
 import { AdminNav } from "./admin-nav";
@@ -22,7 +23,7 @@ import { Toaster } from "./toaster";
  */
 export default async function AdminLayout({ children, nav }: LayoutProps<"/admin">) {
   const session = await requireAdmin();
-  const jar = await cookies();
+  const [jar, superPhoto] = await Promise.all([cookies(), session.kind === "super" ? superAdminPhoto() : null]);
   const theme = jar.get(THEME_COOKIE)?.value === "dark" ? "dark" : "light";
 
   const sidebar = (
@@ -41,10 +42,14 @@ export default async function AdminLayout({ children, nav }: LayoutProps<"/admin
           </Link>
         ) : (
           <Link href="/admin/profile" className={`${SIDEBAR_ROW} ${SIDEBAR_IDLE}`} title="Your profile">
-            <svg viewBox="0 0 20 20" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
-              <circle cx="10" cy="7" r="3" />
-              <path d="M4 16.5c.7-3 3-4.6 6-4.6s5.3 1.6 6 4.6" />
-            </svg>
+            {superPhoto ? (
+              <Avatar name="Super admin" src={superPhoto} size={24} className="shrink-0" />
+            ) : (
+              <svg viewBox="0 0 20 20" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+                <circle cx="10" cy="7" r="3" />
+                <path d="M4 16.5c.7-3 3-4.6 6-4.6s5.3 1.6 6 4.6" />
+              </svg>
+            )}
             <span className="sidebar-label">Super admin</span>
           </Link>
         )}

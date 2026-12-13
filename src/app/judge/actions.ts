@@ -15,7 +15,7 @@ import { askedJustNow, judgeForCode, signInJudgeDevice, touchJudge } from "@/lib
 import { asShown, atOwnPace, chairMovesEntries, eventTimer, lateAfterTimer, pageantScoreRound, scoreWindowOpen, showColumns } from "@/lib/judging";
 import { byCandidate, cutChair, cutPlan, cutResult, onPanel, roundAtOwnPace, roundPool, segmentClosed, showingBoard, stillToScore, SUBMIT_GRACE_MS, unitOf, withRoundRules } from "@/lib/pageant";
 import { cleanNote } from "@/lib/notes";
-import { formatScore, isWithdrawn, parseBreakdown, parseScore, rankEntries } from "@/lib/scoring";
+import { eventDeductions, formatScore, isWithdrawn, parseBreakdown, parseScore, rankEntries } from "@/lib/scoring";
 import { listNames } from "@/lib/names";
 import { ordinal, tieBrokenBy, tieKey, tieStep, tiesIn, unbrokenTies, type BrokenTie } from "@/lib/ties";
 import { endJudgeSession, judgeSession } from "@/lib/session";
@@ -634,9 +634,9 @@ export const rescore = traced("rescore", async function rescore(entryId: string,
 function tieLeft(board: NonNullable<Awaited<ReturnType<typeof getBoard>>>, judgeId: string, entryId: string, value: number): string | null {
   const { activity } = board;
   const scores = board.scores.map((s) => (s.judgeId === judgeId && s.entryId === entryId ? { ...s, value } : s));
-  const tie = tiesIn(rankEntries(board.entries, board.judges, scores, activity)).find((t) => t.entryIds.includes(entryId));
+  const tie = tiesIn(rankEntries(board.entries, board.judges, scores, activity, eventDeductions(board))).find((t) => t.entryIds.includes(entryId));
   if (!tie) return null;
-  const before = tiesIn(rankEntries(board.entries, board.judges, board.scores, activity)).some((t) => t.key === tie.key);
+  const before = tiesIn(rankEntries(board.entries, board.judges, board.scores, activity, eventDeductions(board))).some((t) => t.key === tie.key);
   const name = (id: string) => board.entries.find((e) => e.id === id)?.name ?? "an entry";
   const places = activity.resultDecimals === 0 ? "as whole numbers" : `to ${activity.resultDecimals} decimal place${activity.resultDecimals === 1 ? "" : "s"}`;
   const step = tieStep(activity, board.judges.length);
@@ -749,7 +749,7 @@ export const signOff = traced("signOff", async function signOff(drawing: string 
   // The judges sign the order the results print: every tie in the ranking is broken first (by a corrected score).
   const board = await getBoard(context.activityId);
   const ranked = board && combinedBoard(board);
-  if (ranked && unbrokenTies(rankEntries(ranked.entries, ranked.judges, ranked.scores, ranked.activity), ranked.tieBreaks ?? []).length) {
+  if (ranked && unbrokenTies(rankEntries(ranked.entries, ranked.judges, ranked.scores, ranked.activity, eventDeductions(ranked)), ranked.tieBreaks ?? []).length) {
     return { ok: false, error: "A tie in the ranking isn't broken yet. Sign once a judge has corrected a score to break it." };
   }
   // And in its special awards, on the points behind the scores.

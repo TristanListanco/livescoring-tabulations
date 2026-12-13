@@ -631,6 +631,9 @@ test.describe.serial("a pageant", () => {
     await end.getByRole("button", { name: "End pageant proper" }).click();
     await expect(page.getByRole("heading", { name: "Judging has ended" })).toBeVisible();
     await expect(page.getByText(/scores? (is|are) missing/)).toHaveCount(0);
+    // Ended, the desk shows the final placements in place of the running order.
+    await expect(page.getByRole("list", { name: "Final placements" }).getByRole("listitem").first()).toContainText("Winner");
+    await expect(page.getByRole("heading", { name: /^Running order/ })).toHaveCount(0);
   });
 
   test("each sub-activity, the cuts and the preliminary have their own results, as PDFs", async ({ page }) => {

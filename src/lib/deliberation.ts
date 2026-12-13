@@ -1,4 +1,4 @@
-import { rankEntries, scoreProgress, type RankedRow } from "./scoring";
+import { eventDeductions, rankEntries, scoreProgress, type RankedRow } from "./scoring";
 import { applyTieBreaks, tiesIn, unbrokenTies, type Tie } from "./ties";
 import type { Board, Judge, JudgeSignature } from "./types";
 import { combinedBoard } from "./event-parts";
@@ -59,7 +59,7 @@ export type DeliberationResults = { ties: Tie[]; awardTies: AwardTie[]; ranking:
 export function deliberationResults(parted: Board, signatures: JudgeSignature[] | null, awardTied: AwardTie[] = []): DeliberationResults {
   const board = combinedBoard(parted);
   const breaks = board.tieBreaks ?? [];
-  const ranking = rankEntries(board.entries, board.judges, board.scores, board.activity);
+  const ranking = rankEntries(board.entries, board.judges, board.scores, board.activity, eventDeductions(board));
   const signed = signatures !== null && unsignedJudges(board.judges, signatures).length === 0;
   const settled = unbrokenTies(ranking, breaks).length === 0 && awardTied.length === 0;
   return {

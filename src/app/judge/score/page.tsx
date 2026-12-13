@@ -10,7 +10,7 @@ import { runningSegment, segmentPhase } from "@/lib/lifecycle";
 import { atOwnPace, chairMovesEntries } from "@/lib/judging";
 import { judgeSession } from "@/lib/session";
 import { getJudgeAssistance } from "@/lib/assistance";
-import { averageText, formatScore, isWithdrawn, rankEntries } from "@/lib/scoring";
+import { averageText, eventDeductions, formatScore, isWithdrawn, rankEntries } from "@/lib/scoring";
 import { applyTieBreaks, breakFor, tieStep, tiesIn } from "@/lib/ties";
 import { LeaveJudging } from "./leave-judging";
 import { ScoringPanel, ToastKeeper, type CorrectionDecider, type DeviceGate } from "./scoring-panel";
@@ -186,7 +186,7 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
           // move to change the average shown. Only who's level: never the scores, which stay each judge's own. Broken by a
           // judge correcting a score; an activity whose chair put one in order before keeps that.
           ties: (() => {
-            const ranking = rankEntries(ranked.entries, ranked.judges, ranked.scores, ranked.activity);
+            const ranking = rankEntries(ranked.entries, ranked.judges, ranked.scores, ranked.activity, eventDeductions(ranked));
             const row = new Map(ranking.map((r) => [r.entry.id, r]));
             // How far one score has to move to change the average shown, when a judge's smallest change wouldn't. In
             // parts, a score moves the total by its part's share, so there's no one step to say.
@@ -227,7 +227,7 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
           chairName: board.judges.find((j) => j.isChair)?.name ?? null,
           // With the organizer's say-so, where each entry stands overall: rank and average, never another judge's score.
           ranking: activity.judgesSeeRanking
-            ? applyTieBreaks(rankEntries(ranked.entries, ranked.judges, ranked.scores, ranked.activity), board.tieBreaks ?? [])
+            ? applyTieBreaks(rankEntries(ranked.entries, ranked.judges, ranked.scores, ranked.activity, eventDeductions(ranked)), board.tieBreaks ?? [])
                 .filter((row) => !isWithdrawn(row.entry))
                 .map((row) => ({
                   id: row.entry.id,

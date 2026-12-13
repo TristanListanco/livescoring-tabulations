@@ -1,4 +1,4 @@
-import { runningSegment, segmentPhase } from "./lifecycle";
+import { editable, runningSegment, segmentPhase } from "./lifecycle";
 import { listNames } from "./names";
 import { isWithdrawn, withheldScores } from "./scoring";
 import { ordinal, tieKey } from "./ties";
@@ -581,8 +581,10 @@ export function deductionTotals(deductions: Deduction[] | undefined): Map<string
 /**
  * Whether deductions can still be added or taken back: the pageant has them, and pageant proper, whose cuts can count
  * the preliminary score they come off, hasn't started. That leaves the break after the preliminary, when they're tallied.
+ * An event's, until judging ends (see the lock table's deductions).
  */
 export function deductionsOpen(board: Board): boolean {
+  if (board.activity.kind === "event") return board.activity.deductionTypes !== null && editable(board.activity, "deductions");
   return board.activity.violations !== null && segmentPhase(board.activity, "proper") === "setup";
 }
 

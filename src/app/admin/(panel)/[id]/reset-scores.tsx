@@ -101,12 +101,12 @@ export function ResetScoresButton({
             {scoreCount === 0 ? (
               <>
                 No scores have been submitted for <strong>{activity.name}</strong> yet. Resetting deletes the judges&apos; notes
-                {pageant ? ", its deductions, and opens every cut again" : ""}.
+                {pageant ? ", its deductions, and opens every cut again" : activity.deductionTypes ? " and its deductions" : ""}.
               </>
             ) : (
               <>
                 This deletes {scoreCount === 1 ? "the 1 submitted score" : `all ${scoreCount} submitted scores`} for <strong>{activity.name}</strong>, with
-                the judges&apos; notes{pageant ? ", its deductions, and opens every cut again" : ""}. It can&apos;t be undone.
+                the judges&apos; notes{pageant ? ", its deductions, and opens every cut again" : activity.deductionTypes ? " and its deductions" : ""}. It can&apos;t be undone.
               </>
             )}
           </p>

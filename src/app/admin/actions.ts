@@ -80,8 +80,8 @@ import {
   unitOf,
 } from "@/lib/pageant";
 import { MAX_WITHDRAWN_REASON, reinstateGap, relabelGap, withdrawGap } from "@/lib/withdrawn";
-import { chairGap, checkEventParts, checkPageant, deductionPoints, draftFromRounds, MAX_DEDUCTION, MAX_REASON, panelGap, parsePageantDraft, parsePartDrafts, segmentLabel, type CheckedPart, type CheckedRound } from "@/lib/pageant-setup";
-import { formatBound, rankEntries, scoreProgress } from "@/lib/scoring";
+import { chairGap, checkDeductionTypes, checkEventParts, checkPageant, deductionPoints, draftFromRounds, MAX_DEDUCTION, MAX_REASON, panelGap, parsePageantDraft, parsePartDrafts, segmentLabel, type CheckedPart, type CheckedRound } from "@/lib/pageant-setup";
+import { eventDeductions, formatBound, isWithdrawn, rankEntries, scoreProgress } from "@/lib/scoring";
 import { unbrokenTies } from "@/lib/ties";
 import { fullName, isPersonName, MAX_NAME_PART } from "@/lib/names";
 import { db, PHOTO_BUCKET } from "@/lib/supabase/server";
@@ -528,6 +528,7 @@ const SEGMENTS_HINT = "This needs a database update. Run supabase/migrations/040
 const ROUND_OWN_PACE_HINT = "Judging at their own pace needs a database update. Run supabase/migrations/041_round_own_pace.sql in the Supabase SQL editor.";
 const ROUND_ORDER_HINT = "Judging candidate by candidate needs a database update. Run supabase/migrations/045_round_candidate_order.sql in the Supabase SQL editor.";
 const LED_OUT_OF_TEN_HINT = "Scores out of 10 on the LED wall need a database update. Run supabase/migrations/042_round_led_out_of_ten.sql in the Supabase SQL editor.";
+const EVENT_DEDUCTIONS_HINT = "Deductions need a database update. Run supabase/migrations/053_event_deductions_and_admin_photo.sql in the Supabase SQL editor.";
 const DEDUCTIONS_HINT = "Deductions need a database update. Run supabase/migrations/015_deductions_and_themes.sql in the Supabase SQL editor.";
 
 /**
@@ -603,11 +604,17 @@ async function insertProgram(activityId: string, rounds: CheckedRound[], ids: Ma
 
 /** The pageant an action addresses, as a board, when the signed-in admin manages it. */
 async function managedPageant(activityId: string): Promise<{ session: AdminSession; board: Board } | null> {
+  const found = await managedBoard(activityId);
+  return found?.board.activity.kind === "pageant" ? found : null;
+}
+
+/** The activity an action addresses, as the organizer's board (with its deductions), when the signed-in admin manages it. */
+async function managedBoard(activityId: string): Promise<{ session: AdminSession; board: Board } | null> {
   const session = await manage(activityId);
   if (!session) return null;
   // With its deductions: cuts that count the preliminary rank by its score after them.
   const board = await getAdminBoard(activityId);
-  return board && board.activity.kind === "pageant" ? { session, board } : null;
+  return board ? { session, board } : null;
 }
 
 const PAGEANT_NOT_FOUND = err("Pageant not found.");
@@ -859,6 +866,11 @@ const MAX_DEDUCTIONS = 500;
 
 /** Why deductions can't change now, or null when they can. */
 function deductionsClosed(board: Board): string | null {
+  if (board.activity.kind === "event") {
+    if (board.activity.deductionTypes === null) return "This event has no deductions. They're set up when it's created.";
+    if (deductionsOpen(board)) return null;
+    return board.activity.sessionState === "deliberation" ? "The deliberation has started, so deductions are final." : "Judging has ended, so deductions are final.";
+  }
   if (board.activity.violations === null) return "This pageant has no deductions. Turn them on on the Segments tab before the session starts.";
   // Paused between the segments, nothing moves until it's resumed.
   if (pausedPageant(board.activity)) return "The pageant is paused. Resume it to record deductions.";
@@ -869,6 +881,8 @@ function deductionsClosed(board: Board): string | null {
 /**
  * Take points off a candidate's preliminary score for a violation: one listed at setup (`violationId`, whose reason
  * and points are used), or another with its reason and points typed at the desk. Until pageant proper starts.
+ * An event's: one of its deductions (`violationId`, whose name and kind are used), with the points typed at the desk,
+ * until judging ends.
  */
 export const addDeduction = traced("addDeduction", async function addDeduction(
   activityId: string,
@@ -878,14 +892,32 @@ export const addDeduction = traced("addDeduction", async function addDeduction(
   points: string,
   deductionId: string,
 ): Promise<ActionResult> {
-  const found = await managedPageant(activityId);
-  if (!found) return PAGEANT_NOT_FOUND;
+  const found = await managedBoard(activityId);
+  if (!found) return NOT_FOUND;
   const { board } = found;
   const closed = deductionsClosed(board);
   if (closed) return err(closed);
+  const event = board.activity.kind === "event";
   const entry = board.entries.find((e) => e.id === entryId);
-  if (!entry) return err("Choose the candidate.");
+  if (!entry) return err(event ? "Choose the entry." : "Choose the candidate.");
   if (!isUuid(deductionId)) return err("That deduction wasn't sent correctly. Try again.");
+  if (event) {
+    const type = board.activity.deductionTypes?.find((t) => t.id === violationId);
+    if (!type) return err("Choose one of this event's deductions.");
+    if (isWithdrawn(entry)) return err(`${entry.name} has withdrawn, so their score doesn't count.`);
+    const off = deductionPoints(String(points ?? ""));
+    if (Number.isNaN(off)) return err(`Give the points off, from 0.01 to ${MAX_DEDUCTION}.`);
+    const done = ok(`${formatBound(off)} ${off === 1 ? "point" : "points"} off ${entry.name}'s score: ${type.name}.`);
+    if (board.deductions?.some((d) => d.id === deductionId)) return done;
+    if ((board.deductions?.length ?? 0) >= MAX_DEDUCTIONS) return err(`An event can have up to ${MAX_DEDUCTIONS} deductions.`);
+    const { error } = await db()
+      .from("deductions")
+      .insert({ id: deductionId, activity_id: activityId, entry_id: entry.id, points: off, reason: type.name, per_judge: type.perJudge });
+    if (error?.code === "23505") return done;
+    if (error) return /per_judge/.test(error.message) ? needsMigration(EVENT_DEDUCTIONS_HINT) : dbErr(error);
+    changed(board.activity.publicId);
+    return done;
+  }
   let why: string;
   let off: number;
   if (violationId) {
@@ -911,10 +943,10 @@ export const addDeduction = traced("addDeduction", async function addDeduction(
   return done;
 });
 
-/** Take back a deduction, until pageant proper starts. */
+/** Take back a deduction, until pageant proper starts (an event's, until judging ends). */
 export const removeDeduction = traced("removeDeduction", async function removeDeduction(activityId: string, deductionId: string): Promise<ActionResult> {
-  const found = await managedPageant(activityId);
-  if (!found) return PAGEANT_NOT_FOUND;
+  const found = await managedBoard(activityId);
+  if (!found) return NOT_FOUND;
   const { board } = found;
   const closed = deductionsClosed(board);
   if (closed) return err(closed);
@@ -922,8 +954,9 @@ export const removeDeduction = traced("removeDeduction", async function removeDe
   if (!deduction) return err("That deduction was already taken back.");
   const { error } = await db().from("deductions").delete().eq("id", deduction.id).eq("activity_id", activityId);
   if (error) return dbErr(error);
-  changed();
-  const name = board.entries.find((e) => e.id === deduction.entryId)?.name ?? "The candidate";
+  // An event's results count them, so its live results change too.
+  changed(board.activity.kind === "event" ? board.activity.publicId : undefined);
+  const name = board.entries.find((e) => e.id === deduction.entryId)?.name ?? (board.activity.kind === "event" ? "The entry" : "The candidate");
   return ok(`Took back ${name}'s deduction for ${deduction.reason}.`);
 });
 
@@ -1072,6 +1105,16 @@ async function createFromForm(formData: FormData): Promise<ActionResult | Create
       if (formData.get("judges_see_ranking") === "on") columns.judges_see_ranking = true;
       if (formData.get("independent_scoring") === "on") columns.independent_scoring = true;
     }
+    // Its deductions, named here and given at the desk: written only when it has them, so others create before 053.
+    let sentDeductions: unknown = null;
+    try {
+      sentDeductions = formData.get("deductions") ? JSON.parse(String(formData.get("deductions"))) : null;
+    } catch {
+      return err("The deductions couldn't be read. Try again.");
+    }
+    const deductions = checkDeductionTypes(sentDeductions, () => crypto.randomUUID());
+    if (!deductions.ok) return err(deductions.error);
+    if (deductions.types) columns.deduction_types = deductions.types;
   }
   // Written only with fields, so activities without them create before migration 033.
   if (entryFields.length) columns.entry_fields = entryFields;
@@ -1166,6 +1209,7 @@ async function createFromForm(formData: FormData): Promise<ActionResult | Create
         .single();
       if (error && /kind|preliminary_weight/.test(error.message)) return needsMigration(PAGEANT_HINT);
       if (error && /violations/.test(error.message)) return needsMigration(DEDUCTIONS_HINT);
+      if (error && /deduction_types/.test(error.message)) return needsMigration(EVENT_DEDUCTIONS_HINT);
       if (error && /scoring_mode|criteria/.test(error.message)) return needsMigration(SCORING_HINT);
       if (error && /result_decimals/.test(error.message)) return needsMigration(PHOTOS_AND_PLACES_HINT);
       // Before migration 021: no live_scoring column, and three decimal places break the old check.
@@ -1657,7 +1701,7 @@ export const setSessionState = traced("setSessionState", async function setSessi
       const waiting = unsignedJudges(board.judges, signatures ?? []);
       if (waiting.length) return err(`${listNames(waiting)} ${waiting.length === 1 ? "hasn't" : "haven't"} signed yet.`);
       const ranked = combinedBoard(board);
-      const ranking = rankEntries(ranked.entries, ranked.judges, ranked.scores, ranked.activity);
+      const ranking = rankEntries(ranked.entries, ranked.judges, ranked.scores, ranked.activity, eventDeductions(ranked));
       if (unbrokenTies(ranking, ranked.tieBreaks ?? []).length) return err("A tie in the ranking isn't broken yet. The chair breaks it on their screen.");
       const awardTie = board.activity.specialAwards.length ? awardTies(await withBreakdowns(board))[0] : undefined;
       if (awardTie) return err(`A tie in ${awardTie.award} isn't broken yet. A judge corrects a score to break it.`);
@@ -2559,6 +2603,8 @@ export const resetScores = traced("resetScores", async function resetScores(acti
   // Only now, with the session back to not started, every judge's device is signed out, and their screens hear of it:
   // judges enter their codes and pair again.
   await signOutJudgeDevices(activityId);
+  // An event's deductions were for the show judged again, so they go with its scores.
+  if (activity.kind === "event") await db().from("deductions").delete().eq("activity_id", activityId);
   // A pageant also reopens its cuts, takes back its deductions and goes back to no sub-activity on screen.
   if (activity.kind === "pageant") {
     // The chair's tie breaks go with the cuts, so a tie judged again is broken again: alongside, as its own write, since

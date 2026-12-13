@@ -16,7 +16,8 @@ export function AwardsPanel({ awards, places, compact = false }: { awards: Award
       ) : (
         <div className={compact ? "mt-3 space-y-5" : "mt-4 grid gap-8 md:grid-cols-2"}>
           {awards.map((award) => (
-            <div key={award.id}>
+            // min-w-0: a grid item otherwise grows to a long name's full width, past the card on a phone.
+            <div key={award.id} className="min-w-0">
               <h3 className="font-semibold">{award.name}</h3>
               <p className="text-sm text-prussian/70">
                 {award.criteria.join(", ")} · <span className="tabular">{award.max}</span> pts
