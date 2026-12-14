@@ -33,7 +33,7 @@ export function ChairIntro({ chair }: { chair: ChairMoves }) {
         <p id="chair-intro-text" className="mt-3 leading-relaxed text-prussian/80">
           {chair.me
             ? "As the chair, you move everyone to the next entry from your screen once every judge has scored it. No other judge can, only the organizer. Your screen shows who has scored."
-            : `Once you've scored an entry, wait: ${chair.name ?? "the chair"}, the chair, moves everyone to the next one once every judge has scored it. The organizer can too.`}
+            : `Once you’ve scored an entry, wait: ${chair.name ?? "the chair"}, the chair, moves everyone to the next one once every judge has scored it. The organizer can too.`}
         </p>
         <form method="dialog">
           <button type="submit" className="btn btn-primary mt-6 h-12 w-full" autoFocus>

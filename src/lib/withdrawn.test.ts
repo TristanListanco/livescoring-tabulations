@@ -18,7 +18,7 @@ describe("a withdrawn entry in an event", () => {
   const scores = [score("A", "j1", 8), score("A", "j2", 9), score("B", "j1", 10), score("C", "j1", 7), score("C", "j2", 7)];
   const activity = activityFixture({ sessionState: "live" });
 
-  it("isn't ranked and comes last, though its scores stay", () => {
+  it("isn’t ranked and comes last, though its scores stay", () => {
     const rows = rankEntries(entries, judges, scores, activity);
     expect(rows.map((r) => [r.entry.id, r.rank, r.average])).toEqual([
       ["A", 1, 8.5],
@@ -29,25 +29,25 @@ describe("a withdrawn entry in an event", () => {
     expect(liveStandings(rows, 2).map((r) => r.entry.id)).toEqual(["A", "C", "B"]);
   });
 
-  it("isn't waited for: every score is in once the others are scored", () => {
+  it("isn’t waited for: every score is in once the others are scored", () => {
     expect(scoreProgress({ activity, judges, entries, scores, rounds: [] })).toEqual({ submitted: 4, possible: 4, complete: true });
   });
 
-  it("is passed over going through the running order, and can't be shown", () => {
+  it("is passed over going through the running order, and can’t be shown", () => {
     expect(entryNeighbors(entries, "A").next?.id).toBe("C");
     expect(entryNeighbors(entries, "C").previous?.id).toBe("A");
     expect(entryNeighbors([entry("B", 0, OUT), ...entries.slice(0, 1)], null).next?.id).toBe("A");
-    expect(showColumns({ activity, judges, entries, scores, rounds: [] }, "B", 0)).toEqual({ error: "B has withdrawn, so they can't be judged." });
+    expect(showColumns({ activity, judges, entries, scores, rounds: [] }, "B", 0)).toEqual({ error: "B has withdrawn, so they can’t be judged." });
   });
 
-  it("can be withdrawn and reinstated only while judging is live, and not while it's on screen", () => {
+  it("can be withdrawn and reinstated only while judging is live, and not while it’s on screen", () => {
     const board = (over: Partial<Board["activity"]>): Board => ({ activity: activityFixture({ sessionState: "live", ...over }), judges, entries, scores, rounds: [] });
     expect(withdrawGap(board({}), entries[0])).toBeNull();
-    expect(withdrawGap(board({ currentEntryId: "A" }), entries[0])).toBe("A is on the judges' screens. Show another entry first.");
-    expect(withdrawGap(board({ sessionState: "draft" }), entries[0])).toBe("Judging hasn't started, so remove the entry instead.");
+    expect(withdrawGap(board({ currentEntryId: "A" }), entries[0])).toBe("A is on the judges’ screens. Show another entry first.");
+    expect(withdrawGap(board({ sessionState: "draft" }), entries[0])).toBe("Judging hasn’t started, so remove the entry instead.");
     expect(withdrawGap(board({ sessionState: "deliberation" }), entries[0])).toMatch(/deliberating/);
     expect(reinstateGap(board({}), entries[1])).toBeNull();
-    expect(reinstateGap(board({ sessionState: "ended" }), entries[1])).toBe("Judging isn't live.");
+    expect(reinstateGap(board({ sessionState: "ended" }), entries[1])).toBe("Judging isn’t live.");
   });
 });
 
@@ -68,7 +68,7 @@ describe("a withdrawn candidate in a pageant", () => {
     rounds,
   });
 
-  it("isn't waited for in a sub-activity, nor ranked in its standings", () => {
+  it("isn’t waited for in a sub-activity, nor ranked in its standings", () => {
     expect(roundProgress(board(), swim)).toMatchObject({ submitted: 6, possible: 6, complete: true });
     const { rows, complete } = standings(board(), candidates, [PRELIMINARY, "swim"]);
     expect(complete).toBe(true);
@@ -85,7 +85,7 @@ describe("a withdrawn candidate in a pageant", () => {
     expect(cutPlan({ ...board(), entries: out }, swim).size).toBe(1);
   });
 
-  it("can't be withdrawn while a sub-activity is deliberated, or once the placements are confirmed", () => {
+  it("can’t be withdrawn while a sub-activity is deliberated, or once the placements are confirmed", () => {
     const deliberating = { ...talent, liveScoring: false, deliberationStartedAt: OUT };
     expect(withdrawGap(board([deliberating, swim]), candidates[0])).toBe("The judges are deliberating talent. Sign it off first.");
     expect(withdrawGap(board([talent, { ...swim, cutEntryIds: ["A", "B"] }]), candidates[3])).toBe("The final placements are confirmed.");
@@ -99,14 +99,14 @@ describe("a withdrawn candidate in a pageant", () => {
     expect(reinstateGap(board([talent, { ...swim, cutEntryIds: ["A", "B"] }]), candidates[2])).toBe("The swim cut was confirmed without C.");
     // Swim's judges have signed it off without their scores.
     const signed = { ...swim, liveScoring: false, deliberationStartedAt: OUT, signedOffAt: OUT };
-    expect(reinstateGap(board([talent, signed]), candidates[2])).toBe("swim went ahead without C's scores.");
+    expect(reinstateGap(board([talent, signed]), candidates[2])).toBe("swim went ahead without C’s scores.");
     // The preliminary ended without their Talent scores.
     const missing = { ...board(), scores: scores.filter((s) => !(s.entryId === "C" && s.roundId === "talent")) };
     expect(reinstateGap({ ...missing, activity: { ...missing.activity, preliminaryEndedAt: OUT } }, candidates[2])).toBe(
-      "The preliminary ended without C's scores in talent.",
+      "The preliminary ended without C’s scores in talent.",
     );
   });
-  it("a signed-off sub-activity's sheet ranks a candidate withdrawn since as they were, and they can't come back to one signed while out", () => {
+  it("a signed-off sub-activity’s sheet ranks a candidate withdrawn since as they were, and they can’t come back to one signed while out", () => {
     const signedAt = "2026-11-15T10:00:00Z";
     const later = { ...candidates[0], withdrawnAt: "2026-11-15T11:00:00Z" };
     const before = { ...candidates[0], withdrawnAt: "2026-11-15T09:30:00Z" };
@@ -123,13 +123,13 @@ describe("a withdrawn candidate in a pageant", () => {
   it("keeps its name and details once a sub-activity ranking it is deliberated or signed", () => {
     const deliberating = { ...talent, liveScoring: false, deliberationStartedAt: OUT };
     expect(relabelGap(board(), "A", 0)).toBeNull();
-    expect(relabelGap(board([deliberating, swim]), "A", 0)).toBe("The judges are signing talent, so A can't change now.");
-    expect(relabelGap(board([deliberating, swim]), null, 0)).toBe("The judges are signing talent, so the candidates' details can't change now.");
-    expect(relabelGap(board([{ ...deliberating, signedOffAt: OUT }, swim]), "A", 0)).toBe("talent is signed off, so A can't change now.");
+    expect(relabelGap(board([deliberating, swim]), "A", 0)).toBe("The judges are signing talent, so A can’t change now.");
+    expect(relabelGap(board([deliberating, swim]), null, 0)).toBe("The judges are signing talent, so the candidates’ details can’t change now.");
+    expect(relabelGap(board([{ ...deliberating, signedOffAt: OUT }, swim]), "A", 0)).toBe("talent is signed off, so A can’t change now.");
   });
 });
 
-describe("an event's entries once judges have signed", () => {
+describe("an event’s entries once judges have signed", () => {
   const board = (sessionState: Board["activity"]["sessionState"]): Board => ({
     activity: activityFixture({ sessionState }),
     judges,
@@ -139,7 +139,7 @@ describe("an event's entries once judges have signed", () => {
   });
 
   it("keep their names once any judge has signed in the deliberation", () => {
-    expect(relabelGap(board("deliberation"), "A", 1)).toBe("The judges have signed, so A can't change now.");
+    expect(relabelGap(board("deliberation"), "A", 1)).toBe("The judges have signed, so A can’t change now.");
     expect(relabelGap(board("deliberation"), "A", 0)).toBeNull();
     expect(relabelGap(board("live"), "A", 0)).toBeNull();
   });

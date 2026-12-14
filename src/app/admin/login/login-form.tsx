@@ -4,6 +4,7 @@ import { browserSupportsWebAuthn, browserSupportsWebAuthnAutofill, startAuthenti
 import { useActionState, useCallback, useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { Spinner } from "@/components/spinner";
 import { SubmitButton } from "@/components/submit-button";
+import { useRenewed } from "@/components/use-renewed";
 import { login, type FormResult } from "../actions";
 import { passkeySignInOptions, signInWithPasskey } from "../passkey-actions";
 import { SIGNED_IN_KEY } from "../(panel)/fit-after-sign-in";
@@ -31,7 +32,7 @@ function usePasskeySignIn(passkeys: boolean, autofill: boolean) {
   const signIn = useCallback(async (fromField: boolean): Promise<void> => {
     const optionsJSON = await passkeySignInOptions().catch(() => null);
     if (!optionsJSON) {
-      if (!fromField) setError("Passkeys can't be used right now. Sign in with your password.");
+      if (!fromField) setError("Passkeys can’t be used right now. Sign in with your password.");
       return;
     }
     let response;
@@ -44,7 +45,7 @@ function usePasskeySignIn(passkeys: boolean, autofill: boolean) {
     }
     setError(null);
     signingIn();
-    const result = await signInWithPasskey(response).catch(() => ({ ok: false as const, error: "That didn't go through. Try again." }));
+    const result = await signInWithPasskey(response).catch(() => ({ ok: false as const, error: "That didn’t go through. Try again." }));
     if (result && !result.ok) setError(result.error);
   }, []);
 
@@ -71,6 +72,8 @@ function usePasskeySignIn(passkeys: boolean, autofill: boolean) {
 
 export function LoginForm({ asSuper, passkeys }: { asSuper: boolean; passkeys: boolean }) {
   const [state, action] = useActionState<FormResult, FormData>(login, null);
+  // A refused sign-in nudges as it's said, and again when tried again.
+  const tries = useRenewed(state);
   const passkey = usePasskeySignIn(passkeys, !asSuper);
   const error = state && !state.ok ? state.error : null;
   const describedBy = error ? "login-error" : undefined;
@@ -117,7 +120,7 @@ export function LoginForm({ asSuper, passkeys }: { asSuper: boolean; passkeys: b
         />
       </div>
       {error && (
-        <p id="login-error" role="alert" className="text-sm font-semibold text-danger">
+        <p key={tries} id="login-error" role="alert" className="nudge text-sm font-semibold text-danger">
           {error}
         </p>
       )}

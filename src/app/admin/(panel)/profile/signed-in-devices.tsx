@@ -32,7 +32,7 @@ export function SignedInDevices({ sessions }: { sessions: AdminSessionInfo[] }) 
   // Done, a toast says so (the device leaves the list as it does); a problem stays here, beside the buttons.
   const signOut = (sessionId: string | null, label?: string) =>
     startTransition(async () => {
-      const r = await signOutOtherDevices(sessionId).catch(() => ({ ok: false as const, error: "That didn't go through. Try again." }));
+      const r = await signOutOtherDevices(sessionId).catch(() => ({ ok: false as const, error: "That didn’t go through. Try again." }));
       setResult(r.ok ? null : r);
       if (r.ok) toast(sessionId ? `${label ?? "That device"} signed out` : "Every other device signed out");
     });

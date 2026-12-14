@@ -138,7 +138,7 @@ export function useDraft({
     try {
       result = await saveDraft(draftId, kind, name, JSON.stringify(await collect((text) => (note = text))), savedAt);
     } catch {
-      result = { ok: false, error: "That didn't reach the server. Check this screen's connection and try again." };
+      result = { ok: false, error: "That didn’t reach the server. Check this screen’s connection and try again." };
     }
     setSaving(false);
     if (!result.ok) {
@@ -179,7 +179,7 @@ export function SaveDraftButton({ draft }: { draft: ReturnType<typeof useDraft> 
       {draft.status && (
         <p role={draft.status.ok ? "status" : "alert"} className={`text-sm ${draft.status.ok ? "text-regal" : "font-semibold text-danger"}`}>
           {draft.status.text}
-          {draft.status.ok && draft.dirty && " You've made changes since."}
+          {draft.status.ok && draft.dirty && " You’ve made changes since."}
         </p>
       )}
     </>

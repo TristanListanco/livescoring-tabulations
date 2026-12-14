@@ -9,9 +9,9 @@ export const CONSENT_PROBLEM = "Confirm you have the consent of the people named
 /** What an activity's creator confirms: the people they name in it agreed, as the terms ask. */
 const NAMED_CONSENT = (
   <>
-    I&apos;ve told the people named here how their names, photos and scores will be shown, and I have their consent (a parent&apos;s or
-    guardian&apos;s for anyone under 18), as the{" "}
-    <Link href="/terms" className="font-semibold text-regal underline underline-offset-2">
+    I’ve told the people named here how their names, photos and scores will be shown, and I have their consent (a parent’s or
+    guardian’s for anyone under 18), as the{" "}
+    <Link href="/terms" className="font-semibold text-regal underline">
       terms
     </Link>{" "}
     ask.

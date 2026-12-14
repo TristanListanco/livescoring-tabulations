@@ -35,7 +35,7 @@ async function pairAna(page: Page, ana: Page) {
   await openJudgeLink(ana, CODE);
   const pairing = await pairingCode(ana);
   await page.goto(`/admin/${pageant.id}?tab=judges`);
-  await page.getByRole("button", { name: `Approve Ana Cruz's device ${pairing}` }).click();
+  await page.getByRole("button", { name: `Approve Ana Cruz’s device ${pairing}` }).click();
   await expect(ana.getByRole("heading", { level: 1 })).toHaveText("Pageant proper starts soon", REALTIME);
 }
 
@@ -100,7 +100,7 @@ test.afterAll(async () => {
 });
 
 test("paused between the segments, the organizer signs out, then resumes it and starts pageant proper", async ({ page, browser }) => {
-  test.skip(missing047, "This database doesn't have migration 047 yet.");
+  test.skip(missing047, "This database doesn’t have migration 047 yet.");
   test.slow();
   const ana = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await signInAsOrganizer(page, ORGANIZER.email, ORGANIZER.password);
@@ -113,7 +113,7 @@ test("paused between the segments, the organizer signs out, then resumes it and 
   };
   await signOut();
   await expect(page.getByRole("dialog", { name: "Sign out?" }).getByRole("alert")).toHaveText(
-    `${pageant.name} is between its preliminary and pageant proper, so you can't sign out now. Pause it on its Session tab first.`,
+    `${pageant.name} is between its preliminary and pageant proper, so you can’t sign out now. Pause it on its Session tab first.`,
   );
   await page.getByRole("dialog", { name: "Sign out?" }).getByRole("button", { name: "Cancel" }).click();
 
@@ -124,7 +124,7 @@ test("paused between the segments, the organizer signs out, then resumes it and 
   const pause = page.getByRole("dialog", { name: "Pause the pageant?" });
   await pause.getByLabel("Your password").fill("not the password");
   await pause.getByRole("button", { name: "Pause pageant" }).click();
-  await expect(pause.getByRole("alert")).toHaveText("That password isn't right.");
+  await expect(pause.getByRole("alert")).toHaveText("That password isn’t right.");
   await pause.getByLabel("Your password").fill(ORGANIZER.password);
   await pause.getByRole("button", { name: "Pause pageant" }).click();
   await expect(page.getByRole("heading", { name: "Paused after the preliminary" })).toBeVisible(REALTIME);
@@ -136,7 +136,7 @@ test("paused between the segments, the organizer signs out, then resumes it and 
   await expect(ana.getByText(PAUSED)).toBeVisible(REALTIME);
   await openJudgeLink(ana, CODE).catch(() => {});
   await expect(ana.getByRole("alert").filter({ hasText: "The pageant is paused" })).toHaveText(
-    "The pageant is paused, so judges can't sign in yet. Try again once the organizer resumes it.",
+    "The pageant is paused, so judges can’t sign in yet. Try again once the organizer resumes it.",
   );
 
   // The organizer can sign out now, and back in later.

@@ -90,7 +90,7 @@ export function AssistStatus({ current }: { current: JudgeAssistance | null }) {
     <div role="status" className="mx-4 mt-3 flex shrink-0 items-center gap-3 rounded-xl border-2 border-mint/70 px-4 py-3 sm:mx-6">
       <HandIcon />
       <p className="min-w-0 flex-1 text-[15px] font-semibold">
-        {current.status === "open" ? "You've asked the organizer for help. They'll come to you." : "The organizer is on the way."}
+        {current.status === "open" ? "You’ve asked the organizer for help. They’ll come to you." : "The organizer is on the way."}
         {error && <span className="mt-1 block text-sm font-normal text-powder">{error}</span>}
       </p>
       {current.status === "open" && (
@@ -99,7 +99,7 @@ export function AssistStatus({ current }: { current: JudgeAssistance | null }) {
           disabled={pending}
           onClick={() =>
             start(async () => {
-              const result = await cancelAssistance().catch(() => ({ ok: false as const, error: "That didn't go through. Try again." }));
+              const result = await cancelAssistance().catch(() => ({ ok: false as const, error: "That didn’t go through. Try again." }));
               setError(result.ok ? null : result.error);
             })
           }

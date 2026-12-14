@@ -43,9 +43,9 @@ test.beforeAll(async () => {
 
 test.afterAll(remove);
 
-test("organizers' activities come 50 at a time, live ones first", async ({ page }) => {
+test("organizers’ activities come 50 at a time, live ones first", async ({ page }) => {
   await signInAsSuperAdmin(page);
-  const list = page.getByRole("region", { name: "Organizers' activities", exact: true });
+  const list = page.getByRole("region", { name: "Organizers’ activities", exact: true });
   const rows = list.getByRole("row").filter({ hasText: "E2E Pages" });
 
   // The first page leads with every live show, however old.

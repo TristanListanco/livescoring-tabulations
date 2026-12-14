@@ -17,7 +17,7 @@ describe("score display", () => {
     expect(averageText(9.25, { ...simple, resultDecimals: 3 })).toBe("9.250");
   });
 
-  it("shows criteria totals as a percentage with the results' decimal places", () => {
+  it("shows criteria totals as a percentage with the results’ decimal places", () => {
     expect(scoreText(87.5, percent)).toBe("87.50%");
     expect(scoreText(87.5, { ...percent, resultDecimals: 0 })).toBe("88%");
     expect(scoreText(87.5, { ...percent, resultDecimals: 4 })).toBe("87.5000%");
@@ -45,7 +45,7 @@ describe("parseBreakdown", () => {
     expect(parseBreakdown({ c1: "25.5", c2: "62" }, criteria, 1)).toEqual({ ok: true, total: 87.5, breakdown: { c1: 25.5, c2: 62 } });
   });
 
-  it("rejects a score above its criterion's max, naming the criterion", () => {
+  it("rejects a score above its criterion’s max, naming the criterion", () => {
     const result = parseBreakdown({ c1: "31", c2: "60" }, criteria, 1);
     expect(result.ok).toBe(false);
     expect(!result.ok && result.error).toMatch(/^Innovativeness:/);

@@ -33,7 +33,7 @@ describe("correctionVoters", () => {
     expect(correctionVoters(board, correction()).map((j) => j.id)).toEqual(["ben", "cara"]);
   });
 
-  it("is the rest of the board that judges the score's sub-activity, with separate boards", () => {
+  it("is the rest of the board that judges the score’s sub-activity, with separate boards", () => {
     const swim = roundFixture({ id: "swim", segment: "proper" });
     const board: Board = {
       activity: activityFixture({ kind: "pageant" }),
@@ -87,7 +87,7 @@ describe("correctionView", () => {
       { name: "Wit (60)", from: "45.0", to: "45.0", changed: false },
     ]);
   });
-  it("names the entries a correction broke its entry's tie with, for the PDF", () => {
+  it("names the entries a correction broke its entry’s tie with, for the PDF", () => {
     const board: Board = { activity: activityFixture(), judges: [judge("ana")], entries, scores: [], rounds: [] };
     expect(correctionView(board, correction({ brokeTie: { place: 1, entryIds: ["e1", "e2"] } })).brokeTie).toEqual({ place: 1, with: ["Ayla"] });
     expect(correctionView(board, correction()).brokeTie).toBeNull();

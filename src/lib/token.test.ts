@@ -59,7 +59,7 @@ describe("session tokens", () => {
 });
 
 describe("fingerprints", () => {
-  it("are the current one, plus the previous secret's while it rotates", () => {
+  it("are the current one, plus the previous secret’s while it rotates", () => {
     vi.stubEnv("SESSION_SECRET", OLD);
     const old = fingerprint("admin password");
     vi.stubEnv("SESSION_SECRET", NEW);

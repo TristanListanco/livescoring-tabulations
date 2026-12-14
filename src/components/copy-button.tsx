@@ -28,7 +28,17 @@ export function CopyButton({
 
   return (
     <button type="button" onClick={copy} className={className} aria-live="polite" aria-label={copied ? undefined : ariaLabel}>
-      {copied ? "Copied" : label}
+      {copied ? (
+        // Its words give way to a tick that draws itself, and "Copied".
+        <span className="swap-in inline-flex items-center gap-1.5">
+          <svg viewBox="0 0 16 16" className="toast-tick size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path pathLength={1} d="M3.5 8.5l3 3 6-7" />
+          </svg>
+          Copied
+        </span>
+      ) : (
+        label
+      )}
     </button>
   );
 }

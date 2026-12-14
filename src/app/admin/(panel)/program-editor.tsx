@@ -797,7 +797,7 @@ function RoundCard({
           </div>
           <p className="hint mt-1">
             {round.deliberate
-              ? "Its scores stay off the live results and the LED wall until its judges have reviewed and signed them, and you've signed it off."
+              ? "Its scores stay off the live results and the LED wall until its judges have reviewed and signed them, and you’ve signed it off."
               : "Each score shows on the live results and the LED wall as it comes in."}
           </p>
           {outOfTen}
@@ -854,7 +854,7 @@ function RoundCard({
                 {cutTooBig && (
                   <p id={`${id}cut-error`} role="alert" className="basis-full text-sm font-semibold text-danger">
                     {final
-                      ? `The final cut can't place more than the ${left} candidates left.`
+                      ? `The final cut can’t place more than the ${left} candidates left.`
                       : `Top ${round.cutSize} has to be fewer than the ${left} candidates left before this cut.`}
                   </p>
                 )}

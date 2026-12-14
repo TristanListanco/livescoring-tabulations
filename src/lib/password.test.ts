@@ -17,7 +17,7 @@ describe("password rules", () => {
     expect(passwordProblem("ab1!")).toBe("Passwords need at least 8 characters.");
   });
 
-  it("doesn't count spaces as special characters", () => {
+  it("doesn’t count spaces as special characters", () => {
     expect(passwordProblem("correct horse 1")).toBe("Passwords need a special character.");
   });
 
@@ -46,7 +46,7 @@ describe("passwords", () => {
     expect(await verifyPassword("anything", "not-a-hash")).toBe(false);
   });
 
-  it("hashes at OWASP's scrypt cost, and still verifies hashes made at the old one, which are made again", async () => {
+  it("hashes at OWASP’s scrypt cost, and still verifies hashes made at the old one, which are made again", async () => {
     const stored = await hashPassword("correct horse battery");
     expect(stored.split("$").slice(1, 4)).toEqual(["131072", "8", "1"]);
     expect(needsRehash(stored)).toBe(false);

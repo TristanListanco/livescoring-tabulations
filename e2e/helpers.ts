@@ -185,7 +185,7 @@ export async function lacksMigration051() {
     await send("entries", { id: entry, activity_id: activity, name: "Probe", position: 0 });
     await send(`activities?id=eq.${activity}`, { session_state: "live", current_entry_id: entry }, "PATCH");
     const scored = await send("scores", { activity_id: activity, judge_id: judge, entry_id: entry, value: 5 });
-    if (!scored.ok) throw new Error(`The 051 probe couldn't score: ${await scored.text()}`);
+    if (!scored.ok) throw new Error(`The 051 probe couldn’t score: ${await scored.text()}`);
     return !(await send(`scores?judge_id=eq.${judge}`, { value: 6 }, "PATCH")).ok;
   } finally {
     await fetch(`${api.url}/rest/v1/activities?id=eq.${activity}`, { method: "DELETE", headers: api.headers });

@@ -30,7 +30,7 @@ test.afterAll(async () => {
 test("a tie in a special award is broken in the deliberation before anyone signs, and the awards stay as they are", async ({ browser, page }) => {
   test.setTimeout(120_000);
   const missing050 = (await fetch(`${api.url}/rest/v1/activities?select=special_awards&limit=1`, { headers: api.headers })).status === 400;
-  test.skip(missing050, "This database doesn't have migration 050 yet.");
+  test.skip(missing050, "This database doesn’t have migration 050 yet.");
   await rest("activities", {
     id: ev.id,
     name: ev.name,
@@ -73,7 +73,7 @@ test("a tie in a special award is broken in the deliberation before anyone signs
   const tie = ana.getByRole("heading", { name: "Tie for 1st in Best in Content" });
   await expect(tie).toBeVisible();
   await expect(ana.getByText("Agila and Bagwis have the same points on Content.", { exact: false })).toBeVisible();
-  await expect(ana.getByRole("status").filter({ hasText: "A tie in Best in Content isn't broken yet" })).toBeVisible();
+  await expect(ana.getByRole("status").filter({ hasText: "A tie in Best in Content isn’t broken yet" })).toBeVisible();
   await expect(ana.getByRole("checkbox", { name: /sign off on them/ })).toHaveCount(0);
 
   // The organizer: the tie on the desk, and the awards locked in Settings.

@@ -106,7 +106,7 @@ export function JudgeRoundButton({
   }
   return (
     <ConfirmDialog triggerLabel={shown} triggerClassName={`${className} min-w-0`} title={`Judge ${round.name} now?`} confirmLabel={`Judge ${round.name}`} onConfirm={go}>
-      {current.name} still has {missing} {missing === 1 ? "score" : "scores"} to come. Judges&apos; screens will switch to {round.name}, and you can come
+      {current.name} still has {missing} {missing === 1 ? "score" : "scores"} to come. Judges’ screens will switch to {round.name}, and you can come
       back to {current.name} later.
     </ConfirmDialog>
   );
@@ -306,7 +306,7 @@ export function ProgramPanel({ board, live, compact = false, onReviewCut }: { bo
                             <ExportMenu
                               activityId={activity.id}
                               // Its standings, and each judge's sheets for every part in one PDF.
-                              options={[...sheetOptions(`round=${round.id}`, { noun: "Standings" }), { label: "Judges' score sheets (PDF)", query: `round=${round.id}&sheet=judges` }]}
+                              options={[...sheetOptions(`round=${round.id}`, { noun: "Standings" }), { label: "Judges’ score sheets (PDF)", query: `round=${round.id}&sheet=judges` }]}
                               className={action}
                               context={round.name}
                               align="right"
@@ -426,7 +426,7 @@ export function Deductions({ board, titleId, inline = false }: { board: Board; t
   const Given = inline ? "h4" : "h3";
   const event = activity.kind === "event";
   const types = activity.deductionTypes ?? [];
-  const kindOf = (perJudge: boolean | undefined) => (perJudge ? "off each judge's score" : "off the total raw score");
+  const kindOf = (perJudge: boolean | undefined) => (perJudge ? "off each judge’s score" : "off the total raw score");
   // An event's are its own deductions, each with its points typed; a pageant's its violations, or another typed here.
   const violations = event ? types.map((t) => ({ id: t.id, reason: `${t.name}, ${kindOf(t.perJudge)}`, points: null })) : (activity.violations ?? []);
   const open = deductionsOpen(board);
@@ -470,15 +470,15 @@ export function Deductions({ board, titleId, inline = false }: { board: Board; t
           <p className="hint mt-1 max-w-[65ch]">
             {event
               ? open
-                ? `Points off an entry's score. They close ${activity.liveScoring ? "when judging ends" : "when the deliberation starts"}.`
+                ? `Points off an entry’s score. They close ${activity.liveScoring ? "when judging ends" : "when the deliberation starts"}.`
                 : activity.sessionState === "deliberation"
-                  ? "The deliberation has started, so they're final."
-                  : "Judging has ended, so they're final."
+                  ? "The deliberation has started, so they’re final."
+                  : "Judging has ended, so they’re final."
               : open
-                ? "Points off a candidate's preliminary score. They close when pageant proper starts."
+                ? "Points off a candidate’s preliminary score. They close when pageant proper starts."
                 : activity.sessionState === "ended"
-                  ? "The session has ended, so they're final."
-                  : "Pageant proper has started, so they're final."}
+                  ? "The session has ended, so they’re final."
+                  : "Pageant proper has started, so they’re final."}
           </p>
         </div>
       )}
@@ -578,7 +578,7 @@ export function Deductions({ board, titleId, inline = false }: { board: Board; t
                       className="btn btn-sm shrink-0 px-2 text-prussian/75 hover:bg-danger/10 hover:text-danger pointer-coarse:min-w-11"
                       onClick={() => remove(d.id)}
                       disabled={pending}
-                      aria-label={who ? `Take back ${who.name}'s deduction for ${d.reason}` : `Take back the deduction for ${d.reason}`}
+                      aria-label={who ? `Take back ${who.name}’s deduction for ${d.reason}` : `Take back the deduction for ${d.reason}`}
                     >
                       <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
                         <path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
@@ -660,7 +660,7 @@ function CutTie({ group, size, final, picks, chair }: { group: TieGroup; size: n
       {/* Said as it changes: the chair's picks arrive while the organizer has this open. */}
       <p role="status" className="mt-1">
         {picks === null
-          ? `Waiting for ${chair ? `${chair}, the chair,` : "the chair"} to break it on their screen. If they can't, pair a device for them from the Judges tab.`
+          ? `Waiting for ${chair ? `${chair}, the chair,` : "the chair"} to break it on their screen. If they can’t, pair a device for them from the Judges tab.`
           : final
             ? `${who} placed ${listNames(picks.map((id, k) => ({ name: `${name(id)} as ${placeTitle(rank + k)}` })))}.`
             : `${who} chose ${listNames(picks.map((id) => ({ name: name(id) })))}.`}
@@ -745,7 +745,7 @@ export function StartRoundDeliberation({
       }}
     >
       Every judge has scored every candidate in {round.name}. Their screens switch to their scores in it: each reviews them, corrects any
-      that&apos;s wrong (saying why), and signs. Then you sign it off, and its scores go out on the live results and the LED wall.
+      that’s wrong (saying why), and signs. Then you sign it off, and its scores go out on the live results and the LED wall.
     </ConfirmDialog>
   );
 }
@@ -767,11 +767,11 @@ export function RoundDeliberationDesk({ board, round, signatures }: { board: Boa
   return (
     <div className="flex min-h-0 flex-1 flex-col items-start gap-4 overflow-y-auto border-t border-oxford px-6 py-5">
       <p className="max-w-xl text-[15px] leading-relaxed text-powder">
-        Each judge reviews their scores in {round.name}, corrects any that&apos;s wrong (saying why), then signs. Its scores stay off the live results and
+        Each judge reviews their scores in {round.name}, corrects any that’s wrong (saying why), then signs. Its scores stay off the live results and
         the LED wall until you sign it off.
       </p>
       {/* As the desk's judge tiles: those done step back, those still reviewing stand out. */}
-      <ul aria-label="Judges' signatures" className="grid w-full max-w-xl gap-2">
+      <ul aria-label="Judges’ signatures" className="grid w-full max-w-xl gap-2">
         {judges.map((j) => (
           <li
             key={j.id}
@@ -808,7 +808,7 @@ export function RoundDeliberationDesk({ board, round, signatures }: { board: Boa
             <label className="mt-3 flex items-start gap-3 text-[15px]">
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-5 shrink-0" />
               <span>
-                I&apos;ve checked the scores in {round.name} and sign them off. Its results PDF shows <span className="font-semibold">(Sgd.)</span> beside
+                I’ve checked the scores in {round.name} and sign them off. Its results PDF shows <span className="font-semibold">(Sgd.)</span> beside
                 my name.
               </span>
             </label>
@@ -1016,7 +1016,7 @@ export function CutDialog({ board, roundId, onClose }: { board: Board; roundId: 
                   return r;
                 }}
               >
-                Who goes through is open again, and judging can&apos;t move past this cut until you confirm it again. This only works until judges score
+                Who goes through is open again, and judging can’t move past this cut until you confirm it again. This only works until judges score
                 anything after it.
               </ConfirmDialog>
             )}

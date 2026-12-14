@@ -196,7 +196,7 @@ export type DeliberationTie = {
 };
 
 const DIGITS: Key[] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
-const NETWORK_ERROR = "The score didn't save. Check your connection and try again.";
+const NETWORK_ERROR = "The score didn’t save. Check your connection and try again.";
 /** Waits before sending a score again after it didn't reach the server. */
 const RESEND_DELAYS_MS = [1_500, 4_000];
 
@@ -255,7 +255,7 @@ function WarningIcon() {
  * (an event's, or a pageant sub-activity whose results are live: see showingBoard), in front of the audience too.
  */
 const scoreNote = (activity: Activity) =>
-  activity.liveScoring ? "Once you submit it, it's final, and it shows on the live results at once." : "Once you submit it, it's final.";
+  activity.liveScoring ? "Once you submit it, it’s final, and it shows on the live results at once." : "Once you submit it, it’s final.";
 
 /** A judge's own score as they think of it: the score, or criteria points out of 100. */
 function myScoreText(value: number, activity: Activity): string {
@@ -296,7 +296,9 @@ type Submission = {
   error: string | null;
 };
 
-type PanelToast = { content: React.ReactNode; entryId?: string };
+/** `id`: a fresh one for each message, so one that replaces another starts its time (and its fade out) again. */
+type PanelToast = { content: React.ReactNode; entryId?: string; id: number };
+let toastCount = 0;
 const ToastContext = createContext<[PanelToast | null, (toast: PanelToast | null) => void]>([null, () => {}]);
 
 /**
@@ -306,11 +308,20 @@ const ToastContext = createContext<[PanelToast | null, (toast: PanelToast | null
  */
 export function ToastKeeper({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<PanelToast | null>(null);
-  // Each message stays a few seconds from when it's shown; a newer one starts the time again.
+  // Each message stays a few seconds from when it's shown; a newer one starts the time again. Its fade out (.judge-toast)
+  // starts just before this removes it: keep the two in step. Away from the screen, it waits, and shows afresh on return.
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 3500);
-    return () => clearTimeout(timer);
+    const timer = document.hidden ? undefined : setTimeout(() => setToast(null), 3500);
+    const onVisibility = () => {
+      clearTimeout(timer);
+      if (!document.hidden) setToast((t) => t && { ...t, id: ++toastCount });
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [toast]);
   return <ToastContext value={[toast, setToast]}>{children}</ToastContext>;
 }
@@ -403,7 +414,7 @@ export function ScoringPanel({
   const [toast, setToast] = use(ToastContext);
   const approved = gate.status === "approved";
 
-  const showToast = (content: React.ReactNode, entryId?: string) => setToast({ content, entryId });
+  const showToast = (content: React.ReactNode, entryId?: string) => setToast({ content, entryId, id: ++toastCount });
   const onSaved = (entry: Entry, value: number, typed: PendingScore["typed"]) => {
     setJustSaved((m) => new Map(m).set(entry.id, value));
     // At their own pace, on to the next entry they haven't scored.
@@ -480,17 +491,17 @@ export function ScoringPanel({
     showToast(
       c.valuesHidden ? (
         agree ? (
-          <>You agreed to {c.judgeName}&apos;s correction.</>
+          <>You agreed to {c.judgeName}’s correction.</>
         ) : (
-          <>You disagreed, so {c.judgeName}&apos;s score stays as it was.</>
+          <>You disagreed, so {c.judgeName}’s score stays as it was.</>
         )
       ) : agree ? (
         <>
-          You agreed to change {c.judgeName}&apos;s score to <span className="tabular whitespace-nowrap">{c.to}</span>.
+          You agreed to change {c.judgeName}’s score to <span className="tabular whitespace-nowrap">{c.to}</span>.
         </>
       ) : (
         <>
-          You disagreed, so {c.judgeName}&apos;s score stays <span className="tabular whitespace-nowrap">{c.from}</span>.
+          You disagreed, so {c.judgeName}’s score stays <span className="tabular whitespace-nowrap">{c.from}</span>.
         </>
       ),
     );
@@ -546,7 +557,7 @@ export function ScoringPanel({
         and how many of its candidates this judge has scored, which opens their scores (there's no list beside the keypad).
       */}
       <header
-        className={`judge-header flex items-center gap-x-3 border-b border-oxford px-4 sm:px-6 ${pageant ? "py-2" : "flex-wrap gap-y-2 py-3 sm:flex-nowrap"} ${immersive ? "judge-bar-away" : ""}`}
+        className={`judge-header flex items-center gap-x-3 border-b border-oxford px-4 sm:px-6 ${pageant ? "py-2" : "flex-wrap gap-y-2 py-3 sm:flex-nowrap"} ${immersive ? "judge-bar-away" : "relative"}`}
         data-shown={bar.shown || undefined}
       >
         {pageant ? (
@@ -624,7 +635,7 @@ export function ScoringPanel({
                 await leavePortal();
               }}
             >
-              To judge again, you&apos;ll need your judge code and the organizer&apos;s approval.
+              To judge again, you’ll need your judge code and the organizer’s approval.
             </ConfirmDialog>
           ) : (
             <form action={leavePortal}>
@@ -632,6 +643,10 @@ export function ScoringPanel({
             </form>
           )}
         </div>
+        {/* The judge's count as a hairline along the header's foot; the "of … scored" beside it says it in words. */}
+        {counting && (!pageant || round) && entries.length > 0 && (
+          <progress aria-hidden className="progress progress-on-navy absolute inset-x-0 bottom-0 h-0.5 rounded-none" value={scores.size} max={entries.length} />
+        )}
       </header>
       {assistance && <AssistStatus current={assistance.current} />}
       {/* While judging, turning a phone or tablet away from its judge hides the screen (unless turned off in Settings). */}
@@ -645,18 +660,17 @@ export function ScoringPanel({
       <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
         {/* A short message (a score saved, a vote cast), just under the header so the judge's name and count stay in view. */}
         {toast && (
-          <p
-            role="status"
-            className={
-              toastQuiet
-                ? "sr-only"
-                : "toast-in absolute inset-x-4 top-3 z-10 mx-auto flex max-w-md items-center gap-2 rounded-xl bg-mint px-4 py-3.5 font-semibold text-prussian shadow-lg shadow-prussian/40"
-            }
-          >
-            <svg viewBox="0 0 16 16" className="size-5 shrink-0 text-regal" aria-hidden>
-              <path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <span className="min-w-0 text-balance">{toast.content}</span>
+          <p role="status" className={toastQuiet ? "sr-only" : "absolute inset-x-4 top-3 z-10 mx-auto max-w-md"}>
+            {/* Drawn afresh for each message (the region itself stays), so its tick draws and its fade out restarts. */}
+            <span
+              key={toast.id}
+              className="judge-toast flex items-center gap-2 rounded-xl bg-mint px-4 py-3.5 font-semibold text-prussian shadow-lg shadow-prussian/40"
+            >
+              <svg viewBox="0 0 16 16" className="toast-tick size-5 shrink-0 text-regal" aria-hidden>
+                <path pathLength={1} d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="min-w-0 text-balance">{toast.content}</span>
+            </span>
           </p>
         )}
         {counting && !pageant && (
@@ -673,7 +687,7 @@ export function ScoringPanel({
             <p role="status" className="mb-4 flex w-full max-w-md items-start gap-2 text-sm text-powder lg:max-w-lg">
               <GuideIcon className="mt-0.5" />
               <span>
-                {toVote[0].judgeName} asks to correct a score. You&apos;ll vote once {correcting ? "your correction is done" : "your score is in"}.
+                {toVote[0].judgeName} asks to correct a score. You’ll vote once {correcting ? "your correction is done" : "your score is in"}.
               </span>
             </p>
           )}
@@ -682,7 +696,7 @@ export function ScoringPanel({
           {failed && failed.entry.id !== currentId && (
             <p role="alert" className={`mb-4 w-full max-w-md rounded-xl border border-danger-soft px-4 py-3 font-semibold lg:max-w-lg ${ERROR_TEXT}`}>
               <WarningIcon />
-              Your score for {failed.entry.name} didn&apos;t save. {failed.error}
+              Your score for {failed.entry.name} didn’t save. {failed.error}
             </p>
           )}
 
@@ -1048,7 +1062,7 @@ function CorrectionVote({ view, onVoted }: { view: CorrectionView; onVoted: (agr
   const vote = (agree: boolean) =>
     startTransition(async () => {
       setError(null);
-      const result = await voteOnCorrection(view.id, agree).catch(() => ({ ok: false as const, error: "Your vote didn't go through. Check your connection and try again." }));
+      const result = await voteOnCorrection(view.id, agree).catch(() => ({ ok: false as const, error: "Your vote didn’t go through. Check your connection and try again." }));
       if (!result.ok) {
         setError(result.error);
         return;
@@ -1165,7 +1179,7 @@ function CorrectionStatus({
           onClick={() =>
             startTransition(async () => {
               setError(null);
-              const result = await withdrawCorrection(mine.id).catch(() => ({ ok: false as const, error: "That didn't go through. Check your connection and try again." }));
+              const result = await withdrawCorrection(mine.id).catch(() => ({ ok: false as const, error: "That didn’t go through. Check your connection and try again." }));
               if (!result.ok) setError(result.error);
             })
           }
@@ -1192,7 +1206,7 @@ function CorrectionStatus({
       ) : (
         mine?.status === "rejected" && (
           <p className="mt-2 text-sm text-balance">
-            Your correction to <span className="tabular">{mine.to}</span> wasn&apos;t accepted{mine.decidedBy === "organizer" ? " by the organizer" : ": a judge disagreed"}.
+            Your correction to <span className="tabular">{mine.to}</span> wasn’t accepted{mine.decidedBy === "organizer" ? " by the organizer" : ": a judge disagreed"}.
           </p>
         )
       )}
@@ -1263,9 +1277,9 @@ function DeviceGateCard({ gate }: { gate: Exclude<DeviceGate, { status: "approve
   }
   return (
     <div role="status" className="my-auto flex w-full max-w-md flex-col items-center pb-5 text-center">
-      <h1 className="judge-title">This device isn&apos;t approved</h1>
+      <h1 className="judge-title">This device isn’t approved</h1>
       <p className="judge-lede mt-3">
-        The organizer signed it out or approved another one for you. If you&apos;re judging on this one, ask again.
+        The organizer signed it out or approved another one for you. If you’re judging on this one, ask again.
       </p>
       <form action={requestApproval} className="mt-6">
         <button className="btn h-14 bg-mint px-6 text-lg text-prussian hover:bg-white">Ask for approval again</button>
@@ -1339,7 +1353,11 @@ function WaitingCard({
     deliberation: { title: "The judges are deliberating", body: "Your scores appear here to review and sign." },
     ended: {
       title: "Judging has ended",
-      body: `Thank you, ${firstName}. You scored ${scoredCount} of ${entryCount} ${entryCount === 1 ? "entry" : "entries"}${live && scoredCount ? ", and your scores are on the live results" : ""}.`,
+      // A pageant's count would be the last sub-activity's alone (none, if nothing was on screens): it thanks them instead.
+      body:
+        activity.kind === "pageant"
+          ? `Thank you for judging ${activity.name}, ${firstName}.`
+          : `Thank you, ${firstName}. You scored ${scoredCount} of ${entryCount} ${entryCount === 1 ? "entry" : "entries"}${live && scoredCount ? ", and your scores are on the live results" : ""}.`,
     },
   };
   const tabulatorCopy: Partial<typeof copy> = {
@@ -1353,7 +1371,7 @@ function WaitingCard({
   const noun = activity.kind === "pageant" ? "candidate" : "entry";
   const ownPaceCopy: Partial<typeof copy> = {
     waiting: {
-      title: `You've scored every ${noun}`,
+      title: `You’ve scored every ${noun}`,
       body: `${activity.kind === "pageant" ? "The organizer" : "The chair"} starts the deliberation once every judge has. Open any ${noun} in your scores to see it again.`,
     },
     scored: { title: "Your score is in", body: `Open any ${noun} in your scores to see it again.` },
@@ -1371,7 +1389,7 @@ function WaitingCard({
     : properSoon
       ? { title: "Pageant proper starts soon", body: "Your screen opens by itself when it does. Keep this page open." }
       : offPanel
-        ? { title: "Waiting for your part of the pageant", body: `${round?.name ?? "This part"} has its own judges. Your screen opens by itself when it's your turn.` }
+        ? { title: "Waiting for your part of the pageant", body: `${round?.name ?? "This part"} has its own judges. Your screen opens by itself when it’s your turn.` }
         : betweenRounds
           ? {
               title: segmentFresh
@@ -1382,13 +1400,13 @@ function WaitingCard({
           : view.kind === "scored" && partsLeft
             ? partsLeft.length
               ? { title: "Your score is in", body: `Next, score ${view.entry.name} in ${partsLeft[0].name}.` }
-              : { title: "You've scored every part", body: "Wait for the next candidate. The organizer shows them once every judge has scored." }
+              : { title: "You’ve scored every part", body: "Wait for the next candidate. The organizer shows them once every judge has scored." }
             : reopened && view.kind === "scored"
               ? { title: "Your score is in", body: "You can change it until the deliberation." }
               : ((ownPace ? ownPaceCopy[view.kind] : undefined) ?? (movesEntries ? tabulatorCopy[view.kind] : undefined) ?? copy[view.kind]);
 
   const submitted = correction ?? (
-    <p className="mt-2 text-sm text-powder">Your score is in, and it&apos;s final.{live && " It's on the live results now."}</p>
+    <p className="mt-2 text-sm text-powder">Your score is in, and it’s final.{live && " It’s on the live results now."}</p>
   );
 
   if (folded) return <h1 className="sr-only">{folded}</h1>;
@@ -1404,7 +1422,7 @@ function WaitingCard({
             <p className="min-w-36 flex-1 text-powder">
               No. {view.number} <span className="font-semibold text-mint">{view.entry.name}</span>
             </p>
-            <ScoreFigure value={view.value} activity={activity} className="ml-auto text-4xl" />
+            <ScoreFigure value={view.value} activity={activity} className="pop-in ml-auto text-4xl" />
           </div>
           {wall && <WallLine className="mt-1 text-right">{wall(view.value)}</WallLine>}
           {points && <PointsList points={points} decimals={activity.decimals} />}
@@ -1423,7 +1441,7 @@ function WaitingCard({
               No. {view.number} <span className="font-semibold text-mint">{view.entry.name}</span>
             </p>
           </div>
-          <ScoreFigure value={view.value} activity={activity} className="mt-2 block text-6xl" />
+          <ScoreFigure value={view.value} activity={activity} className="pop-in mt-2 block text-6xl" />
           {wall && <WallLine className="mt-1">{wall(view.value)}</WallLine>}
           {points && <PointsList points={points} decimals={activity.decimals} centered />}
           {submitted}
@@ -1440,7 +1458,7 @@ function WaitingCard({
             <path d="M10 7.5V11l2.2 1.6M8 2.5h4" />
           </svg>
           <span>
-            You have <span className="tabular font-semibold">{clock(timerSeconds)}</span> to score each entry once it&apos;s shown. Your
+            You have <span className="tabular font-semibold">{clock(timerSeconds)}</span> to score each entry once it’s shown. Your
             screen turns green while you score, yellow as time runs short, and red when scoring closes.
           </span>
         </p>
@@ -1583,7 +1601,7 @@ function OverallRanking({ ranking, part }: { ranking: DeliberationRank[]; part?:
         Overall ranking
       </h2>
       <p className="mt-1 text-sm text-powder">
-        Every judge&apos;s scores{part && ` in ${part}`} together, as they stand now. Your own scores are below.
+        Every judge’s scores{part && ` in ${part}`} together, as they stand now. Your own scores are below.
       </p>
       <ol className="mt-3 divide-y divide-oxford">
         {ranking.map((row) => (
@@ -1639,7 +1657,7 @@ function TieCard({ tie, canCorrect, onCorrect }: { tie: DeliberationTie; canCorr
             </li>
           ))}
         </ol>
-        <p className="mt-2 text-powder">
+        <p className="hang-quote mt-2 text-powder">
           &ldquo;{tie.broken.reason}&rdquo;{tie.broken.by && <> Broken by {tie.broken.by}.</>}
         </p>
       </div>
@@ -1657,12 +1675,12 @@ function TieCard({ tie, canCorrect, onCorrect }: { tie: DeliberationTie; canCorr
       {tie.award ? (
         <p className="mt-1">
           {listNames(tie.entries)} have the same points on {tie.award.criteria.join(", ")}. A judge breaks the tie by correcting their score for one
-          of them, saying why. Nobody signs until it&apos;s broken.
+          of them, saying why. Nobody signs until it’s broken.
         </p>
       ) : (
         <p className="mt-1">
           {listNames(tie.entries)} have the same average. A judge breaks the tie by correcting their score for one of them, saying why. Nobody signs
-          until it&apos;s broken.
+          until it’s broken.
         </p>
       )}
       {tie.step && <p className="mt-1.5 text-sm text-powder">A change of {tie.step} or more moves the average: the averages are compared as shown.</p>}
@@ -1700,7 +1718,7 @@ function SignOffPanel({ deliberation }: { deliberation: Deliberation }) {
   const sign = () =>
     startTransition(async () => {
       setError(null);
-      const result = await signOff(touch ? drawing : null).catch(() => ({ ok: false as const, error: "Your signature didn't save. Check your connection and try again." }));
+      const result = await signOff(touch ? drawing : null).catch(() => ({ ok: false as const, error: "Your signature didn’t save. Check your connection and try again." }));
       if (!result.ok) setError(result.error);
     });
 
@@ -1713,7 +1731,7 @@ function SignOffPanel({ deliberation }: { deliberation: Deliberation }) {
         <>
           <SignatureMark signature={signature} />
           <p role="status" className="mt-3 text-powder">
-            You&apos;ve signed. {count}{" "}
+            You’ve signed. {count}{" "}
             {deliberation.part ? "The organizer signs it off once everyone has, and its scores go out then." : "The organizer ends the session once everyone has."}
           </p>
         </>
@@ -1721,11 +1739,11 @@ function SignOffPanel({ deliberation }: { deliberation: Deliberation }) {
         <p className="mt-1 text-powder">Signing needs a database update. Ask the organizer.</p>
       ) : anyOpen ? (
         <p role="status" className="mt-1 text-powder">
-          A score correction is still open. You can sign once it&apos;s settled. {count}
+          A score correction is still open. You can sign once it’s settled. {count}
         </p>
       ) : tied ? (
         <p role="status" className="mt-1 text-powder">
-          A tie in {rankTied || !awardTied ? "the ranking" : awardTied.name} isn&apos;t broken yet. You sign once a judge has corrected a score to break it.{" "}
+          A tie in {rankTied || !awardTied ? "the ranking" : awardTied.name} isn’t broken yet. You sign once a judge has corrected a score to break it.{" "}
           {count}
         </p>
       ) : (
@@ -1741,7 +1759,7 @@ function SignOffPanel({ deliberation }: { deliberation: Deliberation }) {
             <label className="mt-3 flex items-start gap-3 text-[15px]">
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-mint" />
               <span>
-                I&apos;ve reviewed my scores and sign off on them. Your score sheet shows <span className="font-semibold">(Sgd.)</span> beside your name.
+                I’ve reviewed my scores and sign off on them. Your score sheet shows <span className="font-semibold">(Sgd.)</span> beside your name.
               </span>
             </label>
           )}
@@ -1781,9 +1799,9 @@ function ChairStartsDeliberation({ ready }: { ready: boolean }) {
           triggerClassName="btn mt-4 h-14 w-full bg-mint text-lg text-prussian hover:bg-white"
           title="Start the deliberation?"
           confirmLabel="Start deliberation"
-          onConfirm={() => startDeliberation().catch(() => ({ ok: false as const, error: "That didn't go through. Check your connection and try again." }))}
+          onConfirm={() => startDeliberation().catch(() => ({ ok: false as const, error: "That didn’t go through. Check your connection and try again." }))}
         >
-          Every entry is scored. Each judge reviews their scores and notes, corrects any that&apos;s wrong, then signs. The results show once every judge
+          Every entry is scored. Each judge reviews their scores and notes, corrects any that’s wrong, then signs. The results show once every judge
           has signed.
         </ConfirmDialog>
       ) : (
@@ -1829,7 +1847,7 @@ function EntryControls({
     startTransition(async () => {
       setError(null);
       // From the entry on this screen: if judges were moved on meanwhile, the server says so rather than moving them back.
-      const result = await moveToEntry(entryId, activity.currentEntryId).catch(() => ({ ok: false as const, error: "That didn't go through. Check your connection and try again." }));
+      const result = await moveToEntry(entryId, activity.currentEntryId).catch(() => ({ ok: false as const, error: "That didn’t go through. Check your connection and try again." }));
       if (!result.ok) setError(result.error);
     });
   };
@@ -1844,7 +1862,7 @@ function EntryControls({
         {moving ? (
           <span className="inline-flex items-center gap-2">
             <Spinner />
-            Showing {moving.name} on judges&apos; screens…
+            Showing {moving.name} on judges’ screens…
           </span>
         ) : !entry
           ? `No ${noun} on screen yet.`
@@ -1872,9 +1890,9 @@ function EntryControls({
             triggerDisabled={pending}
             title="Start the deliberation?"
             confirmLabel="Start deliberation"
-            onConfirm={() => startDeliberation().catch(() => ({ ok: false as const, error: "That didn't go through. Check your connection and try again." }))}
+            onConfirm={() => startDeliberation().catch(() => ({ ok: false as const, error: "That didn’t go through. Check your connection and try again." }))}
           >
-            Every entry is scored. Each judge reviews their scores and notes, corrects any that&apos;s wrong, then signs. The results show once every
+            Every entry is scored. Each judge reviews their scores and notes, corrects any that’s wrong, then signs. The results show once every
             judge has signed.
           </ConfirmDialog>
         ) : (
@@ -1961,7 +1979,7 @@ function KeypadKey({ label, onPress, ariaLabel, disabled = false }: { label: Rea
       onClick={onPress}
       aria-label={ariaLabel}
       disabled={disabled}
-      className="tabular h-[clamp(2.75rem,6.5vh,5.5rem)] rounded-2xl bg-oxford ring-1 ring-powder/15 ring-inset disabled:pointer-events-none disabled:opacity-40 md:h-[clamp(3.25rem,8.5vh,5.5rem)] lg:h-[clamp(3.75rem,9.5vh,6rem)] text-[clamp(1.75rem,4.5vh,2.5rem)] lg:text-[clamp(2rem,5vh,2.75rem)] font-semibold text-mint transition-colors select-none hover:bg-regal active:scale-[0.97] active:bg-regal"
+      className="tabular h-[clamp(2.75rem,6.5vh,5.5rem)] rounded-2xl bg-oxford ring-1 ring-powder/15 ring-inset disabled:pointer-events-none disabled:opacity-40 md:h-[clamp(3.25rem,8.5vh,5.5rem)] lg:h-[clamp(3.75rem,9.5vh,6rem)] text-[clamp(1.75rem,4.5vh,2.5rem)] lg:text-[clamp(2rem,5vh,2.75rem)] font-semibold text-mint select-none motion-safe:transition-[scale] hover:bg-regal active:scale-[0.97] active:bg-regal"
     >
       {label}
     </button>
@@ -2001,7 +2019,7 @@ function ConfirmScore({
   entry,
   onConfirm,
   title = `Submit this score for ${entry.name}?`,
-  note = "Once you submit it, it's final.",
+  note = "Once you submit it, it’s final.",
   confirmLabel = "Submit",
   confirmDisabled = false,
   children,
@@ -2073,7 +2091,7 @@ function useCorrectionRequest(entry: Entry, correcting: Correcting | undefined, 
     setError(null);
     const result = await (correcting.rescore ? rescore(entry.id, typed, correcting.roundId) : requestCorrection(entry.id, typed, reason, correcting.roundId)).catch(() => ({
       ok: false as const,
-      error: "That didn't go through. Check your connection and try again.",
+      error: "That didn’t go through. Check your connection and try again.",
     }));
     setAsking(false);
     if (!result.ok) {
@@ -2241,7 +2259,7 @@ function EntryTitle({
   const big = entry.photoUrl ? stage : null;
   const name = (
     // A div, not a p: a heading can't sit inside a paragraph.
-    <div className={`judge-title min-w-0 wrap-anywhere ${big ? "" : "flex-1"} ${large ? "lg:text-5xl" : ""}`}>
+    <div className={`judge-title min-w-0 wrap-anywhere ${big ? "" : "flex-1"} ${large ? "text-[clamp(1.75rem,0.5rem+3.75vw,3rem)]" : ""}`}>
       <span className="tabular font-semibold text-powder">No. {number}</span> <h1 className="inline">{entry.name}</h1>
     </div>
   );
@@ -2344,7 +2362,7 @@ const signOutLabel = (
 const PRIMARY =
   "judge-primary btn mt-3 h-[clamp(3.25rem,7vh,4.5rem)] w-full bg-mint text-xl text-prussian hover:bg-white disabled:bg-oxford disabled:text-powder disabled:opacity-100 disabled:ring-1 disabled:ring-inset disabled:ring-powder/40 md:mt-4 md:h-[clamp(3.5rem,8vh,4.5rem)] lg:h-[clamp(3.25rem,7vh,4.5rem)]";
 
-const TIME_UP = "Time's up, so scoring has closed. Ask the organizer to reopen it.";
+const TIME_UP = "Time’s up, so scoring has closed. Ask the organizer to reopen it.";
 /** The confirmation, if time runs out while it's open: it says so, and can't submit until the organizer reopens scoring. */
 const TIME_UP_DIALOG = { note: TIME_UP, confirmDisabled: true };
 

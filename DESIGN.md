@@ -217,7 +217,7 @@ A cool navy-to-mint family that reads as one voice in daylight and on stage, wit
 - **Danger Soft** (`danger-soft`): errors and warnings on navy, where Danger is too dark to read.
 - **Tally** (`tally`): the on-air dot of a live session. Only ever a dot, never text.
 - **Judging** (`judging`): the teal dot of a session whose scores wait for a deliberation.
-- **Go, Caution, Stop** (`go`, `caution`, `stop`): the scoring timer's bar and the deep tint a judge's screen takes while it runs (green, amber as it closes, red once it has), always under navy text with the time left in words.
+- **Go, Caution, Stop** (`go`, `caution`, `stop`): the scoring timer's bar (green, amber as it closes, red once it has), always under navy text with the time left in words. Their deep shades (`go-deep`, `caution-deep`, `stop-deep`) are what a judge's whole screen takes while it runs, and the operator's quiet timer on the desk.
 - **Chroma Key** (`chroma-key`): the LED lower third's keying green. A broadcast requirement, never a colour of the design.
 
 ### Dark admin theme
@@ -242,8 +242,8 @@ The results PDFs can't read the CSS tokens, so they carry the palette as literal
 **Character:** One family carries the whole booth. Titles go light and large in the display cut, so a page's name is calm rather than loud; labels and actions go semibold, so what to press is never in doubt.
 
 ### Hierarchy
-- **Display** (300, 2.375rem from 640px wide and 2rem below, 1.15, -0.01em): a page's title: the activity's name, the sign-in screens.
-- **Headline** (300, 2.25rem from 768px wide and 1.75rem below, 1.15, -0.01em): the judge's screen title: the entry being scored, the screen's state.
+- **Display** (300, fluid from 2rem to 2.375rem as the screen widens, 1.15, -0.01em): a page's title: the activity's name, the sign-in screens.
+- **Headline** (300, fluid from 1.75rem to 2.25rem, and to 3rem beside the keypad on a wide screen, 1.15, -0.01em): the judge's screen title: the entry being scored, the screen's state.
 - **Title** (300, 1.25rem, 1.375, -0.01em): a section's title inside a page or a dialog, and a card's or a dialog's title on the judges' screens too.
 - **Body** (400, 16px, 1.5): running text and table cells. Fields, notes and the sidebar are a step smaller at 15px (fields go back to 16px on touch, so iOS doesn't zoom).
 - **Action** (600, 15px): buttons and text actions.
@@ -259,6 +259,8 @@ The results PDFs can't read the CSS tokens, so they carry the palette as literal
 
 **The Tabular Score Rule.** Every number that can change is set in tabular figures, so a live board never shimmies as scores arrive.
 
+**The Typesetter’s Rule.** Apostrophes and quotation marks are curly (’ “ ”), never straight, in everything a person reads; names keep what was typed. Underlines sit 0.2em below the text, clear of the g’s and y’s. A card’s title (an activity’s or a draft’s name in a list) stops at two lines; its page has the whole name.
+
 ## Layout
 
 The admin panel is a sidebar and a content column on mint. From 1024px the sidebar stands at 16rem and collapses to 4.75rem of icons; below that it's a drawer from the left. Content sits in a single readable column (48rem for most forms and settings, 56rem for a pageant's program, the full width for the session desk), built from white cards stacked with 16 to 24px between them and 20px inside. Setup forms run as one page of titled sections, with an index of what's done beside them from 1280px and as a sticky chip row above them below that.
@@ -269,13 +271,15 @@ The judge's screen is a single column centred on navy: the entry, then the keypa
 
 Spacing steps by 4px; controls are 44px tall (36px for small ones with a mouse, back to 44px on touch).
 
+A page is at least one screen tall in `svh`, so it doesn't shift as a phone's address bar folds away; a screen that must fit exactly what's visible (the judge's screen, the projected results) is `h-dvh`.
+
 ## Elevation & Depth
 
 Flat by default. Surfaces sit on the page with hairline borders and tonal fills (white on mint, oxford on prussian); nothing at rest casts a shadow except the active sidebar row and tab, which lift by a single hairline of shade onto the card colour. A shadow means "this floats over the page": dialogs, toasts and popovers. A modal's backdrop dims the page to Prussian at 60% with a slight blur. The LED wall alone is the exception: it's on air, so it takes a broadcast pageant's finish (see LED Lower Third).
 
 ### Shadow Vocabulary
 - **Resting hairline** (`box-shadow: 0 1px 2px rgb(11 37 69 / 0.08)`): the active sidebar row and tab only.
-- **Floating** (`box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25)`): dialogs.
+- **Floating** (`shadow-2xl`: `0 25px 50px -12px rgb(11 37 69 / 0.35)`): dialogs. Shadows are navy, never grey: the theme's `shadow-lg`, `shadow-xl` and `shadow-2xl` are all tinted Prussian.
 - **Toast** (`box-shadow: 0 10px 15px -3px rgb(11 37 69 / 0.4), 0 4px 6px -4px rgb(11 37 69 / 0.4)`): a confirmation that floats over a judge's screen or the panel.
 - **Stage separation** (`box-shadow: 0 0 0 1px rgb(159 194 234 / 0.22)`): keeps the navy desk apart from the near-navy page in dark mode.
 
@@ -314,6 +318,14 @@ Calm and decisive: soft pills, one filled primary per moment, everything else qu
 
 ### Choices
 Radio and checkbox options as bordered 12px tiles on white; the selected one fills Regal with Mint text, so a decision is visible at a glance.
+
+### Progress
+How far something has got, drawn as a 3px hairline (`.progress`, a native `<progress>`) beside the count that says it in words: Regal on a Line track on light pages, Mint on Oxford on navy (`.progress-on-navy`). It runs along the top edge of the live desk, along the foot of a judge's header, and under an event's scores in on Activities. It isn't a state, so it stays in the family's colours.
+
+### Motion
+Short and quiet, there to say something happened, never to decorate. What arrives fades or rises in (pages, a judge's next entry, dialogs, toasts); a tick draws itself when something worked (a toast, Copy, a consent box); a submitted score settles onto its card; a refusal (a judge's refused score, a wrong password or code) nudges sideways once; a cleared signature dissolves; a link's arrow leans toward where it goes. Under reduced motion, nothing moves: fades stay, as they carry no movement.
+
+Interface motion takes 300ms or less on two curves: `--ease-out` for whatever arrives or leaves (a close starts at once, never easing in), `--ease-in-out` for whatever moves across the screen (the sidebar, the live board’s rows). The projected board and the LED wall take longer, so a room can follow. Nothing grows from nothing: a menu opens at 95% from its button, a tick or a radio’s dot fades in from half size. What’s used all day (buttons, the sidebar, tabs, the keypad) changes colour at once on hover; only a press moves it, in to 97%. A toast waits while it’s pointed at or the screen is hidden, so it’s never missed (a judge’s shows afresh on their return).
 
 ### Navigation
 The sidebar's rows are 40px (44px on touch), 12px corners, 15px. Idle rows are ink at 70%, lighting to white at 60% on hover; the open section sits on white with the resting hairline. The open activity's tabs nest under it with a 2px Regal bar marking the current one.

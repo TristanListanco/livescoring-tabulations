@@ -91,7 +91,7 @@ export function CatchUp({ activityId, since }: { activityId: string; since: stri
 export function ReviewDevicesButton({ judge, className = "btn btn-quiet btn-sm" }: { judge: Judge; className?: string }) {
   return (
     <button type="button" className={className} onClick={() => window.dispatchEvent(new Event(REVIEW_DEVICES))}>
-      Review<span className="sr-only"> {judge.name}&apos;s waiting device</span>
+      Review<span className="sr-only"> {judge.name}’s waiting device</span>
     </button>
   );
 }
@@ -168,17 +168,17 @@ export function DeviceApproval({ judge, devices, end }: { judge: Judge; devices:
             <ConfirmDialog
               triggerLabel={
                 <>
-                  Sign out<span className="sr-only"> {judge.name}&apos;s device</span>
+                  Sign out<span className="sr-only"> {judge.name}’s device</span>
                 </>
               }
               triggerClassName="btn btn-quiet btn-sm"
-              title={`Sign out ${judge.name}'s device?`}
+              title={`Sign out ${judge.name}’s device?`}
               tone="danger"
               confirmLabel="Sign out device"
               onConfirm={() => reach(() => revokeDevice(approved.id))}
             >
-              {approved.label} can&apos;t score from now on. {judge.name} signs in again with their code, and you approve the new device here. Scores
-              they&apos;ve already submitted stay.
+              {approved.label} can’t score from now on. {judge.name} signs in again with their code, and you approve the new device here. Scores
+              they’ve already submitted stay.
             </ConfirmDialog>
           )}
           {end && <span className="ml-auto">{end}</span>}

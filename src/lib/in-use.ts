@@ -27,8 +27,8 @@ export function activityInUse(activities: Held[], waitingIds: ReadonlySet<string
 
 /** Why an account can't sign out (or be deleted) while an activity is in use, in the panel's words. */
 export function inUseMessage(inUse: InUse, doing: string): string {
-  if (inUse.pausable) return `${inUse.name} is between its preliminary and pageant proper, so you can't ${doing} now. Pause it on its Session tab first.`;
+  if (inUse.pausable) return `${inUse.name} is between its preliminary and pageant proper, so you can’t ${doing} now. Pause it on its Session tab first.`;
   return inUse.running
-    ? `${inUse.name} is running, so you can't ${doing} now. End its session first.`
-    : `Judges are waiting on ${inUse.name}, so you can't ${doing} now. Start or end its session, or sign their devices out first.`;
+    ? `${inUse.name} is running, so you can’t ${doing} now. End its session first.`
+    : `Judges are waiting on ${inUse.name}, so you can’t ${doing} now. Start or end its session, or sign their devices out first.`;
 }

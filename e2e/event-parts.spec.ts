@@ -52,9 +52,9 @@ test("an event judged in three parts entry by entry, one by criteria: each part 
   await page.getByLabel(`Name of part 2 of ${NAME}`).fill("Other matter");
   await page.getByRole("button", { name: `Add a part to ${NAME}` }).click();
   await page.getByLabel(`Name of part 3 of ${NAME}`).fill("Q&A");
-  await page.getByLabel(`Share of the event's score for ${NAME} · Presentation`).fill("60");
-  await page.getByLabel(`Share of the event's score for ${NAME} · Other matter`).fill("20");
-  await page.getByLabel(`Share of the event's score for ${NAME} · Q&A`).fill("20");
+  await page.getByLabel(`Share of the event’s score for ${NAME} · Presentation`).fill("60");
+  await page.getByLabel(`Share of the event’s score for ${NAME} · Other matter`).fill("20");
+  await page.getByLabel(`Share of the event’s score for ${NAME} · Q&A`).fill("20");
   // Presentation by criteria, under its own Scoring; the other two keep simple scoring, 1 to 10.
   const presentation = `${NAME} · Presentation`;
   await page.locator("summary", { hasText: `Scoring for ${presentation}` }).click();
@@ -95,7 +95,7 @@ test("an event judged in three parts entry by entry, one by criteria: each part 
   await openJudgeLink(ana, code);
   const pairing = (await ana.locator("p").filter({ hasText: /^Pairing code [A-Z0-9]{4}$/ }).textContent())!.replace("Pairing code ", "");
   await page.goto(`${adminPath}?tab=judges`);
-  await page.getByRole("button", { name: `Approve Ana Cruz's device ${pairing}` }).click();
+  await page.getByRole("button", { name: `Approve Ana Cruz’s device ${pairing}` }).click();
   await expect(ana.getByRole("heading", { level: 1 })).toHaveText("Waiting for the organizer to start", REALTIME);
 
   await page.goto(`${adminPath}?tab=session`);
@@ -123,7 +123,7 @@ test("an event judged in three parts entry by entry, one by criteria: each part 
   };
   await scoreEntry("Agila", ["50", "35", "8", "6"]);
   await expect(page.getByRole("status").filter({ hasText: "Every judge has scored Agila." })).toBeVisible(REALTIME);
-  await expect(ana.getByRole("heading", { level: 1 })).toHaveText("You've scored every part", REALTIME);
+  await expect(ana.getByRole("heading", { level: 1 })).toHaveText("You’ve scored every part", REALTIME);
   // The desk says what the audience sees: the total over every part, not one part's average.
   await expect(page.getByText("Rank 1 · 79.00 total")).toBeVisible(REALTIME);
 
@@ -190,7 +190,7 @@ test.describe.serial("an event judged in parts part by part, with a deliberation
     ]);
   });
 
-  test("the desk puts one part on judges' screens at a time", async ({ page }) => {
+  test("the desk puts one part on judges’ screens at a time", async ({ page }) => {
     // The live results count each part's score as it's in (held back, a tick's worth): Ana's 2 entries × 2 parts.
     await page.goto(`/live/${byPart.publicId}`);
     await expect(page.getByText(/scores in$/)).toHaveText(/^4\s*of 4 scores in$/);
@@ -221,7 +221,7 @@ test.describe.serial("an event judged in parts part by part, with a deliberation
   });
 
   test("in the deliberation a judge reviews and corrects their scores a part at a time", async ({ browser, page }) => {
-    test.skip(missing050, "This database doesn't have migration 050 yet.");
+    test.skip(missing050, "This database doesn’t have migration 050 yet.");
     await rest(`activities?id=eq.${byPart.id}`, { session_state: "deliberation" }, "PATCH");
     const ana = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage();
     await openJudgeLink(ana, CODE);

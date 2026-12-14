@@ -16,10 +16,10 @@ const noun = (board: Pick<Board, "activity">) => (board.activity.kind === "pagea
 /** Why an entry can't be withdrawn now, or null when it can. */
 export function withdrawGap(board: Board, entry: Entry): string | null {
   const { activity } = board;
-  if (activity.sessionState === "draft") return `Judging hasn't started, so remove the ${noun(board)} instead.`;
-  if (activity.sessionState === "deliberation") return `The judges are deliberating, so the ${noun(board)}s can't change now.`;
+  if (activity.sessionState === "draft") return `Judging hasn’t started, so remove the ${noun(board)} instead.`;
+  if (activity.sessionState === "deliberation") return `The judges are deliberating, so the ${noun(board)}s can’t change now.`;
   if (activity.sessionState === "ended") return "Judging has ended.";
-  if (activity.currentEntryId === entry.id) return `${entry.name} is on the judges' screens. Show another ${noun(board)} first.`;
+  if (activity.currentEntryId === entry.id) return `${entry.name} is on the judges’ screens. Show another ${noun(board)} first.`;
   if (activity.kind === "pageant") {
     // Its judges are signing what they reviewed: the candidates it ranks can't change under them.
     const deliberating = deliberatingRound(board);
@@ -36,15 +36,15 @@ export function withdrawGap(board: Board, entry: Entry): string | null {
  * that ranks it is deliberated or once it's signed off. Fixed before signing instead.
  */
 export function relabelGap(board: Board, entryId: string | null, signatures: number): string | null {
-  const what = entryId ? (board.entries.find((e) => e.id === entryId)?.name ?? `this ${noun(board)}`) : `the ${noun(board)}s' details`;
+  const what = entryId ? (board.entries.find((e) => e.id === entryId)?.name ?? `this ${noun(board)}`) : `the ${noun(board)}s’ details`;
   if (board.activity.kind !== "pageant") {
-    return board.activity.sessionState === "deliberation" && signatures > 0 ? `The judges have signed, so ${what} can't change now.` : null;
+    return board.activity.sessionState === "deliberation" && signatures > 0 ? `The judges have signed, so ${what} can’t change now.` : null;
   }
   for (const round of board.rounds) {
     if (round.liveScoring || (!round.deliberationStartedAt && !round.signedOffAt)) continue;
     if (entryId && !roundPool(board, round.id).entries.some((e) => e.id === entryId)) continue;
     const label = roundLabel(board.rounds, round);
-    return round.signedOffAt ? `${label} is signed off, so ${what} can't change now.` : `The judges are signing ${label}, so ${what} can't change now.`;
+    return round.signedOffAt ? `${label} is signed off, so ${what} can’t change now.` : `The judges are signing ${label}, so ${what} can’t change now.`;
   }
   return null;
 }
@@ -79,7 +79,7 @@ const scoredIn = (board: Board, round: Round, entryId: string) =>
  */
 export function reinstateGap(board: Board, entry: Entry): string | null {
   const { activity } = board;
-  if (activity.sessionState !== "live") return activity.sessionState === "deliberation" ? "The judges are deliberating, so it can't change now." : "Judging isn't live.";
+  if (activity.sessionState !== "live") return activity.sessionState === "deliberation" ? "The judges are deliberating, so it can’t change now." : "Judging isn’t live.";
   if (activity.kind !== "pageant") return null;
   const inPool = (round: Round) => roundPool(board, round.id).entries.some((e) => e.id === entry.id);
   for (const round of board.rounds) {
@@ -92,8 +92,8 @@ export function reinstateGap(board: Board, entry: Entry): string | null {
     }
     if (!inPool(round) || scoredIn(board, round, entry.id)) continue;
     const name = roundLabel(board.rounds, round);
-    if (round.signedOffAt || round.deliberationStartedAt) return `${name} went ahead without ${entry.name}'s scores.`;
-    if (round.segment === "preliminary" && activity.preliminaryEndedAt) return `The preliminary ended without ${entry.name}'s scores in ${name}.`;
+    if (round.signedOffAt || round.deliberationStartedAt) return `${name} went ahead without ${entry.name}’s scores.`;
+    if (round.segment === "preliminary" && activity.preliminaryEndedAt) return `The preliminary ended without ${entry.name}’s scores in ${name}.`;
   }
   return null;
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cleanNote, MAX_NOTE } from "./notes";
 
 describe("cleanNote", () => {
-  it("keeps the judge's lines and spacing, trimmed", () => {
+  it("keeps the judge’s lines and spacing, trimmed", () => {
     expect(cleanNote("  Strong opening.\r\n\r\n  Weak close, missed the beat  ")).toBe("Strong opening.\n\n  Weak close, missed the beat");
   });
 

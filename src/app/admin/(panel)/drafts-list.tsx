@@ -19,7 +19,10 @@ export function DraftsList({ drafts }: { drafts: DraftSummary[] }) {
           return (
             <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
               <div className="min-w-0 flex-1">
-                <p className="font-semibold wrap-anywhere">{name}</p>
+                {/* At most two lines: the draft has the whole name. */}
+                <p title={name} className="line-clamp-2 font-semibold wrap-anywhere">
+                  {name}
+                </p>
                 <p className="hint">
                   {d.kind === "pageant" ? "Pageant" : "Event"} · Saved {d.saved}
                 </p>
@@ -39,7 +42,7 @@ export function DraftsList({ drafts }: { drafts: DraftSummary[] }) {
                 confirmLabel="Delete draft"
                 onConfirm={() => deleteDraft(d.id)}
               >
-                Everything saved in it is lost. This can&apos;t be undone.
+                Everything saved in it is lost. This can’t be undone.
               </ConfirmDialog>
             </li>
           );

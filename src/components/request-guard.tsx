@@ -128,7 +128,7 @@ export function RequestGuard() {
   if (retrying && !onAir) {
     return (
       <div role="status" className="fixed inset-x-0 bottom-0 z-50 bg-prussian/95 px-4 py-2.5 text-center text-sm font-semibold text-mint shadow-lg">
-        Can&apos;t reach Tabulous right now. Showing the last update; trying again…
+        Can’t reach Tabulous right now. Showing the last update; trying again…
       </div>
     );
   }

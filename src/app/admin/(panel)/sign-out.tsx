@@ -21,8 +21,8 @@ export function SignOut() {
       confirmLabel="Sign out"
       onConfirm={() => logout()}
     >
-      You&apos;ll need your email and password to sign in again. Not while judges are on one of your activities: a show running, or judges
-      waiting for it to start. A pageant paused between its preliminary and pageant proper doesn&apos;t count.
+      You’ll need your email and password to sign in again. Not while judges are on one of your activities: a show running, or judges
+      waiting for it to start. A pageant paused between its preliminary and pageant proper doesn’t count.
     </ConfirmDialog>
   );
 }

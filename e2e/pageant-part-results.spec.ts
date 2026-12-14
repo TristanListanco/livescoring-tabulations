@@ -46,7 +46,7 @@ async function judgeCandidate(page: Page, button: string, candidate: string, sco
   await expect(page.getByRole("status").filter({ hasText: `Every judge has scored ${candidate}.` })).toBeVisible(REALTIME);
 }
 
-test.describe.serial("a sub-activity in parts with each part's results its own", () => {
+test.describe.serial("a sub-activity in parts with each part’s results its own", () => {
   test.beforeAll(async ({ browser }) => {
     await restOk("activities", {
       id: pageant.id,
@@ -112,7 +112,7 @@ test.describe.serial("a sub-activity in parts with each part's results its own",
     await fetch(`${api.url}/rest/v1/activities?id=eq.${pageant.id}`, { method: "DELETE", headers: api.headers });
   });
 
-  test("the program sets each part's results on its own", async ({ page }) => {
+  test("the program sets each part’s results on its own", async ({ page }) => {
     await signInAsSuperAdmin(page);
     await page.goto(`${adminPath}?tab=segments`);
     // In parts, the results are chosen on each part, not on the sub-activity.
@@ -156,7 +156,7 @@ test.describe.serial("a sub-activity in parts with each part's results its own",
     await expect(page.getByRole("button", { name: /^(Save scoring|Saving…)$/ })).toHaveCount(0);
   });
 
-  test("the deliberated part's scores wait for its deliberation, the live part's go out at once", async ({ page, browser }) => {
+  test("the deliberated part’s scores wait for its deliberation, the live part’s go out at once", async ({ page, browser }) => {
     test.slow();
     await signInAsSuperAdmin(page);
     for (const [j, c, name] of [
@@ -166,7 +166,7 @@ test.describe.serial("a sub-activity in parts with each part's results its own",
       await openJudgeLink(j, c);
       const pairing = await pairingCode(j);
       await page.goto(`${adminPath}?tab=judges`);
-      await page.getByRole("button", { name: `Approve ${name}'s device ${pairing}` }).click();
+      await page.getByRole("button", { name: `Approve ${name}’s device ${pairing}` }).click();
       await expect(j.getByRole("heading", { level: 1 })).toHaveText("Waiting for the organizer to start", REALTIME);
     }
     await page.goto(`${adminPath}?tab=session`);
@@ -183,7 +183,7 @@ test.describe.serial("a sub-activity in parts with each part's results its own",
     await judgeCandidate(page, "Next: Bea", "Bea", "7");
     const live = await openPage(browser, 1280);
     await live.goto(`/live/${pageant.publicId}`);
-    await expect(live.getByText("A tick shows each score that's in.", { exact: false })).toBeVisible(REALTIME);
+    await expect(live.getByText("A tick shows each score that’s in.", { exact: false })).toBeVisible(REALTIME);
     await expect(live.getByText("8", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Start deliberation of Production · Number" })).toBeVisible();
 
@@ -192,7 +192,7 @@ test.describe.serial("a sub-activity in parts with each part's results its own",
     await judgeCandidate(page, "Show first candidate", "Ayla", "9");
     await live.reload();
     await expect(live.getByText("Production · Q&A", { exact: true })).toBeVisible(REALTIME);
-    await expect(live.getByText("A tick shows each score that's in.", { exact: false })).toHaveCount(0);
+    await expect(live.getByText("A tick shows each score that’s in.", { exact: false })).toHaveCount(0);
     await expect(live.getByText(/^9(\.0+)?$/).first()).toBeVisible();
     await judgeCandidate(page, "Next: Bea", "Bea", "6");
 

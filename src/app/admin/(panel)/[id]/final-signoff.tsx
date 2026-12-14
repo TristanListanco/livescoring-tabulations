@@ -50,7 +50,7 @@ export function FinalSignOff({
   const end = () =>
     startTransition(async () => {
       setError(null);
-      const result = await onEnd(password, touch ? drawing : null).catch(() => ({ ok: false as const, error: "That didn't go through. Check your connection and try again." }));
+      const result = await onEnd(password, touch ? drawing : null).catch(() => ({ ok: false as const, error: "That didn’t go through. Check your connection and try again." }));
       if (!result.ok) setError(result.error);
     });
 
@@ -74,7 +74,7 @@ export function FinalSignOff({
         </h2>
 
         <table className="mt-5 w-full text-left">
-          <caption className="sr-only">The results as they&apos;ll be published</caption>
+          <caption className="sr-only">The results as they’ll be published</caption>
           <thead className="border-b border-line text-sm text-prussian/70">
             <tr>
               <th className="py-2 pr-3 font-semibold">Rank</th>
@@ -117,11 +117,11 @@ export function FinalSignOff({
             <label className="mt-2 flex items-start gap-3">
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1 size-5 shrink-0 accent-regal" />
               <span>
-                I&apos;ve checked the results and sign them. The results PDF shows <span className="font-semibold">(Sgd.)</span> beside my name.
+                I’ve checked the results and sign them. The results PDF shows <span className="font-semibold">(Sgd.)</span> beside my name.
               </span>
             </label>
           )}
-          {touch && drawing && cleanSignature(drawing) === null && <p className="mt-1 text-sm text-prussian/70">Keep going: that&apos;s not a signature yet.</p>}
+          {touch && drawing && cleanSignature(drawing) === null && <p className="mt-1 text-sm text-prussian/70">Keep going: that’s not a signature yet.</p>}
           <label htmlFor={passwordId} className="label mt-5">
             Your password
           </label>

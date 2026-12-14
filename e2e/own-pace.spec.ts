@@ -57,7 +57,7 @@ test.describe.serial("judges at their own pace", () => {
       independent_scoring: true,
     }, "POST");
     const body = created.ok ? null : await created.json();
-    test.skip(body?.code === "PGRST204", "This database doesn't have migration 034 yet.");
+    test.skip(body?.code === "PGRST204", "This database doesn’t have migration 034 yet.");
     expect(created.ok, JSON.stringify(body)).toBe(true);
     await restOk("judges", [
       { id: ana, activity_id: activity.id, name: "Ana Cruz", first_name: "Ana", last_name: "Cruz", position: 0, is_chair: true },
@@ -74,7 +74,7 @@ test.describe.serial("judges at their own pace", () => {
     await rest(`activities?id=eq.${activity.id}`, undefined, "DELETE");
   });
 
-  test("each judge scores in their own order, and the chair starts the deliberation once everyone's done", async ({ browser, page }) => {
+  test("each judge scores in their own order, and the chair starts the deliberation once everyone’s done", async ({ browser, page }) => {
     const anaPhone = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
     const benPhone = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
     await judgePhone(anaPhone, code("A"), ana);
@@ -105,7 +105,7 @@ test.describe.serial("judges at their own pace", () => {
     }
     await anaPhone.getByRole("button", { name: "Next: Bagwis" }).click();
     await score(anaPhone, "Bagwis", "7");
-    await expect(anaPhone.getByRole("heading", { level: 1 })).toHaveText("You've scored every entry");
+    await expect(anaPhone.getByRole("heading", { level: 1 })).toHaveText("You’ve scored every entry");
     // Ana chairs: the deliberation waits for Ben.
     await expect(anaPhone.getByText("You start the deliberation here once every judge has scored every entry.")).toBeVisible();
     await expectAccessible(anaPhone);

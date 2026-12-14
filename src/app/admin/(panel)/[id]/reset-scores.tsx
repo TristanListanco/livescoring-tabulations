@@ -35,12 +35,12 @@ export function ResetScoresButton({
       why: canReset(activity, "preliminary")
         ? null
         : activity.sessionState === "draft"
-          ? "It hasn't started."
+          ? "It hasn’t started."
           : "Pageant proper has started, so the preliminary resets only with it.",
     },
-    { value: "proper", label: "Pageant proper only", why: canReset(activity, "proper") ? null : "It hasn't started." },
+    { value: "proper", label: "Pageant proper only", why: canReset(activity, "proper") ? null : "It hasn’t started." },
   ];
-  const what = chosen === "preliminary" ? "the preliminary's scores" : chosen === "proper" ? "pageant proper's scores" : "every score";
+  const what = chosen === "preliminary" ? "the preliminary’s scores" : chosen === "proper" ? "pageant proper’s scores" : "every score";
 
   return (
     <ConfirmDialog
@@ -82,16 +82,16 @@ export function ResetScoresButton({
       {chosen === "preliminary" ? (
         <>
           <p>
-            This deletes the preliminary&apos;s {scored(segmentScores.preliminary)}, its deductions, and any cut confirmed so far. It can&apos;t be
+            This deletes the preliminary’s {scored(segmentScores.preliminary)}, its deductions, and any cut confirmed so far. It can’t be
             undone.
           </p>
           <p className="mt-2">The preliminary starts over and its judges stay signed in. Pageant proper is untouched.</p>
         </>
       ) : chosen === "proper" ? (
         <>
-          <p>This deletes pageant proper&apos;s {scored(segmentScores.proper)} and opens its cuts again. It can&apos;t be undone.</p>
+          <p>This deletes pageant proper’s {scored(segmentScores.proper)} and opens its cuts again. It can’t be undone.</p>
           <p className="mt-2">
-            Pageant proper goes back to not started and its judges stay signed in: start it again from the Session tab. The preliminary&apos;s scores
+            Pageant proper goes back to not started and its judges stay signed in: start it again from the Session tab. The preliminary’s scores
             stay.
           </p>
         </>
@@ -100,13 +100,13 @@ export function ResetScoresButton({
           <p>
             {scoreCount === 0 ? (
               <>
-                No scores have been submitted for <strong>{activity.name}</strong> yet. Resetting deletes the judges&apos; notes
+                No scores have been submitted for <strong>{activity.name}</strong> yet. Resetting deletes the judges’ notes
                 {pageant ? ", its deductions, and opens every cut again" : activity.deductionTypes ? " and its deductions" : ""}.
               </>
             ) : (
               <>
                 This deletes {scoreCount === 1 ? "the 1 submitted score" : `all ${scoreCount} submitted scores`} for <strong>{activity.name}</strong>, with
-                the judges&apos; notes{pageant ? ", its deductions, and opens every cut again" : activity.deductionTypes ? " and its deductions" : ""}. It can&apos;t be undone.
+                the judges’ notes{pageant ? ", its deductions, and opens every cut again" : activity.deductionTypes ? " and its deductions" : ""}. It can’t be undone.
               </>
             )}
           </p>

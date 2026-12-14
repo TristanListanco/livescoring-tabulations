@@ -53,7 +53,7 @@ export function checkAwards(
   board: Pick<Board, "activity" | "rounds">,
   newId: () => string,
 ): { ok: true; awards: SpecialAward[] } | { ok: false; error: string } {
-  if (!Array.isArray(sent)) return { ok: false, error: "The awards couldn't be read. Try again." };
+  if (!Array.isArray(sent)) return { ok: false, error: "The awards couldn’t be read. Try again." };
   if (sent.length > MAX_AWARDS) return { ok: false, error: `An event can have up to ${MAX_AWARDS} special awards.` };
   const options = awardOptions(board);
   const awards: SpecialAward[] = [];
@@ -65,7 +65,7 @@ export function checkAwards(
     if (awards.some((x) => x.name.toLowerCase() === name.toLowerCase())) return { ok: false, error: `Two awards are called ${name}. Give each its own name.` };
     const picked = parseAwards([{ id: "x", name, criteria: r.criteria }])[0]?.criteria ?? [];
     const criteria = options.filter((o) => picked.some((p) => sameCriterion(p, o))).map(({ roundId, criterionId }) => ({ roundId, criterionId }));
-    if (criteria.length !== picked.length) return { ok: false, error: `${name} counts a criterion this event doesn't have. Reload and try again.` };
+    if (criteria.length !== picked.length) return { ok: false, error: `${name} counts a criterion this event doesn’t have. Reload and try again.` };
     if (!criteria.length) return { ok: false, error: `Tick the criteria ${name} counts.` };
     const id = text(r.id);
     awards.push({ id: /^[A-Za-z0-9-]{1,64}$/.test(id) ? id : newId(), name, criteria });

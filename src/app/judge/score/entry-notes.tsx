@@ -89,7 +89,7 @@ function NoteEditor({ entry, notes, rows, fill = false }: { entry: Entry; notes:
       <div className="mt-1.5 flex items-start justify-between gap-3 text-sm">
         {status === "error" ? (
           <p role="alert" className="font-semibold text-danger-soft">
-            Your note didn&apos;t save. Check your connection; it saves again as you type.
+            Your note didn’t save. Check your connection; it saves again as you type.
           </p>
         ) : (
           <p aria-hidden className="h-5 text-powder">
@@ -176,7 +176,7 @@ export function NotesBeside({ entry, notes }: { entry: Entry | null; notes: Note
   const body = entry ? (
     <NoteEditor key={entry.id} entry={entry} notes={notes} rows={8} fill />
   ) : (
-    <p className="text-sm text-powder">Notes on each entry open here while it&apos;s on screen.</p>
+    <p className="text-sm text-powder">Notes on each entry open here while it’s on screen.</p>
   );
   const title = (
     <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">

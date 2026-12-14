@@ -35,7 +35,7 @@ export function NewActivity({
     <>
       {missingDraft && (
         <p role="note" className="note mt-6 max-w-3xl">
-          That draft isn&apos;t here anymore. It may have been deleted, or used to create its activity.
+          That draft isn’t here anymore. It may have been deleted, or used to create its activity.
         </p>
       )}
       <fieldset className="mt-6 max-w-3xl">

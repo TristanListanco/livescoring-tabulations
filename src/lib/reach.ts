@@ -3,7 +3,7 @@ import type { ActionResult } from "./types";
 
 export const UNREACHABLE: ActionResult = {
   ok: false,
-  error: "That didn't reach the server. Check this screen's connection and try again.",
+  error: "That didn’t reach the server. Check this screen’s connection and try again.",
 };
 
 /**

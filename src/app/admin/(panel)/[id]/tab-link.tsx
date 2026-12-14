@@ -38,7 +38,7 @@ export function TabLink({
       href={href}
       scroll={false}
       aria-current={active ? "page" : undefined}
-      className={`relative transition-colors has-[[data-tab-pending]]:text-regal ${shape}`}
+      className={`relative has-[[data-tab-pending]]:text-regal ${shape}`}
     >
       {look === "pill" ? <span className="min-w-0 truncate">{children}</span> : children}
       <Pending tab={tab} />

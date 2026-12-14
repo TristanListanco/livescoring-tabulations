@@ -31,7 +31,7 @@ export function Passkeys({ passkeys, signOutNote }: { passkeys: PasskeyInfo[]; s
   const [pending, startTransition] = useTransition();
 
   const add = async (password: string): Promise<ActionResult> => {
-    const options = await passkeyOptionsToAdd(password).catch(() => ({ ok: false as const, error: "That didn't go through. Try again." }));
+    const options = await passkeyOptionsToAdd(password).catch(() => ({ ok: false as const, error: "That didn’t go through. Try again." }));
     if (!options.ok) return options;
     let response;
     try {
@@ -40,13 +40,13 @@ export function Passkeys({ passkeys, signOutNote }: { passkeys: PasskeyInfo[]; s
       // Cancelled, or the device has this account's passkey already.
       return { ok: false, error: error instanceof Error && error.name === "InvalidStateError" ? "This device has a passkey for your account already." : "No passkey was added." };
     }
-    const added = await addPasskey(response).catch(() => ({ ok: false as const, error: "That didn't go through. Try again." }));
+    const added = await addPasskey(response).catch(() => ({ ok: false as const, error: "That didn’t go through. Try again." }));
     if (added.ok) toast("Passkey added");
     return added;
   };
   const remove = (p: PasskeyInfo) =>
     startTransition(async () => {
-      const r = await removePasskey(p.id).catch(() => ({ ok: false as const, error: "That didn't go through. Try again." }));
+      const r = await removePasskey(p.id).catch(() => ({ ok: false as const, error: "That didn’t go through. Try again." }));
       setResult(r.ok ? null : r);
       if (r.ok) toast(`${p.name || "Passkey"} removed`);
     });
@@ -99,7 +99,7 @@ export function Passkeys({ passkeys, signOutNote }: { passkeys: PasskeyInfo[]; s
             Your password first. Then this device asks you to make the passkey: with your fingerprint, face or screen lock, or on your phone.
           </ConfirmDialog>
         ) : (
-          onDevice && <p className="hint">This browser can&apos;t make passkeys here. Passkeys need a secure (https) address.</p>
+          onDevice && <p className="hint">This browser can’t make passkeys here. Passkeys need a secure (https) address.</p>
         )}
         <FormMessage state={result} />
       </div>

@@ -25,7 +25,7 @@ describe("bot check on sign-in", () => {
     expect(await signInByBot("judge")).toBe(false);
   });
 
-  it("lets a sign-in through to the limits when the check can't be made, rather than locking people out", async () => {
+  it("lets a sign-in through to the limits when the check can’t be made, rather than locking people out", async () => {
     vi.stubEnv("VERCEL", "1");
     verdict.mockRejectedValue(new Error("unreachable"));
     expect(await signInByBot("admin")).toBe(false);

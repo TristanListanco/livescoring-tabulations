@@ -21,7 +21,7 @@ describe("cleanSignatories", () => {
     expect(cleanSignatories(many)).toEqual({ error: `Up to ${MAX_SIGNATORIES} signatories fit on the sheet.` });
   });
 
-  it("reads anything that isn't a list as none", () => {
+  it("reads anything that isn’t a list as none", () => {
     expect(cleanSignatories(null)).toEqual([]);
     expect(cleanSignatories("Maria")).toEqual([]);
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { MAX_SIGNATURE_LENGTH, SIGNATURE_BOX } from "@/lib/deliberation";
 import type { JudgeSignature } from "@/lib/types";
 
@@ -14,6 +14,8 @@ export function SignaturePad({ value, onChange, onDark = true }: { value: string
   const down = useRef(false);
   const last = useRef("");
   const hintId = useId();
+  // What Clear took away, dissolving (.dissolve) until it's gone.
+  const [cleared, setCleared] = useState<string | null>(null);
   const at = (e: React.PointerEvent<SVGSVGElement>) => {
     const box = ref.current!.getBoundingClientRect();
     const clamp = (n: number) => Math.min(Math.max(n, 0), 1);
@@ -50,11 +52,17 @@ export function SignaturePad({ value, onChange, onDark = true }: { value: string
       >
         {/* The line to sign on. */}
         <line x1="30" y1="160" x2="570" y2="160" className="stroke-powder" strokeWidth="2" strokeDasharray="8 10" />
+        {cleared && (
+          <path d={cleared} fill="none" className="dissolve stroke-prussian" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" onAnimationEnd={() => setCleared(null)} />
+        )}
         {value && <path d={value} fill="none" className="stroke-prussian" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />}
       </svg>
       <button
         type="button"
-        onClick={() => onChange(() => "")}
+        onClick={() => {
+          setCleared(value);
+          onChange(() => "");
+        }}
         disabled={!value}
         className={`btn btn-sm mt-2 ${onDark ? "text-powder hover:bg-prussian hover:text-mint" : "text-regal hover:bg-wash"}`}
       >

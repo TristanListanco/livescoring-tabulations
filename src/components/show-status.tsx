@@ -26,7 +26,7 @@ export function ShowStatus({
     return (
       <p className={`inline-flex items-center gap-2 text-sm font-semibold ${className}`}>
         <span aria-hidden className="size-2.5 rounded-full border-2 border-powder" />
-        Judging hasn&apos;t started
+        Judging hasn’t started
       </p>
     );
   }

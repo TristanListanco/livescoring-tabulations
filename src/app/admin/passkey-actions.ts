@@ -86,7 +86,7 @@ export const addPasskey = traced("addPasskey", async function addPasskey(respons
       return null;
     },
   );
-  if (!verified?.verified) return err("That passkey couldn't be checked. Try again.");
+  if (!verified?.verified) return err("That passkey couldn’t be checked. Try again.");
   const { credential } = verified.registrationInfo;
   const { error } = await db()
     .from("admin_passkeys")
@@ -100,7 +100,7 @@ export const addPasskey = traced("addPasskey", async function addPasskey(respons
       name: deviceLabel((await headers()).get("user-agent")).slice(0, 80),
     });
   if (error?.code === "23505") return err("That passkey is already on your account.");
-  if (error) return err("That didn't save. Check the connection and try again.");
+  if (error) return err("That didn’t save. Check the connection and try again.");
   refresh();
   return { ok: true, message: "Passkey added" };
 });
@@ -108,11 +108,11 @@ export const addPasskey = traced("addPasskey", async function addPasskey(respons
 /** Remove one of your own passkeys: it no longer signs in. */
 export const removePasskey = traced("removePasskey", async function removePasskey(id: string): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!isUuid(id)) return err("That passkey wasn't found.");
+  if (!isUuid(id)) return err("That passkey wasn’t found.");
   const query = db().from("admin_passkeys").delete({ count: "exact" }).eq("id", id);
   const { error, count } = await (session.kind === "super" ? query.is("admin_id", null) : query.eq("admin_id", session.admin.id));
-  if (error) return err("That didn't go through. Try again.");
-  if (!count) return err("That passkey wasn't found.");
+  if (error) return err("That didn’t go through. Try again.");
+  if (!count) return err("That passkey wasn’t found.");
   refresh();
   return { ok: true, message: "Passkey removed" };
 });
@@ -141,10 +141,10 @@ export const signInWithPasskey = traced("signInWithPasskey", async function sign
   const counted = await countedTry([[`admin-ip:${await clientAddress()}`, LIMITS.adminAddress]]);
   if (!counted) return err(TOO_MANY);
 
-  const unknown = "That passkey isn't on any account here. Sign in with your password.";
+  const unknown = "That passkey isn’t on any account here. Sign in with your password.";
   if (typeof response?.id !== "string" || response.id.length > 1400) return err(unknown);
   const { data, error } = await db().from("admin_passkeys").select("*").eq("credential_id", response.id).maybeSingle();
-  if (error) return err("Passkeys can't be checked right now. Sign in with your password.");
+  if (error) return err("Passkeys can’t be checked right now. Sign in with your password.");
   const row = data as PasskeyRow | null;
   if (!row) return err(unknown);
   const { rpID, origin } = await relyingParty();
@@ -159,7 +159,7 @@ export const signInWithPasskey = traced("signInWithPasskey", async function sign
     log("warn", "passkey_sign_in_refused", { error: error instanceof Error ? error.message : String(error) });
     return null;
   });
-  if (!verified?.verified) return err("That passkey couldn't be checked. Try again, or sign in with your password.");
+  if (!verified?.verified) return err("That passkey couldn’t be checked. Try again, or sign in with your password.");
 
   const account = row.admin_id ? await getAdminCredentials(row.admin_id) : null;
   if (row.admin_id ? !account : !superPasskeyCurrent(row)) {

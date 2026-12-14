@@ -78,7 +78,7 @@ const prelimAndSwim = [
 ];
 
 describe("pageant weights", () => {
-  it("keeps the preliminary's share when it's counted with pageant proper", () => {
+  it("keeps the preliminary’s share when it’s counted with pageant proper", () => {
     const weights = basisWeights([interview, costume, swim, qa], 30, [PRELIMINARY, "swim"]);
     expect(weights.map((w) => [w.round.id, w.weight])).toEqual([
       ["interview", 18],
@@ -123,7 +123,7 @@ describe("pageant flow", () => {
     expect(between.board.entries).toEqual([]);
   });
 
-  it("tracks each sub-activity's progress", () => {
+  it("tracks each sub-activity’s progress", () => {
     const board = pageant([interview, costume, swim, qa], prelimAndSwim);
     expect(roundProgress(board, interview)).toMatchObject({ submitted: 10, possible: 10, complete: true });
     expect(roundProgress(board, qa)).toMatchObject({ submitted: 0, possible: 10, complete: false });
@@ -190,7 +190,7 @@ describe("cuts", () => {
     expect(cutResult(plan, [["C"]])).toEqual({ ok: false, error: "Choose the 2 of the 3 tied candidates who place, in the order they place." });
   });
 
-  it("confirms in the chair's picks while they fit the ties as they stand", () => {
+  it("confirms in the chair’s picks while they fit the ties as they stand", () => {
     const only = roundFixture({ id: "only", segment: "proper", cutSize: 2, cutBasis: ["only"] });
     const later = roundFixture({ id: "later", segment: "proper", position: 1, cutSize: 1, cutBasis: ["later"] });
     const plan = cutPlan(pageant([interview, only, later], both("only", { A: 9, B: 9, C: 9, D: 5, E: 4 })), only);
@@ -215,7 +215,7 @@ describe("tapping a tied candidate", () => {
     expect(tapPick(tie(1, ["A", "B"]), ["A"], "B")).toEqual(["B"]);
     expect(tapPick(tie(1, ["A", "B"]), ["A"], "A")).toEqual([]);
   });
-  it("fills the next place, and the last one when it's forced", () => {
+  it("fills the next place, and the last one when it’s forced", () => {
     // Two tied for the win: the first tap decides both places.
     expect(tapPick(tie(2, ["A", "B"]), [], "B")).toEqual(["B", "A"]);
     // Three for three places: the second tap decides the third.
@@ -301,7 +301,7 @@ describe("sub-activities with parts", () => {
   const advocacy = roundFixture({ id: "advocacy", name: "Advocacy", segment: "preliminary", position: 1, weight: 40, parentId: "interview" });
   const rounds = [interview, qna, advocacy, costume, swim, qa];
 
-  it("judges the parts in the sub-activity's place, under its name", () => {
+  it("judges the parts in the sub-activity’s place, under its name", () => {
     expect(programOrder(rounds).map((r) => r.id)).toEqual(["interview", "costume", "swim", "qa"]);
     expect(judgingOrder(rounds).map((r) => r.id)).toEqual(["qna", "advocacy", "costume", "swim", "qa"]);
     expect(roundLabel(rounds, advocacy)).toBe("interview · Advocacy");
@@ -326,13 +326,13 @@ describe("sub-activities with parts", () => {
     expect(standingsBy(board, [board.entries[0]], partWeights(rounds, interview)).rows[0].total).toBe(80);
   });
 
-  it("counts every part toward the sub-activity's progress", () => {
+  it("counts every part toward the sub-activity’s progress", () => {
     const board = pageant(rounds, both("qna", { A: 9, B: 9, C: 9, D: 9, E: 9 }));
     expect(roundProgress(board, qna)).toMatchObject({ submitted: 10, possible: 10, complete: true });
     expect(roundProgress(board, interview)).toMatchObject({ submitted: 10, possible: 20, complete: false });
   });
 
-  it("judges a part's candidates the same as its sub-activity's", () => {
+  it("judges a part’s candidates the same as its sub-activity’s", () => {
     const later = roundFixture({ id: "later", segment: "proper", position: 9 });
     const latePart = roundFixture({ id: "late-part", segment: "proper", position: 0, parentId: "later" });
     const board = pageant([interview, { ...swim, cutEntryIds: ["C", "A", "E"] }, later, latePart], []);
@@ -348,7 +348,7 @@ describe("judge panels", () => {
     return { ...board, judges: [...board.judges, cy] };
   };
 
-  it("gives each sub-activity its own segment's judges", () => {
+  it("gives each sub-activity its own segment’s judges", () => {
     const board = withCy([interview, costume, swim, qa], []);
     expect(judgesFor(board, interview).map((j) => j.id)).toEqual(["j1", "j2", "j3"]);
     expect(judgesFor(board, swim).map((j) => j.id)).toEqual(["j1", "j2"]);
@@ -357,7 +357,7 @@ describe("judge panels", () => {
     expect(judgesForRounds(board, [interview, swim]).map((j) => j.id)).toEqual(["j1", "j2", "j3"]);
   });
 
-  it("waits only for the panel's judges", () => {
+  it("waits only for the panel’s judges", () => {
     const board = withCy([interview, costume, swim, qa], [...both("interview", { A: 9, B: 9, C: 9, D: 9, E: 9 }), ...both("swim", { A: 9, B: 9, C: 9, D: 9, E: 9 })]);
     // The interview still needs Cy's five scores; swimsuit doesn't.
     expect(roundProgress(board, interview)).toMatchObject({ submitted: 10, possible: 15, complete: false });
@@ -406,11 +406,11 @@ describe("preliminary first", () => {
     expect(segmentClosed(preliminary, swim)).toBe("Pageant proper starts once the preliminary has ended.");
     const between = at({ preliminaryEndedAt: T });
     expect(segmentClosed(between, costume)).toBe("The preliminary has ended.");
-    expect(segmentClosed(between, swim)).toBe("Pageant proper hasn't started.");
+    expect(segmentClosed(between, swim)).toBe("Pageant proper hasn’t started.");
     const proper = at({ preliminaryEndedAt: T, properStartedAt: T });
     expect(segmentClosed(proper, swim)).toBeNull();
     expect(segmentClosed(proper, costume)).toBe("The preliminary has ended.");
-    expect(segmentClosed(at({ sessionState: "draft" }), costume)).toBe("The preliminary hasn't started.");
+    expect(segmentClosed(at({ sessionState: "draft" }), costume)).toBe("The preliminary hasn’t started.");
     expect(segmentClosed(at({ sessionState: "ended", preliminaryEndedAt: T, properStartedAt: T }), swim)).toBe("Pageant proper has ended.");
   });
 });
@@ -431,7 +431,7 @@ describe("deductions", () => {
     expect([a.total, a.deducted]).toEqual([84, 2]);
   });
 
-  it("count for the preliminary's share in a cut that counts it, and nothing in one that doesn't", () => {
+  it("count for the preliminary’s share in a cut that counts it, and nothing in one that doesn’t", () => {
     // C leads the swimsuit cut by 1.8 (90.6 to 88.8). 10 points off C's preliminary, which counts for 30%, take 3 off.
     const board = withDeductions([deduction("C", 10)]);
     const { rows } = standings(board, roundPool(board, "swim").entries, swim.cutBasis);
@@ -466,7 +466,7 @@ describe("a sub-activity that deliberates", () => {
   const T = "2026-11-11T09:00:00Z";
   const deliberated = (extra: Partial<Round> = {}) => ({ ...costume, liveScoring: false, ...extra });
 
-  it("keeps its scores back until it's signed off, and is deliberated in between", () => {
+  it("keeps its scores back until it’s signed off, and is deliberated in between", () => {
     expect(roundReleased(costume)).toBe(true);
     expect(roundReleased(deliberated())).toBe(false);
     expect(roundDeliberating(deliberated())).toBe(false);
@@ -486,7 +486,7 @@ describe("a sub-activity that deliberates", () => {
     expect(roundDeliberationGap(busy, busy.rounds[1])).toMatch(/deliberating interview/);
   });
 
-  it("holds back a cut that counts it until it's signed off", () => {
+  it("holds back a cut that counts it until it’s signed off", () => {
     const waiting = pageant([interview, deliberated({ deliberationStartedAt: T }), swim, qa], prelimAndSwim);
     expect(awaitingSignoff(waiting, [interview, waiting.rounds[1]]).map((r) => r.id)).toEqual(["costume"]);
     const plan = cutPlan(waiting, swim);
@@ -508,7 +508,7 @@ describe("a sub-activity that deliberates", () => {
   });
 });
 
-describe("a sub-activity at its judges' own pace", () => {
+describe("a sub-activity at its judges’ own pace", () => {
   const paced = { ...interview, liveScoring: false, independentScoring: true, deliberationStartedAt: null };
 
   it("only deliberating ones, until their deliberation starts", () => {
@@ -518,7 +518,7 @@ describe("a sub-activity at its judges' own pace", () => {
     expect(roundAtOwnPace({ ...paced, deliberationStartedAt: "2026-11-12T09:00:00Z" })).toBe(false);
   });
 
-  it("narrows the board judges and the desk follow to it, while a pageant's own row never is", () => {
+  it("narrows the board judges and the desk follow to it, while a pageant’s own row never is", () => {
     const board = pageant([paced, costume, swim, qa], [], "interview");
     const shown = showingBoard(board).board.activity;
     expect(atOwnPace(shown)).toBe(true);
@@ -534,7 +534,7 @@ describe("exact standings", () => {
   const big = (n: number) => BigInt(Math.round(n * 100));
   const halfUp = (n: bigint, d: bigint, places: number) => Number((BigInt(2) * n * BigInt(10) ** BigInt(places) + d) / (BigInt(2) * d)) / 10 ** places;
 
-  it("rounds a total that's exactly halfway up, as events do", () => {
+  it("rounds a total that’s exactly halfway up, as events do", () => {
     // 6.17 and 6.18 of 10: an average of 6.175, so 61.75%, which shows as 61.8 to one place (61.7 in floating point).
     const talent = roundFixture({ id: "talent", segment: "preliminary", position: 0, weight: 40, min: 0 });
     const board: Board = {
@@ -584,7 +584,7 @@ describe("exact standings", () => {
     }
   });
 
-  it("keeps a deduction too small to show at the results' places on the sheet", () => {
+  it("keeps a deduction too small to show at the results’ places on the sheet", () => {
     // 1 point off a 40% preliminary takes 0.4 off a cut's total: shown as 0 at whole numbers, but it's still there.
     const talent = roundFixture({ id: "talent", segment: "preliminary", position: 0, weight: 40 });
     const swim = roundFixture({ id: "swim", segment: "proper", position: 1, weight: 60, cutSize: 1, cutBasis: [PRELIMINARY, "swim"] });
@@ -624,14 +624,14 @@ describe("a sub-activity judged candidate by candidate", () => {
     activity: activityFixture({ kind: "pageant", preliminaryWeight: 30, currentRoundId: "talent", currentEntryId: "A", sessionState: "live", ...over }),
   });
 
-  it("goes on judges' screens as a whole", () => {
+  it("goes on judges’ screens as a whole", () => {
     expect(byCandidate(rounds, talent)).toBe(true);
     expect(byCandidate(rounds, perf)).toBe(false);
     expect(screenOrder(rounds).map((r) => r.id)).toEqual(["talent", "gown"]);
     expect(screenOrder(rounds.map((r) => (r.id === "talent" ? { ...r, candidateOrder: false } : r))).map((r) => r.id)).toEqual(["perf", "dress", "gown"]);
   });
 
-  it("shows each judge the next part they haven't scored the candidate in, and everyone else the part in hand", () => {
+  it("shows each judge the next part they haven’t scored the candidate in, and everyone else the part in hand", () => {
     expect(partFor(board([]), talent, "j1").id).toBe("perf");
     const j1Performed = board([one("perf", "j1")]);
     expect(partFor(j1Performed, talent, "j1").id).toBe("dress");
@@ -664,20 +664,20 @@ describe("a sub-activity judged candidate by candidate", () => {
     expect(partFor(board([...both("perf"), ...both("dress"), ...both("video")], {}, three), talent, null).id).toBe("video");
   });
 
-  it("follows the scores released on the public pages while another sub-activity's are held back", () => {
+  it("follows the scores released on the public pages while another sub-activity’s are held back", () => {
     // The public board: Talent's scores (live) in scores, another sub-activity's held back as marks in scored.
     const released = { ...board([one("perf", "j1"), one("perf", "j2"), one("dress", "j1"), one("dress", "j2")]), scored: [{ entryId: "A", judgeId: "j1", roundId: "gown" }] };
     expect(partFor(released, talent, null).id).toBe("dress");
     expect(candidateMarks(released, talent)).toHaveLength(2);
   });
 
-  it("counts a candidate scored by a judge once they've scored every part", () => {
+  it("counts a candidate scored by a judge once they’ve scored every part", () => {
     expect(candidateMarks(board([one("perf", "j1"), one("dress", "j1"), one("perf", "j2")]), talent)).toEqual([{ entryId: "A", judgeId: "j1" }]);
     // The chair moves on once every judge has.
     expect(stillToScore(board([one("perf", "j1"), one("dress", "j1"), one("perf", "j2")])).map((j) => j.id)).toEqual(["j2"]);
   });
 
-  it("is one step on the desk, then each part's deliberation in turn", () => {
+  it("is one step on the desk, then each part’s deliberation in turn", () => {
     const all = ["A", "B", "C", "D", "E"].flatMap((e) => ["perf", "dress"].flatMap((r) => ["j1", "j2"].map((j) => one(r, j, e))));
     expect(nextUp(board([]), null)).toMatchObject({ kind: "round", round: { id: "talent" } });
     // Not all scored: on to whatever's next in the segment (nothing else in the preliminary).
@@ -690,7 +690,7 @@ describe("a sub-activity judged candidate by candidate", () => {
     expect(nextUp(board(all, { currentRoundId: null }, signed), null)).toMatchObject({ kind: "deliberate", round: { id: "dress" } });
   });
 
-  it("with each part's results its own, deliberates only the parts that wait for one", () => {
+  it("with each part’s results its own, deliberates only the parts that wait for one", () => {
     const all = ["A", "B", "C", "D", "E"].flatMap((e) => ["perf", "dress"].flatMap((r) => ["j1", "j2"].map((j) => one(r, j, e))));
     // Performance deliberated, Costume live.
     const mixed = rounds.map((r) => (r.id === "dress" ? { ...r, liveScoring: true } : r));
@@ -711,12 +711,12 @@ describe("a sub-activity judged candidate by candidate", () => {
   });
 });
 
-describe("a candidate's scores by judge", () => {
+describe("a candidate’s scores by judge", () => {
   const basis = [PRELIMINARY, "swim"];
   const by = (board: Board, entryId: string, weights = basisWeights(board.rounds, 30, basis)) =>
     segmentScores(board, entryId, weights).map((s) => [s.segment, Object.fromEntries(s.judges), s.average]);
 
-  it("weighs each judge's sub-activities as the cut does, and averages the judges for what the total counts", () => {
+  it("weighs each judge’s sub-activities as the cut does, and averages the judges for what the total counts", () => {
     const scores = [
       { entryId: "A", judgeId: "j1", roundId: "interview", value: 9 },
       { entryId: "A", judgeId: "j1", roundId: "costume", value: 8 },
@@ -735,7 +735,7 @@ describe("a candidate's scores by judge", () => {
     expect(standings(board, [board.entries[0]], basis).rows[0].total).toBe(83.2);
   });
 
-  it("averages exactly, rather than the judges' scores as shown", () => {
+  it("averages exactly, rather than the judges’ scores as shown", () => {
     // 83.335 and 83.325 show as 83.34 and 83.33, which would average 83.34; exactly, it's 83.33.
     const talk = roundFixture({ id: "talk", segment: "proper", position: 0, max: 100, decimals: 3, cutSize: 1, cutBasis: ["talk"] });
     const board = pageant([talk], [
@@ -753,7 +753,7 @@ describe("a candidate's scores by judge", () => {
     ]);
   });
 
-  it("gives each segment its own panel's judges, a judge on both in both", () => {
+  it("gives each segment its own panel’s judges, a judge on both in both", () => {
     const board = { ...pageant([interview, swim], []), judges: [{ ...judge("p"), panel: "preliminary" as const }, { ...judge("q"), panel: "proper" as const }, judge("b")] };
     expect(by(board, "A").map(([segment, judges]) => [segment, Object.keys(judges as object)])).toEqual([
       ["preliminary", ["p", "b"]],
@@ -762,9 +762,9 @@ describe("a candidate's scores by judge", () => {
   });
 });
 
-describe("a pageant's cuts on the audience's screens", () => {
+describe("a pageant’s cuts on the audience’s screens", () => {
   const final = { ...qa, cutEntryIds: ["B", "A"] };
-  it("keep the final cut's placements off until a sub-activity follows it, or its standings are on the LED wall", () => {
+  it("keep the final cut’s placements off until a sub-activity follows it, or its standings are on the LED wall", () => {
     expect(publicRounds([interview, swim, final]).find((r) => r.id === "qa")!.cutEntryIds).toBeNull();
     // On the wall: who placed, not in what order.
     expect(publicRounds([interview, swim, final], "qa").find((r) => r.id === "qa")!.cutEntryIds).toEqual(["A", "B"]);

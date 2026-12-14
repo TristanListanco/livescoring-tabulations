@@ -18,7 +18,7 @@ export default async function LivePage({ params }: PageProps<"/live/[publicId]">
   if (!board || board.activity.archivedAt) notFound();
 
   return (
-    <main className="min-h-dvh bg-prussian">
+    <main className="min-h-svh bg-prussian">
       <LiveBoard board={board} />
     </main>
   );

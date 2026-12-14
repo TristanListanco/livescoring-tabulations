@@ -97,7 +97,7 @@ export function LeaveJudging({ active, judgeName }: { active: boolean; judgeName
           Leave judging?
         </h2>
         <p id="leave-judging-body" className="mt-3 text-prussian/75">
-          You&apos;re still judging as {judgeName}. Keep this screen open to score each entry.
+          You’re still judging as {judgeName}. Keep this screen open to score each entry.
         </p>
       </div>
       <div className="flex flex-wrap gap-3 px-6 pb-6">

@@ -128,7 +128,7 @@ async function needsMigration(hint: string): Promise<ActionResult> {
 /** A database failure the organizer can't fix from the panel: the details go to the server log, not the screen. */
 const dbErr = (error: { message: string; code?: string }): ActionResult => {
   log("error", "db_failed", { code: error.code, error: error.message });
-  return err("That didn't save. Check the connection and try again.");
+  return err("That didn’t save. Check the connection and try again.");
 };
 const NOT_FOUND = err("Activity not found.");
 
@@ -212,7 +212,7 @@ function readScoring(formData: FormData): { scoring: Scoring } | { error: string
     try {
       criteria = JSON.parse(String(formData.get("criteria") ?? "[]"));
     } catch {
-      return { error: "The criteria couldn't be read. Try again." };
+      return { error: "The criteria couldn’t be read. Try again." };
     }
     if (!Array.isArray(criteria)) return { error: "Add at least one criterion." };
   }
@@ -246,16 +246,16 @@ const SCORING_HINT =
 /** The database hasn't run migration 008 yet: PostgREST can't find its columns. Other errors about them are real errors. */
 const missingJudgeColumns = (message: string) => /first_name|last_name|is_chair/.test(message) && /schema cache|does not exist/.test(message);
 const JUDGES_HINT =
-  "Judges' first and last names and the chair need a database update. Run supabase/migrations/008_judge_names_and_chair.sql in the Supabase SQL editor.";
+  "Judges’ first and last names and the chair need a database update. Run supabase/migrations/008_judge_names_and_chair.sql in the Supabase SQL editor.";
 /** A judge's first and last name from a form, and the full name built from them. */
 function readJudgeName(formData: FormData, prefix: string, who: string): { first: string; last: string; name: string } | { error: string } {
   const part = (key: string) => String(formData.get(`${prefix}${key}`) ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_NAME_PART);
   const first = part("first_name");
   const last = part("last_name");
-  if (!first || !last) return { error: `Enter ${who}'s first and last name.` };
+  if (!first || !last) return { error: `Enter ${who}’s first and last name.` };
   // Names are letters (with the spaces, hyphens, apostrophes and periods names carry), never digits or symbols.
-  if (!isPersonName(first)) return { error: `Use letters only for ${who}'s first name.` };
-  if (!isPersonName(last)) return { error: `Use letters only for ${who}'s last name.` };
+  if (!isPersonName(first)) return { error: `Use letters only for ${who}’s first name.` };
+  if (!isPersonName(last)) return { error: `Use letters only for ${who}’s last name.` };
   return { first, last, name: fullName(first, last) };
 }
 
@@ -334,7 +334,7 @@ export const openTally = traced("openTally", async function openTally(activityId
   const password = String(formData.get("password") ?? "").slice(0, MAX_PASSWORD_LENGTH + 1);
   if (!(await passwordMatches(session, password))) {
     log("warn", "tally_refused", { activity: activityId, admin });
-    return err("That password isn't right.");
+    return err("That password isn’t right.");
   }
   await counted.succeeded();
   await unlockTally(session, activityId);
@@ -352,7 +352,7 @@ async function parentActivity(table: "judges" | "entries", id: string): Promise<
 
 const SESSION_HINT = "Judging sessions need a database update. Run supabase/migrations/005_judging_session.sql in the Supabase SQL editor.";
 const JUDGES_LOCKED = err("The session has started, so the panel of judges is locked.");
-const ENTRIES_ENDED = err("Judging has ended, so entries can't be changed.");
+const ENTRIES_ENDED = err("Judging has ended, so entries can’t be changed.");
 
 /**
  * The activity's judging session. Databases without migration 005 behave as "not started". Any other failure to read it
@@ -451,7 +451,7 @@ export const login = traced("login", async function login(_prev: FormResult, for
   if (formData.get("as") === "super") {
     const counted = await countedTry([[address, LIMITS.adminAddress], ["admin:super", LIMITS.adminAccount]]);
     if (!counted) return err(TOO_MANY);
-    if (!checkSuperAdminPassword(password)) return err("That password isn't right.");
+    if (!checkSuperAdminPassword(password)) return err("That password isn’t right.");
     await counted.succeeded();
     await startSuperAdminSession();
     redirect("/admin");
@@ -477,7 +477,7 @@ export const login = traced("login", async function login(_prev: FormResult, for
     await counted.succeeded();
     return err("The server is busy signing people in. Try again in a moment.");
   }
-  if (!account || !valid) return err("That email and password don't match an organizer account.");
+  if (!account || !valid) return err("That email and password don’t match an organizer account.");
   await counted.succeeded();
   await startOrganizerSession(account.admin.id, await rehashed(account.admin.id, account.passwordHash, password));
   redirect("/admin");
@@ -629,9 +629,9 @@ export const savePageant = traced("savePageant", async function savePageant(acti
   const found = await managedPageant(activityId);
   if (!found) return PAGEANT_NOT_FOUND;
   const { board } = found;
-  if (!editable(board.activity, "program", "proper")) return err("Pageant proper has started, so the program is final and can't be changed.");
+  if (!editable(board.activity, "program", "proper")) return err("Pageant proper has started, so the program is final and can’t be changed.");
   const sent = parsePageantDraft(json);
-  if (!sent) return err("The program couldn't be read. Try again.");
+  if (!sent) return err("The program couldn’t be read. Try again.");
   // Once the preliminary has started, its part (its sub-activities, its share and its deductions) stays as saved,
   // whatever the form sends: only pageant proper's comes from it.
   const started = editable(board.activity, "program") ? null : draftFromRounds(board.activity.preliminaryWeight, board.rounds, board.activity.violations);
@@ -734,7 +734,7 @@ export const setCurrentRound = traced("setCurrentRound", async function setCurre
     // A sub-activity with parts is judged part by part, unless it's judged candidate by candidate: then as a whole.
     if (partsOf(board.rounds, round.id).length && !byCandidate(board.rounds, round)) return err(`Choose which part of ${round.name} to judge.`);
     const unit = unitOf(board.rounds, round);
-    if (unit !== round && byCandidate(board.rounds, unit)) return err(`${unit.name} is judged candidate by candidate. Put ${unit.name} on judges' screens.`);
+    if (unit !== round && byCandidate(board.rounds, unit)) return err(`${unit.name} is judged candidate by candidate. Put ${unit.name} on judges’ screens.`);
     const { blockedBy } = roundPool(board, round.id);
     if (blockedBy) return err(`Confirm the ${blockedBy.name} cut first. It decides who is judged in ${round.name}.`);
     // Only the segment running now: the preliminary until it ends, then pageant proper once it has started.
@@ -827,7 +827,7 @@ export const confirmCut = traced("confirmCut", async function confirmCut(activit
   if (board.activity.sessionState === "draft") return err("Start the session first.");
   if (board.activity.sessionState === "ended") return CUTS_FINAL;
   const round = board.rounds.find((r) => r.id === roundId);
-  if (!round || round.cutSize === null) return err("That cut isn't part of this pageant.");
+  if (!round || round.cutSize === null) return err("That cut isn’t part of this pageant.");
   const plan = cutPlan(board, round);
   const shownPicks = Array.isArray(shown) ? shown.map((p) => (Array.isArray(p) ? p.map(String) : [])) : null;
   const organizerBreaks = round.cutTies === undefined;
@@ -845,7 +845,7 @@ export const confirmCut = traced("confirmCut", async function confirmCut(activit
   }
   const chair = cutChair(board, round);
   const who = chair ? `${chair.name}, the chair of the board of judges,` : "The chair of the board of judges";
-  if (!result.ok) return err(organizerBreaks || picks !== null || !plan.ready ? result.error : `${who} hasn't broken the tie yet.`);
+  if (!result.ok) return err(organizerBreaks || picks !== null || !plan.ready ? result.error : `${who} hasn’t broken the tie yet.`);
   if (!organizerBreaks && shownPicks && JSON.stringify(shownPicks) !== JSON.stringify(picks)) {
     return err(`${who} changed the picks just now. Check them, and confirm again.`);
   }
@@ -868,7 +868,7 @@ const MAX_DEDUCTIONS = 500;
 /** Why deductions can't change now, or null when they can. */
 function deductionsClosed(board: Board): string | null {
   if (board.activity.kind === "event") {
-    if (board.activity.deductionTypes === null) return "This event has no deductions. They're set up when it's created.";
+    if (board.activity.deductionTypes === null) return "This event has no deductions. They’re set up when it’s created.";
     if (deductionsOpen(board)) return null;
     return board.activity.sessionState === "deliberation" ? "The deliberation has started, so deductions are final." : "Judging has ended, so deductions are final.";
   }
@@ -901,14 +901,14 @@ export const addDeduction = traced("addDeduction", async function addDeduction(
   const event = board.activity.kind === "event";
   const entry = board.entries.find((e) => e.id === entryId);
   if (!entry) return err(event ? "Choose the entry." : "Choose the candidate.");
-  if (!isUuid(deductionId)) return err("That deduction wasn't sent correctly. Try again.");
+  if (!isUuid(deductionId)) return err("That deduction wasn’t sent correctly. Try again.");
   if (event) {
     const type = board.activity.deductionTypes?.find((t) => t.id === violationId);
-    if (!type) return err("Choose one of this event's deductions.");
-    if (isWithdrawn(entry)) return err(`${entry.name} has withdrawn, so their score doesn't count.`);
+    if (!type) return err("Choose one of this event’s deductions.");
+    if (isWithdrawn(entry)) return err(`${entry.name} has withdrawn, so their score doesn’t count.`);
     const off = deductionPoints(String(points ?? ""));
     if (Number.isNaN(off)) return err(`Give the points off, from 0.01 to ${MAX_DEDUCTION}.`);
-    const done = ok(`${formatBound(off)} ${off === 1 ? "point" : "points"} off ${entry.name}'s score: ${type.name}.`);
+    const done = ok(`${formatBound(off)} ${off === 1 ? "point" : "points"} off ${entry.name}’s score: ${type.name}.`);
     if (board.deductions?.some((d) => d.id === deductionId)) return done;
     if ((board.deductions?.length ?? 0) >= MAX_DEDUCTIONS) return err(`An event can have up to ${MAX_DEDUCTIONS} deductions.`);
     const { error } = await db()
@@ -923,7 +923,7 @@ export const addDeduction = traced("addDeduction", async function addDeduction(
   let off: number;
   if (violationId) {
     const violation = board.activity.violations?.find((v) => v.id === violationId);
-    if (!violation) return err("That violation isn't on this pageant's list.");
+    if (!violation) return err("That violation isn’t on this pageant’s list.");
     why = violation.reason;
     off = violation.points;
   } else {
@@ -933,7 +933,7 @@ export const addDeduction = traced("addDeduction", async function addDeduction(
     off = deductionPoints(String(points ?? ""));
     if (Number.isNaN(off)) return err(`Give the points off the preliminary score, from 0.01 to ${MAX_DEDUCTION}.`);
   }
-  const done = ok(`${formatBound(off)} ${off === 1 ? "point" : "points"} off ${entry.name}'s preliminary score: ${why}.`);
+  const done = ok(`${formatBound(off)} ${off === 1 ? "point" : "points"} off ${entry.name}’s preliminary score: ${why}.`);
   // Sent again (the reply to the first was lost, say): it's in already, and the points don't come off twice.
   if (board.deductions?.some((d) => d.id === deductionId)) return done;
   if ((board.deductions?.length ?? 0) >= MAX_DEDUCTIONS) return err(`A pageant can have up to ${MAX_DEDUCTIONS} deductions.`);
@@ -958,7 +958,7 @@ export const removeDeduction = traced("removeDeduction", async function removeDe
   // An event's results count them, so its live results change too.
   changed(board.activity.kind === "event" ? board.activity.publicId : undefined);
   const name = board.entries.find((e) => e.id === deduction.entryId)?.name ?? (board.activity.kind === "event" ? "The entry" : "The candidate");
-  return ok(`Took back ${name}'s deduction for ${deduction.reason}.`);
+  return ok(`Took back ${name}’s deduction for ${deduction.reason}.`);
 });
 
 /** Take back a confirmed cut, as long as nobody has scored the sub-activities after it yet. */
@@ -969,11 +969,11 @@ export const undoCut = traced("undoCut", async function undoCut(activityId: stri
   if (board.activity.sessionState === "ended") return CUTS_FINAL;
   const order = programOrder(board.rounds);
   const index = order.findIndex((r) => r.id === roundId);
-  if (index < 0 || order[index].cutSize === null) return err("That cut isn't part of this pageant.");
+  if (index < 0 || order[index].cutSize === null) return err("That cut isn’t part of this pageant.");
   // Pressed twice, or sent again: it's open.
   if (order[index].cutEntryIds === null) return ok("The cut is open again.");
   const later = [...new Set(order.slice(index + 1).flatMap((r) => [r.id, ...partsOf(board.rounds, r.id).map((p) => p.id)]))];
-  const scoredAfter = "Judges have already scored after this cut, so it can't be taken back.";
+  const scoredAfter = "Judges have already scored after this cut, so it can’t be taken back.";
   if (board.scores.some((s) => s.roundId && later.includes(s.roundId))) return err(scoredAfter);
   if (later.length) {
     // Nobody can be judged after an unconfirmed cut: a later sub-activity on screen goes back to waiting first, so no
@@ -1020,7 +1020,7 @@ export const createActivity = traced("createActivity", async function createActi
 export const createSample = traced("createSample", async function createSample(kind: SampleKind): Promise<ActionResult> {
   if (!testToolsAllowed()) return err("Sample activities are only made on a test site.");
   const result = await createFromForm(sampleForm(kind === "pageant" ? "pageant" : "event"));
-  if (!("activityId" in result)) return result.ok ? err("That didn't save. Try again.") : result;
+  if (!("activityId" in result)) return result.ok ? err("That didn’t save. Try again.") : result;
   changed();
   redirect(`/admin/${result.activityId}`);
 });
@@ -1036,7 +1036,7 @@ export type CreateResult = ({ ok: true } & Created) | Extract<ActionResult, { ok
 export const createPageant = traced("createPageant", async function createPageant(formData: FormData): Promise<CreateResult> {
   const result = await createFromForm(formData);
   if ("activityId" in result) return { ok: true, ...result };
-  return result.ok ? { ok: false, error: "That didn't save. Try again." } : result;
+  return result.ok ? { ok: false, error: "That didn’t save. Try again." } : result;
 });
 
 async function createFromForm(formData: FormData): Promise<ActionResult | Created> {
@@ -1062,7 +1062,7 @@ async function createFromForm(formData: FormData): Promise<ActionResult | Create
   if (pageant) {
     if (entries.length < 2) return err("A pageant needs at least two candidates.");
     const draft = parsePageantDraft(String(formData.get("pageant") ?? ""));
-    if (!draft) return err("The pageant's program couldn't be read. Try again.");
+    if (!draft) return err("The pageant’s program couldn’t be read. Try again.");
     const checked = checkPageant(draft, entries.length, newCriterionId);
     if (!checked.ok) return err(checked.error);
     program = checked.rounds;
@@ -1082,7 +1082,7 @@ async function createFromForm(formData: FormData): Promise<ActionResult | Create
     try {
       raw = JSON.parse(String(formData.get("parts")));
     } catch {
-      return err("The parts couldn't be read. Try again.");
+      return err("The parts couldn’t be read. Try again.");
     }
     const live = formData.get("live_scoring") === "on";
     const checked = checkEventParts(
@@ -1111,7 +1111,7 @@ async function createFromForm(formData: FormData): Promise<ActionResult | Create
     try {
       sentDeductions = formData.get("deductions") ? JSON.parse(String(formData.get("deductions"))) : null;
     } catch {
-      return err("The deductions couldn't be read. Try again.");
+      return err("The deductions couldn’t be read. Try again.");
     }
     const deductions = checkDeductionTypes(sentDeductions, () => crypto.randomUUID());
     if (!deductions.ok) return err(deductions.error);
@@ -1125,7 +1125,7 @@ async function createFromForm(formData: FormData): Promise<ActionResult | Create
   try {
     sent = JSON.parse(String(formData.get("signatories") ?? "[]"));
   } catch {
-    return err("The signatories couldn't be read. Try again.");
+    return err("The signatories couldn’t be read. Try again.");
   }
   const signatories = cleanSignatories(sent);
   if ("error" in signatories) return err(signatories.error);
@@ -1280,7 +1280,7 @@ async function createFromForm(formData: FormData): Promise<ActionResult | Create
       if (/candidate_order/.test(message)) return needsMigration(ROUND_ORDER_HINT);
       if (/rounds/.test(message)) return needsMigration(PAGEANT_HINT);
       log("error", "create_failed", { kind: pageant ? "pageant" : "event", error: message });
-      return err(`The ${pageant ? "pageant" : "activity"} couldn't be created, and nothing was saved. Check the connection and try again.`);
+      return err(`The ${pageant ? "pageant" : "activity"} couldn’t be created, and nothing was saved. Check the connection and try again.`);
     }
     return { activityId, entryIds };
   };
@@ -1326,8 +1326,8 @@ export const setLiveScoring = traced("setLiveScoring", async function setLiveSco
   if (typeof on !== "boolean") return err("Choose whether scores show live.");
   if (!(await manage(activityId))) return NOT_FOUND;
   const activity = await getActivity(activityId);
-  if (!activity || activity.kind !== "event") return err("Only an event's live scoring can change.");
-  if (!editable(activity, "rules")) return err("Live scoring can't change once judging has started.");
+  if (!activity || activity.kind !== "event") return err("Only an event’s live scoring can change.");
+  if (!editable(activity, "rules")) return err("Live scoring can’t change once judging has started.");
   const { error } = await db().from("activities").update({ live_scoring: on }).eq("id", activityId).eq("session_state", "draft");
   if (error) return /live_scoring/.test(error.message) ? needsMigration(DELIBERATION_HINT) : dbErr(error);
   // With live scoring there's no chair: only the organizer moves between entries. Turned off again, one is chosen on
@@ -1348,8 +1348,8 @@ export const setEventTimer = traced("setEventTimer", async function setEventTime
   if (seconds !== null && !(Number.isInteger(seconds) && seconds >= 5 && seconds <= 3600)) return err("Set the timer from 5 to 3600 seconds, or turn it off.");
   if (!(await manage(activityId))) return NOT_FOUND;
   const activity = await getActivity(activityId);
-  if (!activity || activity.kind !== "event") return err("Only an event has a timer of its own: a pageant's are its sub-activities'.");
-  if (!editable(activity, "rules")) return err("The timer can't change once judging has started.");
+  if (!activity || activity.kind !== "event") return err("Only an event has a timer of its own: a pageant’s are its sub-activities’.");
+  if (!editable(activity, "rules")) return err("The timer can’t change once judging has started.");
   if ((await getRounds(activityId)).length) return err("Each part of this event has its own timer, set when it was created.");
   const { error } = await db().from("activities").update({ timer_seconds: seconds }).eq("id", activityId).eq("session_state", "draft");
   if (error) return /timer_seconds/.test(error.message) ? needsMigration(TIMER_HINT) : dbErr(error);
@@ -1372,7 +1372,7 @@ export const setScoringPlaces = traced("setScoringPlaces", async function setSco
   if (!(await manage(activityId))) return NOT_FOUND;
   const activity = await getActivity(activityId);
   if (!activity) return NOT_FOUND;
-  if (!editable(activity, "rules")) return err("Judging has started, so the decimal places can't change.");
+  if (!editable(activity, "rules")) return err("Judging has started, so the decimal places can’t change.");
   if (!Number.isInteger(resultDecimals) || resultDecimals < 0 || resultDecimals > 4) return err("Decimal places shown in results must be a whole number from 0 to 4.");
   const update: Record<string, number | string> = { result_decimals: resultDecimals };
   const totals = activity.kind === "event" && activity.scoringMode === "criteria" && (display === "percent" || display === "ten") ? display : null;
@@ -1400,7 +1400,7 @@ export const setScoringPlaces = traced("setScoringPlaces", async function setSco
     .eq("session_state", "draft")
     .is("session_started_at", null);
   if (error) return /result_decimals/.test(error.message) ? needsMigration(PHOTOS_AND_PLACES_HINT) : dbErr(error);
-  if (!count) return err("Judging has started, so the decimal places can't change.");
+  if (!count) return err("Judging has started, so the decimal places can’t change.");
   changed();
   return ok(totals ? "Scoring saved." : "Decimal places saved.");
 });
@@ -1471,9 +1471,9 @@ export const setActivityOption = traced("setActivityOption", async function setA
     // A pageant's sub-activities can deliberate too: its judges can see the standings of the one being deliberated.
     const pageantRanking = option === "judgesSeeRanking" && activity.kind === "pageant";
     if (!pageantRanking && (activity.kind !== "event" || activity.liveScoring)) return err("Only an event without live scoring has corrections and a deliberation.");
-    if (!editable(activity, "judgeOptions")) return err("Judging has ended, so this can't change.");
+    if (!editable(activity, "judgeOptions")) return err("Judging has ended, so this can’t change.");
     // How judges move through the entries is set before judging starts.
-    if (option === "independentScoring" && !editable(activity, "rules")) return err("Judging has started, so this can't change.");
+    if (option === "independentScoring" && !editable(activity, "rules")) return err("Judging has started, so this can’t change.");
     // In parts, judges score as each entry (or part) is shown (see checkEventParts).
     if (option === "independentScoring" && on && (await getRounds(activityId)).length) return err("Judges score an event in parts as you show each entry, not at their own pace.");
   }
@@ -1506,10 +1506,10 @@ export const assistanceAlerts = traced("assistanceAlerts", async function assist
 
 /** "On my way": the organizer answers a judge's call. Their screen says so, and the call leaves every alert. */
 export const answerAssistance = traced("answerAssistance", async function answerAssistance(requestId: string): Promise<ActionResult> {
-  if (!isUuid(requestId)) return err("That call wasn't found.");
+  if (!isUuid(requestId)) return err("That call wasn’t found.");
   const { data } = await db().from("assistance_requests").select("activity_id").eq("id", requestId).maybeSingle();
   const activityId = (data as { activity_id: string } | null)?.activity_id;
-  if (!activityId || !(await manage(activityId, { archived: true }))) return err("That call wasn't found.");
+  if (!activityId || !(await manage(activityId, { archived: true }))) return err("That call wasn’t found.");
   // Still open: a call the judge has cancelled stays cancelled, not answered as well.
   const { error } = await db()
     .from("assistance_requests")
@@ -1530,7 +1530,7 @@ export const saveSignatories = traced("saveSignatories", async function saveSign
   if (!(await manage(activityId))) return NOT_FOUND;
   const activity = await getActivity(activityId);
   if (!activity) return NOT_FOUND;
-  if (activity.archivedAt) return err("This activity is archived, so its signatories can't change.");
+  if (activity.archivedAt) return err("This activity is archived, so its signatories can’t change.");
   const clean = cleanSignatories(signatories);
   if ("error" in clean) return err(clean.error);
   const { error } = await db().from("activities").update({ signatories: clean }).eq("id", activityId);
@@ -1546,8 +1546,8 @@ export const saveSignatories = traced("saveSignatories", async function saveSign
 export const updateCriterionGuides = traced("updateCriterionGuides", async function updateCriterionGuides(activityId: string, _prev: FormResult, formData: FormData): Promise<FormResult> {
   if (!(await manage(activityId))) return NOT_FOUND;
   const activity = await getActivity(activityId);
-  if (!activity || activity.kind !== "event" || activity.scoringMode !== "criteria") return err("This activity isn't scored by criteria.");
-  if (!editable(activity, "guides")) return err("The guides can't change once judging has started.");
+  if (!activity || activity.kind !== "event" || activity.scoringMode !== "criteria") return err("This activity isn’t scored by criteria.");
+  if (!editable(activity, "guides")) return err("The guides can’t change once judging has started.");
   // A blank guide is left out of the stored criteria (JSON drops undefined).
   const criteria = activity.criteria.map((c) => ({ ...c, guide: cleanGuide(formData.get(`guide-${c.id}`)) || undefined }));
   const { error } = await db().from("activities").update({ criteria }).eq("id", activityId);
@@ -1573,7 +1573,7 @@ export const decideCorrection = traced("decideCorrection", async function decide
     await settleCorrection(board, correction, { outcome: approve ? "approved" : "rejected", by: "organizer" });
   } catch (e) {
     log("error", "correction_not_settled", { error: messageOf(e) });
-    return err("The correction didn't go through. Try again.");
+    return err("The correction didn’t go through. Try again.");
   }
   changed();
   return ok(approve ? "Correction approved. The score has changed." : "Correction turned down. The score stays as it was.");
@@ -1628,7 +1628,7 @@ export const setSessionState = traced("setSessionState", async function setSessi
   // An action can be called with anything, not just what the desk sends: only these three. Above all never "draft", which
   // would reopen the judges, running order and program of a session with scores in it (only Reset scores, on a test
   // site, starts a session over, and only once its scores are gone; the database holds to that too).
-  if (state !== "live" && state !== "deliberation" && state !== "ended") return err("That isn't a change the session can make.");
+  if (state !== "live" && state !== "deliberation" && state !== "ended") return err("That isn’t a change the session can make.");
   const session = await manage(activityId);
   if (!session) return NOT_FOUND;
   if (state === "deliberation") {
@@ -1645,16 +1645,16 @@ export const setSessionState = traced("setSessionState", async function setSessi
   if (!now) return NOT_FOUND;
   const current = { state: now.sessionState, startedAt: now.sessionStartedAt };
   // An ended session stays ended: nothing reopens it (a signed-off one is deliberated again; scores can be reset).
-  if (state === "live" && current.state === "ended") return err("Judging has ended, so it can't be reopened.");
+  if (state === "live" && current.state === "ended") return err("Judging has ended, so it can’t be reopened.");
   // Which move this is, and whether it exists from where the session stands (see SESSION_MOVES in lifecycle.ts).
   const move = state === "ended" ? "end" : "start";
   // Started already (a second click, or a request sent again): nothing to do, and it says so as the first did.
-  if (move === "start" && current.state === "live") return ok("The session has started. Show the first entry when you're ready.");
+  if (move === "start" && current.state === "live") return ok("The session has started. Show the first entry when you’re ready.");
   if (!canMove(now, move)) {
-    if (now.archivedAt) return err("An archived activity can't be changed.");
-    if (move === "end") return err("The session isn't running.");
-    if (current.state === "deliberation") return err("The judges are deliberating. The session ends once they've all signed.");
-    return err("That isn't a change the session can make now.");
+    if (now.archivedAt) return err("An archived activity can’t be changed.");
+    if (move === "end") return err("The session isn’t running.");
+    if (current.state === "deliberation") return err("The judges are deliberating. The session ends once they’ve all signed.");
+    return err("That isn’t a change the session can make now.");
   }
   if (move === "start") {
     const [judges, entries] = await Promise.all([
@@ -1686,7 +1686,7 @@ export const setSessionState = traced("setSessionState", async function setSessi
     const board = await getBoard(activityId);
     // A pageant ends with pageant proper: the preliminary ends on its own first (see moveSegment).
     if (board?.activity.kind === "pageant" && current.state === "live" && segmentPhase(board.activity, "proper") !== "live") {
-      return err("Pageant proper hasn't started. End the preliminary and start pageant proper first.");
+      return err("Pageant proper hasn’t started. End the preliminary and start pageant proper first.");
     }
     // Its deliberated sub-activities are signed off first: their judges sign while the session runs.
     const unsigned = board?.activity.kind === "pageant" ? awaitingSignoff(board, programOrder(board.rounds).filter((r) => r.segment === "proper")) : [];
@@ -1700,12 +1700,12 @@ export const setSessionState = traced("setSessionState", async function setSessi
     if (board && current.state === "deliberation") {
       const signatures = await getSignatures(activityId);
       const waiting = unsignedJudges(board.judges, signatures ?? []);
-      if (waiting.length) return err(`${listNames(waiting)} ${waiting.length === 1 ? "hasn't" : "haven't"} signed yet.`);
+      if (waiting.length) return err(`${listNames(waiting)} ${waiting.length === 1 ? "hasn’t" : "haven’t"} signed yet.`);
       const ranked = combinedBoard(board);
       const ranking = rankEntries(ranked.entries, ranked.judges, ranked.scores, ranked.activity, eventDeductions(ranked));
-      if (unbrokenTies(ranking, ranked.tieBreaks ?? []).length) return err("A tie in the ranking isn't broken yet. The chair breaks it on their screen.");
+      if (unbrokenTies(ranking, ranked.tieBreaks ?? []).length) return err("A tie in the ranking isn’t broken yet. The chair breaks it on their screen.");
       const awardTie = board.activity.specialAwards.length ? awardTies(await withBreakdowns(board))[0] : undefined;
-      if (awardTie) return err(`A tie in ${awardTie.award} isn't broken yet. A judge corrects a score to break it.`);
+      if (awardTie) return err(`A tie in ${awardTie.award} isn’t broken yet. A judge corrects a score to break it.`);
       // The organizer signs the results as they end the session: drawn, or "(Sgd.)".
       if (signature === undefined) return err("Sign the results to end the session.");
       const drawn = signature === null ? null : cleanSignature(signature);
@@ -1758,7 +1758,7 @@ export const setSessionState = traced("setSessionState", async function setSessi
   }
   changed();
   if (state === "ended") return ok(signedOff ? "The session has ended, signed by every judge and by you. The results are out." : "The session has ended. Judges can no longer submit scores.");
-  return ok("The session has started. Show the first entry when you're ready.");
+  return ok("The session has started. Show the first entry when you’re ready.");
 });
 
 /**
@@ -1767,7 +1767,7 @@ export const setSessionState = traced("setSessionState", async function setSessi
  * proper, once its own board of judges is ready. Judges' screens wait for the next sub-activity either way.
  */
 export const moveSegment = traced("moveSegment", async function moveSegment(activityId: string, move: SegmentMove, password: string = ""): Promise<ActionResult> {
-  if (!["endPreliminary", "reopenPreliminary", "startProper", "pause", "resume"].includes(move)) return err("That isn't a change the pageant can make.");
+  if (!["endPreliminary", "reopenPreliminary", "startProper", "pause", "resume"].includes(move)) return err("That isn’t a change the pageant can make.");
   const found = await managedPageant(activityId);
   if (!found) return PAGEANT_NOT_FOUND;
   const { session, board } = found;
@@ -1778,11 +1778,11 @@ export const moveSegment = traced("moveSegment", async function moveSegment(acti
     if (refused) return refused;
   }
   const DONE: Record<SegmentMove, string> = {
-    endPreliminary: "The preliminary has ended, and its judges are done. Start pageant proper when you're ready.",
+    endPreliminary: "The preliminary has ended, and its judges are done. Start pageant proper when you’re ready.",
     reopenPreliminary: "The preliminary is open again. Choose a sub-activity to judge.",
-    startProper: "Pageant proper has started. Choose its first sub-activity when you're ready.",
-    pause: "The pageant is paused, and every judge's device is signed out. You can sign out; resume it when you're back to start pageant proper.",
-    resume: "The pageant has resumed. Pair pageant proper's judges, then start it.",
+    startProper: "Pageant proper has started. Choose its first sub-activity when you’re ready.",
+    pause: "The pageant is paused, and every judge’s device is signed out. You can sign out; resume it when you’re back to start pageant proper.",
+    resume: "The pageant has resumed. Pair pageant proper’s judges, then start it.",
   };
   if (!canMoveSegment(activity, move)) {
     // Done already (a second click, or a request sent again): it says so as the first did.
@@ -1791,10 +1791,10 @@ export const moveSegment = traced("moveSegment", async function moveSegment(acti
     if (move === "reopenPreliminary" && segmentPhase(activity, "preliminary") === "live") return ok(DONE.reopenPreliminary);
     if (move === "pause" && pausedPageant(activity)) return ok(DONE.pause);
     if (move === "resume" && !activity.pausedAt && segmentPhase(activity, "proper") === "setup" && segmentPhase(activity, "preliminary") === "ended") return ok(DONE.resume);
-    if (activity.sessionState !== "live") return err("The session isn't running.");
+    if (activity.sessionState !== "live") return err("The session isn’t running.");
     if (pausedPageant(activity)) return err("The pageant is paused. Resume it first.");
     if (move === "pause" || move === "resume") return err("A pageant can be paused only between the preliminary and pageant proper.");
-    return err(move === "reopenPreliminary" ? "Pageant proper has started, so the preliminary can't be reopened." : "End the preliminary first.");
+    return err(move === "reopenPreliminary" ? "Pageant proper has started, so the preliminary can’t be reopened." : "End the preliminary first.");
   }
   if (move === "pause" || move === "resume") return pauseOrResume(activity, move === "pause", DONE[move]);
   const now = new Date().toISOString();
@@ -1833,7 +1833,7 @@ export const startRoundDeliberation = traced("startRoundDeliberation", async fun
   const { board } = found;
   const round = board.rounds.find((r) => r.id === roundId);
   if (!round) return err("Sub-activity not found.");
-  if (board.activity.sessionState !== "live") return err("Judging isn't running.");
+  if (board.activity.sessionState !== "live") return err("Judging isn’t running.");
   const closed = segmentClosed(board.activity, round);
   if (closed) return err(closed);
   // Started already (a second click): done all the same.
@@ -1881,7 +1881,7 @@ export const signOffRound = traced("signOffRound", async function signOffRound(
   const signed = await getRoundSignatures(round.id);
   if (!signed) return needsMigration(SEGMENTS_HINT);
   const waiting = unsignedJudges(judgesFor(board, round), signed.signatures);
-  if (waiting.length) return err(`${listNames(waiting)} ${waiting.length === 1 ? "hasn't" : "haven't"} signed yet.`);
+  if (waiting.length) return err(`${listNames(waiting)} ${waiting.length === 1 ? "hasn’t" : "haven’t"} signed yet.`);
   const drawn = signature === null ? null : cleanSignature(signature);
   if (signature !== null && !drawn) return err("Draw your signature in the box, then sign.");
   const { error } = await db()
@@ -1904,7 +1904,7 @@ async function redeliberate(activityId: string, session: AdminSession, password:
   const board = await getBoard(activityId);
   if (!board) return NOT_FOUND;
   const { activity } = board;
-  if (activity.archivedAt) return err("An archived activity can't be changed.");
+  if (activity.archivedAt) return err("An archived activity can’t be changed.");
   if (!canMove(activity, "redeliberate")) return err("Only a session the judges signed in a deliberation can be deliberated again.");
   const { error, count } = await db()
     .from("activities")
@@ -1942,9 +1942,9 @@ export const setCurrentEntry = traced("setCurrentEntry", async function setCurre
     // An event judged in parts has a part (or its container) on screen from the start (see event-parts.ts).
     activity.kind === "pageant" || activity.currentRoundId !== null || eventTimer(activity) ? getBoard(activityId) : null,
   ]);
-  if (entryId !== null && !entry?.data) return err("That entry isn't part of this activity.");
+  if (entryId !== null && !entry?.data) return err("That entry isn’t part of this activity.");
   const shown = entry?.data as { name: string; withdrawn_at?: string | null } | undefined;
-  if (shown?.withdrawn_at) return err(`${shown.name} has withdrawn, so they can't be judged.`);
+  if (shown?.withdrawn_at) return err(`${shown.name} has withdrawn, so they can’t be judged.`);
   const show = board ? showColumns(board, entryId, Date.now()) : { columns: showEntryColumns(entryId) };
   if ("error" in show) return err(show.error);
   // Only while it's still live: a click from a desk that hasn't caught up mustn't move a session that has moved on. A
@@ -1961,11 +1961,11 @@ export const setCurrentEntry = traced("setCurrentEntry", async function setCurre
   changed(activity.publicId);
   if (!count) {
     if (inParts) return err("Judges were moved to another part meanwhile, so nothing changed. Check which part is on their screens.");
-    if (board?.activity.kind !== "pageant") return err("The session isn't live any more. Check where it stands now.");
+    if (board?.activity.kind !== "pageant") return err("The session isn’t live any more. Check where it stands now.");
     // Pressed twice: the first already showed it.
     const now = await getActivity(activityId);
     if (now?.sessionState === "live" && now.currentRoundId === board.activity.currentRoundId && now.currentEntryId === entryId) return ok();
-    return err("Judges were moved on meanwhile, so nothing changed. Check who's on their screens now.");
+    return err("Judges were moved on meanwhile, so nothing changed. Check who’s on their screens now.");
   }
   return ok();
 });
@@ -2047,14 +2047,14 @@ export const setLedOptions = traced("setLedOptions", async function setLedOption
   else if (options.standings !== undefined) {
     const board = await getBoard(activityId);
     if (board?.activity.kind !== "pageant" || !standingsChoices(board.rounds).some((c) => c.value === options.standings)) {
-      return err("Those standings aren't this pageant's. Reload and try again.");
+      return err("Those standings aren’t this pageant’s. Reload and try again.");
     }
     update.led_standings = options.standings;
   }
   if (options.awardId === null) update.led_award_id = null;
   else if (options.awardId !== undefined) {
     const activity = await getActivity(activityId);
-    if (!activity?.specialAwards.some((a) => a.id === options.awardId)) return err("That award isn't this event's. Reload and try again.");
+    if (!activity?.specialAwards.some((a) => a.id === options.awardId)) return err("That award isn’t this event’s. Reload and try again.");
     update.led_award_id = options.awardId;
   }
   if (typeof options.fullscreen === "boolean") update.led_fullscreen = options.fullscreen;
@@ -2069,16 +2069,16 @@ export const setLedOptions = traced("setLedOptions", async function setLedOption
   if (Object.keys(update).length === 0) return ok();
   const { error } = await db().from("activities").update(update).eq("id", activityId);
   if (error && /led_(font|theme|shape)/.test(error.message)) {
-    return needsMigration("The LED wall's look needs a database update. Run supabase/migrations/014_led_look.sql in the Supabase SQL editor.");
+    return needsMigration("The LED wall’s look needs a database update. Run supabase/migrations/014_led_look.sql in the Supabase SQL editor.");
   }
   if (error && /led_average_decimals|led_award_id/.test(error.message)) {
-    return needsMigration("The LED wall's average places need a database update. Run supabase/migrations/050_parts_awards_no_reopen.sql in the Supabase SQL editor.");
+    return needsMigration("The LED wall’s average places need a database update. Run supabase/migrations/050_parts_awards_no_reopen.sql in the Supabase SQL editor.");
   }
   if (error && /led_standings/.test(error.message)) {
     return needsMigration("Standings on the LED wall need a database update. Run supabase/migrations/054_led_standings.sql in the Supabase SQL editor.");
   }
   if (error && /led_finish/.test(error.message)) {
-    return needsMigration("The LED wall's finish needs a database update. Run supabase/migrations/046_led_finish.sql in the Supabase SQL editor.");
+    return needsMigration("The LED wall’s finish needs a database update. Run supabase/migrations/046_led_finish.sql in the Supabase SQL editor.");
   }
   if (error && /led_anonymous/.test(error.message)) {
     return needsMigration("Anonymous judges on the LED wall need a database update. Run supabase/migrations/010_led_anonymous_judges.sql in the Supabase SQL editor.");
@@ -2098,9 +2098,9 @@ export const setSpecialAwards = traced("setSpecialAwards", async function setSpe
   const [activity, rounds] = await Promise.all([getActivity(activityId), getRounds(activityId)]);
   if (!activity) return NOT_FOUND;
   if (activity.kind !== "event") return err("Only an event has special awards.");
-  if (activity.archivedAt) return err("This event is archived, so its awards can't change.");
+  if (activity.archivedAt) return err("This event is archived, so its awards can’t change.");
   // Their ties are broken in the deliberation, so the judges sign them as they'll stand.
-  if (!editable(activity, "awards")) return err("The deliberation has started, so the awards can't change now.");
+  if (!editable(activity, "awards")) return err("The deliberation has started, so the awards can’t change now.");
   const checked = checkAwards(awards, { activity, rounds }, newCriterionId);
   if (!checked.ok) return err(checked.error);
   const onWall = activity.ledAwardId !== null && checked.awards.some((a) => a.id === activity.ledAwardId);
@@ -2144,7 +2144,7 @@ export const addJudge = traced("addJudge", async function addJudge(activityId: s
     await db().from("judges").delete().eq("id", judgeId);
     // Why goes to the log; the screen gets words the organizer can act on.
     log("error", "judge_code_not_saved", { error: e instanceof Error ? e.message.slice(0, 200) : String(e) });
-    return err("The judge couldn't be added. Try again.");
+    return err("The judge couldn’t be added. Try again.");
   }
   // Their photo, chosen as they were added. The judge is added either way: a photo that doesn't go up can be added from
   // their row.
@@ -2185,7 +2185,7 @@ export const setJudgePanel = traced("setJudgePanel", async function setJudgePane
   if (await panelLocked(activityId)) return JUDGES_LOCKED;
   // A chair stays on their board, which would otherwise be left without one: another judge takes over as its chair first.
   const { data: judge } = await db().from("judges").select("*").eq("id", judgeId).maybeSingle();
-  if ((judge as { is_chair?: boolean } | null)?.is_chair) return err("Make another judge this board's chair first, then move them.");
+  if ((judge as { is_chair?: boolean } | null)?.is_chair) return err("Make another judge this board’s chair first, then move them.");
   const { error } = await db().from("judges").update({ panel: readPanel(panel) }).eq("id", judgeId);
   if (error) return /panel/.test(error.message) ? needsMigration(PANELS_HINT) : dbErr(error);
   changed();
@@ -2217,7 +2217,7 @@ export const setChair = traced("setChair", async function setChair(judgeId: stri
     changed();
     return ok(`${judge.name} is now the chair.`);
   }
-  if (!chair) return err("Only a judge on the same segments as a chair can take over as chair. Set them to judge that board's segments first.");
+  if (!chair) return err("Only a judge on the same segments as a chair can take over as chair. Set them to judge that board’s segments first.");
 
   const { error: handOver } = await db().rpc("set_judge_chair", { judge: judgeId });
   if (handOver?.code === "55000") return JUDGES_LOCKED;
@@ -2378,7 +2378,7 @@ export const addCandidatePhotos = traced("addCandidatePhotos", async function ad
   const entryIds = formData.getAll("entry").map(String);
   const files = formData.getAll("photo");
   if (!entryIds.length || entryIds.length !== files.length || entryIds.length > PHOTOS_PER_REQUEST || !entryIds.every(isUuid)) {
-    return err("Those photos weren't sent correctly. Add them on the Candidates tab.");
+    return err("Those photos weren’t sent correctly. Add them on the Candidates tab.");
   }
 
   // Only this pageant's candidates, with the photo each had (none, on a new pageant).
@@ -2432,9 +2432,9 @@ export const removeEntry = traced("removeEntry", async function removeEntry(entr
   if (state === "ended") return ENTRIES_ENDED;
   if (state !== "draft") {
     // The judges would be sent back to waiting mid-score, with no word of why.
-    if (currentEntryId === entryId) return err("It's on the judges' screens now. Show another entry first, then remove it.");
+    if (currentEntryId === entryId) return err("It’s on the judges’ screens now. Show another entry first, then remove it.");
     const { count } = await db().from("scores").select("id", { count: "exact", head: true }).eq("entry_id", entryId);
-    if (count) return err("Judges have already scored this entry, so it can't be removed during the session.");
+    if (count) return err("Judges have already scored this entry, so it can’t be removed during the session.");
   }
   const { data: entry } = await db().from("entries").select("*").eq("id", entryId).maybeSingle();
   const { error } = await db().from("entries").delete().eq("id", entryId);
@@ -2548,7 +2548,7 @@ export const moveEntry = traced("moveEntry", async function moveEntry(entryId: s
 export const shuffleEntries = traced("shuffleEntries", async function shuffleEntries(activityId: string): Promise<ActionResult> {
   const managed = await manageActivity(activityId);
   if (!managed) return NOT_FOUND;
-  if (managed.activity.kind !== "event") return err("A pageant's candidates are moved by hand.");
+  if (managed.activity.kind !== "event") return err("A pageant’s candidates are moved by hand.");
   if (!editable(managed.activity, "order")) return ORDER_LOCKED;
 
   const entries = await runningOrder(activityId);
@@ -2572,7 +2572,7 @@ export const shuffleEntries = traced("shuffleEntries", async function shuffleEnt
  * password.
  */
 export const resetScores = traced("resetScores", async function resetScores(activityId: string, password: string, scope: ResetScope = "all"): Promise<ActionResult> {
-  if (scope !== "all" && scope !== "preliminary" && scope !== "proper") return err("That isn't something that can be reset.");
+  if (scope !== "all" && scope !== "preliminary" && scope !== "proper") return err("That isn’t something that can be reset.");
   const session = await manage(activityId);
   if (!session) return NOT_FOUND;
   const refused = await confirmPassword(session, password);
@@ -2606,7 +2606,7 @@ export const resetScores = traced("resetScores", async function resetScores(acti
     if (!error) moved = true;
     else if (error.code !== "P0001" && !/can't go back to not started/.test(error.message)) return dbErr(error);
   }
-  if (!moved) return err("Judges were still scoring, so the session didn't go back to not started. End the session, then reset the scores.");
+  if (!moved) return err("Judges were still scoring, so the session didn’t go back to not started. End the session, then reset the scores.");
   // Once more, now nothing can land: a judge's signature or note that came in while the session was still open goes too,
   // so it isn't counted next time.
   const leftover = await clearScores();
@@ -2642,7 +2642,7 @@ export const resetScores = traced("resetScores", async function resetScores(acti
   return ok(
     activity.kind === "pageant"
       ? "Every score was deleted and every judge signed out. The pageant is back to not started: its judges, candidates and program can change again."
-      : "Every score and judge's note was deleted, and every judge was signed out. The session is back to not started.",
+      : "Every score and judge’s note was deleted, and every judge was signed out. The session is back to not started.",
   );
 });
 
@@ -2657,7 +2657,7 @@ async function resetSegment(activity: Activity, segment: "preliminary" | "proper
     return err(
       segment === "preliminary"
         ? "Pageant proper has started, so the preliminary can only be reset with it. Reset both segments, or pageant proper alone."
-        : "Pageant proper hasn't started, so it has no scores to reset.",
+        : "Pageant proper hasn’t started, so it has no scores to reset.",
     );
   }
   const board = await getAdminBoard(activity.id);
@@ -2700,8 +2700,8 @@ async function resetSegment(activity: Activity, segment: "preliminary" | "proper
   changed(activity.publicId);
   return ok(
     segment === "preliminary"
-      ? "The preliminary's scores were deleted, and it starts over: choose its first sub-activity on the Session tab."
-      : "Pageant proper's scores were deleted and its cuts opened again. Start it again from the Session tab.",
+      ? "The preliminary’s scores were deleted, and it starts over: choose its first sub-activity on the Session tab."
+      : "Pageant proper’s scores were deleted and its cuts opened again. Start it again from the Session tab.",
   );
 }
 
@@ -2749,7 +2749,7 @@ export const archiveActivity = traced("archiveActivity", async function archiveA
   // Reopened in another tab meanwhile, or archived already: nobody is signed out.
   if (!count) {
     changed();
-    return err("The session changed meanwhile, so it wasn't archived. Check where it stands now.");
+    return err("The session changed meanwhile, so it wasn’t archived. Check where it stands now.");
   }
   // Then their screens hear of it, and go back to the sign-in, which says judging is over.
   await signOutJudgeDevices(activityId);
@@ -2805,19 +2805,19 @@ export const saveDraft = traced("saveDraft", async function saveDraft(
   savedAt: string | null = null,
 ): Promise<DraftResult> {
   const session = await requireAdmin();
-  if (kind !== "event" && kind !== "pageant") return { ok: false, error: "That draft couldn't be read. Try again." };
+  if (kind !== "event" && kind !== "pageant") return { ok: false, error: "That draft couldn’t be read. Try again." };
   if (typeof data !== "string" || data.length > MAX_DRAFT_CHARS) return { ok: false, error: "That draft is too big to save. Remove some photos and try again." };
   let parsed: unknown;
   try {
     parsed = JSON.parse(data);
   } catch {
-    return { ok: false, error: "That draft couldn't be read. Try again." };
+    return { ok: false, error: "That draft couldn’t be read. Try again." };
   }
   const row = { kind, name: String(name ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_NAME), data: parsed, updated_at: new Date().toISOString() };
   // Before migration 012 there's no drafts table: the super admin is told which file to run.
   const failed = async (e: { message: string }): Promise<DraftResult> => {
     const result = /activity_drafts/.test(e.message) ? await needsMigration(DRAFTS_HINT) : dbErr(e);
-    return result.ok ? { ok: false, error: "That didn't save. Try again." } : result;
+    return result.ok ? { ok: false, error: "That didn’t save. Try again." } : result;
   };
 
   if (draftId && isUuid(draftId)) {
@@ -2832,7 +2832,7 @@ export const saveDraft = traced("saveDraft", async function saveDraft(
       ok: false,
       error: still
         ? "This draft was changed in another window since you opened it. Open it again from your activities to see those changes."
-        : "This draft was created or deleted in another window, so it wasn't saved again here.",
+        : "This draft was created or deleted in another window, so it wasn’t saved again here.",
     };
   }
   // Drafts are a few at a time, each up to MAX_DRAFT_CHARS: a cap keeps one account from filling the shared database.

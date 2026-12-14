@@ -65,7 +65,7 @@ export function PhotoPicker({
     try {
       setCropping({ image: await createImageBitmap(file), src: URL.createObjectURL(file) });
     } catch {
-      setError("That file isn't an image we can read.");
+      setError("That file isn’t an image we can read.");
     }
   };
   const finish = (photo: Blob | null) => {
@@ -133,7 +133,7 @@ export function PhotoPicker({
           >
             <div className="px-6 pt-6 pb-6">
               <h2 id={titleId} className="title-sm wrap-anywhere">
-                {name ? `${name}'s photo` : "Photo"}
+                {name ? `${name}’s photo` : "Photo"}
               </h2>
               <div className="mt-5 flex min-h-56 justify-center">
                 {viewing && <Avatar name={name} src={currentUrl} size={224} square={square} className="ring-1 ring-line" />}

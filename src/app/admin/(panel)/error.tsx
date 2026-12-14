@@ -19,8 +19,8 @@ export default function AdminError({ error, retry }: { error: Error & { digest?:
     <div role="alert" className="card max-w-xl px-6 py-8">
       <h1 className="title">This screen hit a problem</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-prussian/80">
-        Scores that judges have already submitted are saved. It&apos;s usually the connection: try again, and if it keeps happening, check this
-        screen&apos;s Wi-Fi.
+        Scores that judges have already submitted are saved. It’s usually the connection: try again, and if it keeps happening, check this
+        screen’s Wi-Fi.
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
         <button type="button" onClick={() => retry()} className="btn btn-primary">

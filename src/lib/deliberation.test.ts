@@ -29,13 +29,13 @@ describe("deliberationGap", () => {
     expect(deliberationGap(board({ kind: "pageant" }))).toMatch(/without live scoring/);
   });
   it("needs the session running", () => {
-    expect(deliberationGap(board({ sessionState: "deliberation" }))).toBe("The session isn't running.");
-    expect(deliberationGap(board({ sessionState: "ended" }))).toBe("The session isn't running.");
+    expect(deliberationGap(board({ sessionState: "deliberation" }))).toBe("The session isn’t running.");
+    expect(deliberationGap(board({ sessionState: "ended" }))).toBe("The session isn’t running.");
   });
 });
 
 describe("unsignedJudges", () => {
-  it("lists who hasn't signed, in board order", () => {
+  it("lists who hasn’t signed, in board order", () => {
     const judges = [judge("ana"), judge("ben"), judge("cara")];
     expect(unsignedJudges(judges, [signature("ben")]).map((j) => j.id)).toEqual(["ana", "cara"]);
     expect(unsignedJudges(judges, judges.map((j) => signature(j.id)))).toEqual([]);
@@ -52,7 +52,7 @@ describe("cleanSignature", () => {
     expect(cleanSignature("M10 10")).toBeNull();
     expect(cleanSignature("M10 10L11 11L12 12")).toBeNull();
   });
-  it("refuses anything that isn't moves and lines between whole-number points", () => {
+  it("refuses anything that isn’t moves and lines between whole-number points", () => {
     expect(cleanSignature(`${stroke}Z`)).toBeNull();
     expect(cleanSignature(`${stroke}L1.5 2`)).toBeNull();
     expect(cleanSignature(`L10 10${stroke}`)).toBeNull();
@@ -63,7 +63,7 @@ describe("cleanSignature", () => {
     expect(cleanSignature(`${stroke}L601 10`)).toBeNull();
     expect(cleanSignature(`${stroke}L10 201`)).toBeNull();
   });
-  it("refuses one that's too long", () => {
+  it("refuses one that’s too long", () => {
     expect(cleanSignature(`M1 1${"L599 199".repeat(MAX_SIGNATURE_LENGTH / 8)}`)).toBeNull();
   });
 });
@@ -99,7 +99,7 @@ describe("deliberationResults", () => {
     expect(deliberationResults(deliberating(), both).ranking).toBeNull();
   });
 
-  it("then sends the signed results, in the chair's order, with each entry's average but no judge's score", () => {
+  it("then sends the signed results, in the chair’s order, with each entry’s average but no judge’s score", () => {
     const ranking = deliberationResults(deliberating(broken), both).ranking;
     expect(ranking?.map((row) => [row.entry.id, row.rank, row.average])).toEqual([
       ["e2", 1, 9],

@@ -33,7 +33,7 @@ export function EditOrganizer({
     startPhoto(async () => {
       const data = new FormData();
       if (photo) data.set("photo", photo, "photo.jpg");
-      const result = toastSaved(await setOrganizerPhoto(organizer.id, data), photo ? `${organizer.name}'s photo updated` : `${organizer.name}'s photo removed`);
+      const result = toastSaved(await setOrganizerPhoto(organizer.id, data), photo ? `${organizer.name}’s photo updated` : `${organizer.name}’s photo removed`);
       setPhotoState(result.ok ? null : result);
     });
   };
@@ -72,14 +72,25 @@ export function EditOrganizer({
         </Section>
 
         <Section title="Password">
-          <PasswordField label="New password" optional />
-          <label htmlFor="confirm" className="label mt-4">
-            Your password
-          </label>
-          <input id="confirm" name="confirm" type="password" autoComplete="current-password" aria-describedby="confirm-hint" className="field max-w-md" />
-          <p id="confirm-hint" className="hint mt-1">
-            Asked only when you set a new password for them.
-          </p>
+          {/* Seldom needed, so folded: closed, its fields still go with the form, empty, which changes nothing. */}
+          <details className="group">
+            <summary className="tap-target inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-regal select-none hover:underline">
+              <svg viewBox="0 0 16 16" className="size-3.5 transition-transform group-open:rotate-90" aria-hidden>
+                <path d="M6 3.5l4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              Set a new password
+            </summary>
+            <div className="mt-4">
+              <PasswordField label="New password" optional />
+              <label htmlFor="confirm" className="label mt-4">
+                Your password
+              </label>
+              <input id="confirm" name="confirm" type="password" autoComplete="current-password" aria-describedby="confirm-hint" className="field max-w-md" />
+              <p id="confirm-hint" className="hint mt-1">
+                Asked only when you set a new password for them.
+              </p>
+            </div>
+          </details>
         </Section>
 
         {/* Under the cards rather than in one, so it reads as saving the whole account (name, email and password). */}
@@ -114,13 +125,13 @@ export function EditOrganizer({
           passwordLabel="Your password"
           onConfirm={(password) => deleteOrganizer(organizer.id, password)}
         >
-          {organizer.name} will be signed out and can&apos;t sign in again.{" "}
+          {organizer.name} will be signed out and can’t sign in again.{" "}
           {activities.length > 0
-            ? `Their ${activities.length} ${activities.length === 1 ? "activity is" : "activities are"} deleted too, with every judge, entry, score and photo. This can't be undone.`
+            ? `Their ${activities.length} ${activities.length === 1 ? "activity is" : "activities are"} deleted too, with every judge, entry, score and photo. This can’t be undone.`
             : "They have no activities."}
           {running.length > 0 && (
             <strong className="mt-2 block">
-              {listNames(running)} {running.length === 1 ? "is" : "are"} being judged right now: the judges&apos; scores so far are deleted with{" "}
+              {listNames(running)} {running.length === 1 ? "is" : "are"} being judged right now: the judges’ scores so far are deleted with{" "}
               {running.length === 1 ? "it" : "them"}.
             </strong>
           )}

@@ -87,12 +87,12 @@ test.describe.serial("running order", () => {
     // Even straight to the database, it refuses. (A database without migration 030 has only the app's check.)
     const late = await rest("rpc/set_entry_order", { activity: activity.id, entry_ids: (await stored("id")).reverse() });
     const { code } = await late.json();
-    test.skip(code === "PGRST202", "This database doesn't have migration 030 yet.");
+    test.skip(code === "PGRST202", "This database doesn’t have migration 030 yet.");
     expect(code).toBe("55000");
     expect(await stored()).toEqual(before);
   });
 
-  test("the entry on the judges' screens can't be removed, even before anyone scores it", async ({ page }) => {
+  test("the entry on the judges’ screens can’t be removed, even before anyone scores it", async ({ page }) => {
     const [id] = await stored("id");
     const [name] = await stored();
     await restOk(`activities?id=eq.${activity.id}`, { current_entry_id: id }, "PATCH");
@@ -101,7 +101,7 @@ test.describe.serial("running order", () => {
     await page.getByRole("button", { name: `Remove ${name}` }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "Remove entry" }).click();
-    await expect(dialog.getByRole("alert")).toHaveText("It's on the judges' screens now. Show another entry first, then remove it.");
+    await expect(dialog.getByRole("alert")).toHaveText("It’s on the judges’ screens now. Show another entry first, then remove it.");
     expect(await stored()).toContain(name);
   });
 

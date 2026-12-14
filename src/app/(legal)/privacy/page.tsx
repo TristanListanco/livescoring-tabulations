@@ -4,7 +4,7 @@ import { LEGAL } from "@/lib/legal";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
-  description: "What personal information Tabulous handles, why, who sees it, how long it's kept, and your rights.",
+  description: "What personal information Tabulous handles, why, who sees it, how long it’s kept, and your rights.",
 };
 
 /**

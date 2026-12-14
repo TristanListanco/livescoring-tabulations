@@ -71,8 +71,10 @@ export function ExportMenu({
       const width = menu.offsetWidth;
       const below = window.innerHeight - at.bottom >= height + 12;
       menu.style.top = `${Math.max(8, below ? at.bottom + 6 : at.top - height - 6)}px`;
-      const left = align === "right" ? at.right - width : at.left;
-      menu.style.left = `${Math.min(Math.max(8, left), window.innerWidth - width - 8)}px`;
+      const left = Math.min(Math.max(8, align === "right" ? at.right - width : at.left), window.innerWidth - width - 8);
+      menu.style.left = `${left}px`;
+      // It grows out of its button.
+      menu.style.transformOrigin = `${at.left + at.width / 2 - left}px ${below ? "top" : "bottom"}`;
       menu.style.visibility = "visible";
       window.addEventListener("scroll", close, { capture: true, once: true });
     };
@@ -141,5 +143,5 @@ export function ExportMenu({
 /** A sheet's results as a PDF, and (with `judges`) its judges' score sheets too. */
 export function sheetOptions(query: string, { judges = false, noun = "Results" }: { judges?: boolean; noun?: string } = {}): ExportOption[] {
   const and = query ? `${query}&` : "";
-  return [{ label: `${noun} (PDF)`, query }, ...(judges ? [{ label: "Judges' score sheets (PDF)", query: `${and}sheet=judges` }] : [])];
+  return [{ label: `${noun} (PDF)`, query }, ...(judges ? [{ label: "Judges’ score sheets (PDF)", query: `${and}sheet=judges` }] : [])];
 }

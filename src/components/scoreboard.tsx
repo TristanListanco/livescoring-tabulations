@@ -203,7 +203,8 @@ export function Scoreboard({
       if (!reduceMotion && !moved && before !== undefined && before !== now) {
         el.animate([{ transform: `translateY(${before - now}px)` }, { transform: "none" }], {
           duration: 700,
-          easing: "cubic-bezier(.2,.8,.2,1)",
+          // Moving across the board: eased in and out (--ease-in-out).
+          easing: "cubic-bezier(0.645, 0.045, 0.355, 1)",
         });
       }
       nextTops.set(id, now);

@@ -46,7 +46,7 @@ function ScoringSummary({ activity, rounds }: { activity: Activity; rounds: Roun
       ]
     : parts.length
     ? [
-        ["Method", "In parts: the event's score is their weighted total, out of 100"],
+        ["Method", "In parts: the event’s score is their weighted total, out of 100"],
         ...parts.map((p): [string, React.ReactNode] => [
           `${p.name} · ${formatBound(p.weight)}%`,
           p.scoringMode === "criteria" ? (
@@ -368,7 +368,7 @@ function LiveScoring({ activity }: { activity: Activity }) {
       </div>
       {/* Whether it can still change, said where it's switched: until the session starts, either way. */}
       <p className="hint pl-16">
-        {on && "Only you move between entries, so there's no chair of judges. "}
+        {on && "Only you move between entries, so there’s no chair of judges. "}
         {changeable ? "You can turn this on or off until the session starts." : "Set for good once the session started."}
       </p>
       <FormMessage state={result?.ok ? null : result} small className="pl-16" />
@@ -480,7 +480,7 @@ function OwnerPicker({ activity, organizers }: { activity: Activity; organizers:
           passwordLabel="Your password"
           onConfirm={(password) => toastOnRedirect(setActivityOwner(activity.id, owner, password), `${activity.name} handed to ${chosen?.name ?? "the organizer"}`)}
         >
-          They&apos;ll manage it from their own admin panel. After this you&apos;ll only see its name in your list: you won&apos;t be able to open it,
+          They’ll manage it from their own admin panel. After this you’ll only see its name in your list: you won’t be able to open it,
           change it or export its results.
         </ConfirmDialog>
       </div>
@@ -610,7 +610,7 @@ export function SettingsTab({
                 activity={activity}
                 option="judgesSeeRanking"
                 label="Judges see the overall ranking while they deliberate"
-                hint="Each entry's rank and average, never another judge's scores."
+                hint="Each entry’s rank and average, never another judge’s scores."
                 editable={activity.sessionState !== "ended"}
               />
             </>
@@ -621,15 +621,15 @@ export function SettingsTab({
               activity={activity}
               option="judgesSeeRanking"
               label="Judges see the standings while they deliberate a sub-activity"
-              hint="Each candidate's rank and average in it, never another judge's scores."
+              hint="Each candidate’s rank and average in it, never another judge’s scores."
               editable={activity.sessionState !== "ended"}
             />
           )}
           <OptionSwitch
             activity={activity}
             option="privacyScreen"
-            label="Privacy screen on judges' phones and tablets"
-            hint="Turning a phone or tablet away from its judge hides the screen until it's turned back."
+            label="Privacy screen on judges’ phones and tablets"
+            hint="Turning a phone or tablet away from its judge hides the screen until it’s turned back."
             editable={!activity.archivedAt}
           />
         </div>

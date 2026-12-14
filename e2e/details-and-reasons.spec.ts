@@ -25,14 +25,14 @@ async function restOk(path: string, body: unknown, method = "POST") {
 
 test.beforeAll(async () => {
   const probe = await rest("entries?select=details&limit=1");
-  test.skip(!probe.ok, "This database doesn't have migration 033 yet.");
+  test.skip(!probe.ok, "This database doesn’t have migration 033 yet.");
 });
 
 test.afterAll(async () => {
   await deleteActivityNamed(NAME);
 });
 
-test("an event's entries carry details only the organizer sees, in the results too", async ({ page }) => {
+test("an event’s entries carry details only the organizer sees, in the results too", async ({ page }) => {
   await signInAsSuperAdmin(page);
   await page.goto("/admin/new");
   await page.getByLabel("Name", { exact: true }).fill(NAME);

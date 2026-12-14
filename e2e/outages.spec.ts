@@ -69,7 +69,7 @@ test.describe.serial("outages", () => {
     await expect(page.locator("li[data-entry]", { hasText: "Agila Uno" })).toBeVisible({ timeout: 45_000 });
   });
 
-  test("a judge's phone without realtime comes back after the Wi-Fi drops", async ({ browser }) => {
+  test("a judge’s phone without realtime comes back after the Wi-Fi drops", async ({ browser }) => {
     const context = await browser.newContext({ ...devices["Pixel 7"] });
     // Realtime blocked, as on some venue Wi-Fi: the screen keeps up by checking.
     await context.routeWebSocket(/realtime/, (ws) => ws.close());
@@ -89,7 +89,7 @@ test.describe.serial("outages", () => {
     await context.close();
   });
 
-  test("a score that didn't get through is sent again by itself", async ({ browser }) => {
+  test("a score that didn’t get through is sent again by itself", async ({ browser }) => {
     const context = await browser.newContext({ ...devices["Pixel 7"] });
     const phone = await context.newPage();
     await openJudgeLink(phone, CODE);

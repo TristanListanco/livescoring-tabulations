@@ -15,7 +15,7 @@ import { applyTieBreaks, breakFor, tieStep, tiesIn } from "@/lib/ties";
 import { LeaveJudging } from "./leave-judging";
 import { ScoringPanel, ToastKeeper, type CorrectionDecider, type DeviceGate } from "./scoring-panel";
 
-export const metadata: Metadata = { title: "Scoring", description: "A judge's screen: the entry on stage, and the keypad to score it." };
+export const metadata: Metadata = { title: "Scoring", description: "A judge’s screen: the entry on stage, and the keypad to score it." };
 
 export default async function ScorePage({ searchParams }: PageProps<"/judge/score">) {
   // Two trips to the database for the whole screen, not four in a row: every judge's screen in every activity running

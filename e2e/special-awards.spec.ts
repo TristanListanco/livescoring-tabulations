@@ -71,7 +71,7 @@ test.describe.serial("special awards", () => {
   });
 
   test("set up in Settings, an award ranks the entries on its criteria on the desk and the live results", async ({ page }) => {
-    test.skip(missing050, "This database doesn't have migration 050 yet.");
+    test.skip(missing050, "This database doesn’t have migration 050 yet.");
     await signInAsSuperAdmin(page);
     await page.goto(`/admin/${activity.id}?tab=settings`);
     await page.getByRole("button", { name: "Add an award" }).click();
@@ -98,7 +98,7 @@ test.describe.serial("special awards", () => {
   });
 
   test("chosen on the LED tab, the wall shows the award in place of the entry on air", async ({ page }) => {
-    test.skip(missing050, "This database doesn't have migration 050 yet.");
+    test.skip(missing050, "This database doesn’t have migration 050 yet.");
     await signInAsSuperAdmin(page);
     await page.goto(`/admin/${activity.id}?tab=led`);
     await page.getByLabel("On the wall", { exact: true }).selectOption({ label: "Special award: Best in Content" });
@@ -113,8 +113,8 @@ test.describe.serial("special awards", () => {
     await wall.close();
   });
 
-  test("on a phone, a long entry name stays inside its award's card, on the desk and the live results", async ({ page }) => {
-    test.skip(missing050, "This database doesn't have migration 050 yet.");
+  test("on a phone, a long entry name stays inside its award’s card, on the desk and the live results", async ({ page }) => {
+    test.skip(missing050, "This database doesn’t have migration 050 yet.");
     const long = "Dalisay ng Mindanao Performing Arts Ensemble of the Southern Philippines";
     await rest(`entries?id=eq.${entry.dalisay}`, { name: long }, "PATCH");
     // Ended, the desk shows the awards in its wide card (on the live desk they're in its narrow column).

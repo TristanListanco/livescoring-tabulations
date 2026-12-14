@@ -53,7 +53,7 @@ async function scoreBothParts(j: Page, candidate: string, perf: string, dress: s
   await submitScore(j, candidate, perf);
   await expect(partInHand(j)).toHaveText("Costume", REALTIME);
   await submitScore(j, candidate, dress);
-  await expect(j.getByRole("heading", { level: 1 })).toHaveText("You've scored every part", REALTIME);
+  await expect(j.getByRole("heading", { level: 1 })).toHaveText("You’ve scored every part", REALTIME);
 }
 
 test.describe.serial("a preliminary sub-activity judged candidate by candidate", () => {
@@ -124,8 +124,8 @@ test.describe.serial("a preliminary sub-activity judged candidate by candidate",
     await fetch(`${api.url}/rest/v1/activities?id=eq.${pageant.id}`, { method: "DELETE", headers: api.headers });
   });
 
-  test("the program says so, and Talent goes on judges' screens as a whole", async ({ page }) => {
-    test.skip(missing045, "This database doesn't have migration 045 yet.");
+  test("the program says so, and Talent goes on judges’ screens as a whole", async ({ page }) => {
+    test.skip(missing045, "This database doesn’t have migration 045 yet.");
     await signInAsSuperAdmin(page);
     await page.goto(`${adminPath}?tab=segments`);
     const order = page.getByRole("group", { name: "Judging order of Talent" });
@@ -149,7 +149,7 @@ test.describe.serial("a preliminary sub-activity judged candidate by candidate",
       await openJudgeLink(j, c);
       const pairing = await pairingCode(j);
       await page.goto(`${adminPath}?tab=judges`);
-      await page.getByRole("button", { name: `Approve ${name}'s device ${pairing}` }).click();
+      await page.getByRole("button", { name: `Approve ${name}’s device ${pairing}` }).click();
       await expect(j.getByRole("heading", { level: 1 })).toHaveText("Waiting for the organizer to start", REALTIME);
     }
     await page.goto(`${adminPath}?tab=session`);
@@ -162,7 +162,7 @@ test.describe.serial("a preliminary sub-activity judged candidate by candidate",
   });
 
   test("each judge scores the candidate on every part before the next is shown", async ({ page }) => {
-    test.skip(missing045, "This database doesn't have migration 045 yet.");
+    test.skip(missing045, "This database doesn’t have migration 045 yet.");
     test.slow();
     await signInAsSuperAdmin(page);
     await page.goto(`${adminPath}?tab=session`);
@@ -176,7 +176,7 @@ test.describe.serial("a preliminary sub-activity judged candidate by candidate",
     await expect(tile(page, "Ana Cruz")).toContainText("Still scoring");
     await expectAccessible(ana);
     await submitScore(ana, "Ayla", "7");
-    await expect(ana.getByRole("heading", { level: 1 })).toHaveText("You've scored every part", REALTIME);
+    await expect(ana.getByRole("heading", { level: 1 })).toHaveText("You’ve scored every part", REALTIME);
     await expect(tile(page, "Ana Cruz")).toContainText("Scored", REALTIME);
 
     // The live results (as the LED wall) hold Performance up once every judge has scored it, until Costume is finished
@@ -189,7 +189,7 @@ test.describe.serial("a preliminary sub-activity judged candidate by candidate",
     await expect(partOnAir).toHaveText("Talent · Performance");
     await expect(partInHand(ben)).toHaveText("Costume", REALTIME);
     await submitScore(ben, "Ayla", "9");
-    await expect(ben.getByRole("heading", { level: 1 })).toHaveText("You've scored every part", REALTIME);
+    await expect(ben.getByRole("heading", { level: 1 })).toHaveText("You’ve scored every part", REALTIME);
     await expect(page.getByRole("status").filter({ hasText: "Every judge has scored Ayla." })).toBeVisible(REALTIME);
     await audience.reload();
     await expect(partOnAir).toHaveText("Talent · Costume", REALTIME);
@@ -207,12 +207,12 @@ test.describe.serial("a preliminary sub-activity judged candidate by candidate",
     await ana.getByRole("link", { name: "Next: Costume" }).click();
     await expect(partInHand(ana)).toHaveText("Costume");
     await submitScore(ana, "Bea", "8");
-    await expect(ana.getByRole("heading", { level: 1 })).toHaveText("You've scored every part", REALTIME);
+    await expect(ana.getByRole("heading", { level: 1 })).toHaveText("You’ve scored every part", REALTIME);
     await scoreBothParts(ben, "Bea", "7", "7");
   });
 
   test("then each part is deliberated in turn", async ({ page }) => {
-    test.skip(missing045, "This database doesn't have migration 045 yet.");
+    test.skip(missing045, "This database doesn’t have migration 045 yet.");
     await signInAsSuperAdmin(page);
     await page.goto(`${adminPath}?tab=session`);
     await page.getByRole("button", { name: "Start deliberation of Talent · Performance" }).first().click();

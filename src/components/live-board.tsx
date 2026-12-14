@@ -18,7 +18,7 @@ import { SurveyLink } from "./survey-link";
  * pageant proper does, that the next part does, or that it has ended. `scored`: whether any score has come in yet.
  */
 function pageantWaiting(activity: Activity, scored: boolean): string {
-  if (activity.sessionState === "draft") return "The pageant hasn't started yet. Scores appear here as the judges submit them.";
+  if (activity.sessionState === "draft") return "The pageant hasn’t started yet. Scores appear here as the judges submit them.";
   if (activity.sessionState === "ended") return "Judging has ended.";
   if (!scored) return "Judging starts soon. Scores appear here as the judges submit them.";
   if (runningSegment(activity) === null) return "Pageant proper starts soon. Scores appear here as the judges submit them.";
@@ -66,13 +66,13 @@ export function LiveBoard({ board: full }: { board: Board }) {
   const parts = held ? null : partPoints(full);
   // Only a board without scores needs saying why, or one whose parts don't add up to a total as shown.
   const summary = held
-    ? "A tick shows each score that's in. The scores themselves show here once the judges have deliberated and signed."
+    ? "A tick shows each score that’s in. The scores themselves show here once the judges have deliberated and signed."
     : parts && !partsAddUp(parts.rows, activity.resultDecimals)
       ? PARTS_ROUNDING_NOTE
       : undefined;
 
   return (
-    <section className={`bg-prussian text-mint ${stage ? "flex h-dvh flex-col overflow-hidden" : "min-h-dvh pb-10"}`}>
+    <section className={`bg-prussian text-mint ${stage ? "flex h-dvh flex-col overflow-hidden" : "min-h-svh pb-10"}`}>
       <header
         className={`mx-auto flex w-full max-w-[120rem] flex-wrap items-end justify-between gap-x-10 gap-y-3 px-6 ${
           stage ? "shrink-0 pt-[4vh] pb-[3vh]" : "pt-8 pb-8 lg:pt-14 lg:pb-10"
@@ -133,7 +133,7 @@ export function LiveBoard({ board: full }: { board: Board }) {
       {full.activity.sessionState === "ended" && !stage && SURVEY_URL && (
         <p className="mx-auto mt-12 w-full max-w-[120rem] px-6 text-[clamp(0.95rem,1.1vw,1.25rem)] text-powder">
           Followed the results here? A short anonymous survey, about 8 minutes, helps make Tabulous better.{" "}
-          <SurveyLink className="font-semibold text-mint underline underline-offset-2">Take the survey</SurveyLink>
+          <SurveyLink className="font-semibold text-mint underline">Take the survey</SurveyLink>
         </p>
       )}
     </section>

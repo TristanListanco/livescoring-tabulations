@@ -124,7 +124,7 @@ export async function JudgesTab({
           {code && (done || later) && (
             <button type="button" className="btn btn-quiet btn-sm" disabled>
               Sign-in
-              <span className="sr-only">{done ? ` not needed: ${judge.name}'s part is done` : ` not yet: ${judge.name} signs in once the preliminary starts`}</span>
+              <span className="sr-only">{done ? ` not needed: ${judge.name}’s part is done` : ` not yet: ${judge.name} signs in once the preliminary starts`}</span>
             </button>
           )}
           {code && !done && !later && (
@@ -146,7 +146,7 @@ export async function JudgesTab({
                 {/* The tracking trails the last letter too: as much before the first keeps it centred. */}
                 <span className="block pl-[0.2em] text-2xl font-bold tracking-[0.2em] text-regal">{code}</span>
               </p>
-              <p className="mt-2">Scan it with the judge&apos;s phone camera and tap Start judging, or send them the link.</p>
+              <p className="mt-2">Scan it with the judge’s phone camera and tap Start judging, or send them the link.</p>
             </QrDialog>
           )}
         </div>

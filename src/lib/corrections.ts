@@ -44,7 +44,7 @@ export const MAX_CORRECTION_REASON = 300;
 export const CORRECTION_REASONS = [
   "I typed the wrong number.",
   "I misread the criteria or the scoring guide.",
-  "I missed part of the entry's performance.",
+  "I missed part of the entry’s performance.",
   "I mixed up the entries.",
   "I reconsidered after seeing every entry.",
 ] as const;

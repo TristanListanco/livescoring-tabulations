@@ -21,7 +21,7 @@ function board(options: { hold: boolean; onAir: string | null; scores: [string, 
 }
 
 describe("ledScene", () => {
-  it("names judges by first name, or not at all when they're kept anonymous", () => {
+  it("names judges by first name, or not at all when they’re kept anonymous", () => {
     const named = ledScene(board({ hold: false, onAir: "e1", scores: [["e1", "j1", 9]] }));
     const anonymous = ledScene(board({ hold: false, onAir: "e1", scores: [["e1", "j1", 9]], anonymous: true }));
     if (named.kind !== "entry" || anonymous.kind !== "entry") throw new Error("expected an entry");
@@ -94,7 +94,7 @@ describe("a pageant sub-activity that deliberates", () => {
     expect(scene.average).toEqual({ state: "hidden", value: null, count: 1, total: 2 });
   });
 
-  it("holds the scores back in the organizer's preview too, which has them", () => {
+  it("holds the scores back in the organizer’s preview too, which has them", () => {
     const scene = ledScene(held(board({ hold: false, onAir: "e1", scores: [["e1", "j1", 9], ["e1", "j2", 8]] })));
     if (scene.kind !== "entry") throw new Error("expected an entry");
     expect(scene.tiles.map((t) => t.state)).toEqual(["submitted", "submitted"]);
@@ -128,7 +128,7 @@ describe("a pageant sub-activity shown out of 10 on the wall", () => {
     expect(scene.average.value).toBe(8.88);
   });
 
-  it("keeps the percentages when it isn't asked for, and everywhere off the wall", () => {
+  it("keeps the percentages when it isn’t asked for, and everywhere off the wall", () => {
     const { board: wall } = wallBoard(pageant(false));
     const scene = ledScene(wall);
     if (scene.kind !== "entry") throw new Error("expected an entry");
@@ -149,14 +149,14 @@ describe("a pageant sub-activity shown out of 10 on the wall", () => {
   });
 });
 
-describe("the LED tab's sample", () => {
+describe("the LED tab’s sample", () => {
   const talent = roundFixture({ id: "talent", segment: "preliminary", position: 0 });
   const gown = roundFixture({ id: "gown", segment: "proper", position: 1, liveScoring: false });
   const qa = roundFixture({ id: "qa", segment: "proper", position: 2 });
-  it("plays on pageant proper's first part scored live, passing over one after a deliberation", () => {
+  it("plays on pageant proper’s first part scored live, passing over one after a deliberation", () => {
     expect(sampleRound([talent, gown, qa])?.id).toBe("qa");
   });
-  it("falls back on the preliminary's, and on nothing when every part waits for a deliberation", () => {
+  it("falls back on the preliminary’s, and on nothing when every part waits for a deliberation", () => {
     expect(sampleRound([talent, gown])?.id).toBe("talent");
     expect(sampleRound([{ ...talent, liveScoring: false }, gown])).toBeNull();
   });
@@ -168,7 +168,7 @@ describe("the LED tab's sample", () => {
   });
 });
 
-describe("the wall's average", () => {
+describe("the wall’s average", () => {
   it("goes to its own decimal places when the organizer chose them, and as the results otherwise", () => {
     const activity = activityFixture({ resultDecimals: 1 });
     expect(averageText(9.256, wallAverageRules(activity))).toBe("9.3");
@@ -198,7 +198,7 @@ describe("wallStandings", () => {
     rounds,
   });
 
-  it("offers the preliminary's standings, then each sub-activity's and its cut's, the last as the final standings", () => {
+  it("offers the preliminary’s standings, then each sub-activity’s and its cut’s, the last as the final standings", () => {
     expect(standingsChoices([interview, costume, swim, qa])).toEqual([
       { value: PRELIMINARY, label: "Preliminary standings", title: "Preliminary standings" },
       { value: "alone:interview", label: "Interview standings", title: "Interview standings" },
@@ -210,7 +210,7 @@ describe("wallStandings", () => {
     ]);
   });
 
-  it("ranks a sub-activity's own standings by it alone, among the candidates it judges", () => {
+  it("ranks a sub-activity’s own standings by it alone, among the candidates it judges", () => {
     const table = wallStandings(pageant("alone:swim"))!;
     expect(table.title).toBe("Swimsuit standings");
     expect(table.groups.map((g) => [g.name, g.weight, g.judges.length])).toEqual([["Pageant proper", 100, 2]]);
@@ -227,7 +227,7 @@ describe("wallStandings", () => {
     expect(wallStandings(pageant("alone:gone"))).toBeNull();
   });
 
-  it("ranks a preliminary sub-activity's own standings, and each of a sub-activity's parts', by it alone", () => {
+  it("ranks a preliminary sub-activity’s own standings, and each of a sub-activity’s parts’, by it alone", () => {
     const own = wallStandings(pageant("alone:interview"))!;
     expect(own.groups.map((g) => [g.name, g.weight, g.judges.length])).toEqual([["Preliminary", 100, 2]]);
     expect(own.rows.map((r) => [r.entry.id, r.rank, r.total])).toEqual([
@@ -259,13 +259,13 @@ describe("wallStandings", () => {
     ]);
   });
 
-  it("shows nothing for the candidate on air, for a cut the pageant doesn't have, or for an event", () => {
+  it("shows nothing for the candidate on air, for a cut the pageant doesn’t have, or for an event", () => {
     expect(wallStandings(pageant(null))).toBeNull();
     expect(wallStandings(pageant("gone"))).toBeNull();
     expect(wallStandings({ ...pageant("swim"), activity: activityFixture({ ledStandings: "swim" }) })).toBeNull();
   });
 
-  it("gives a cut each segment's judges and their average, the preliminary's sub-activities weighted as one", () => {
+  it("gives a cut each segment’s judges and their average, the preliminary’s sub-activities weighted as one", () => {
     const table = wallStandings(pageant("swim"))!;
     expect(table.title).toBe("Top 3 after Swimsuit");
     expect(table.groups.map((g) => [g.segment, g.name, g.weight, g.judges.map((j) => j.label)])).toEqual([
@@ -286,26 +286,26 @@ describe("wallStandings", () => {
     ]);
   });
 
-  it("shows each judge's own score, and their average", () => {
+  it("shows each judge’s own score, and their average", () => {
     const split = scores.map((s) => (s.roundId === "swim" && s.entryId === "A" && s.judgeId === "j2" ? { ...s, value: 8 } : s));
     const a = wallStandings(pageant("swim", undefined, split))!.rows.find((r) => r.entry.id === "A")!;
     expect(a.segments[1]).toEqual({ judges: [90, 80], average: 85 });
     expect(a.total).toBe(85.3);
   });
 
-  it("keeps judges' names off the wall when they're anonymous", () => {
+  it("keeps judges’ names off the wall when they’re anonymous", () => {
     const board = pageant("swim");
     const table = wallStandings({ ...board, activity: { ...board.activity, ledAnonymous: true } })!;
     expect(table.groups.flatMap((g) => g.judges.map((j) => j.label))).toEqual([null, null, null, null]);
   });
 
-  it("gives the preliminary's own standings its judges alone", () => {
+  it("gives the preliminary’s own standings its judges alone", () => {
     const table = wallStandings(pageant(PRELIMINARY))!;
     expect(table.groups.map((g) => [g.name, g.weight, g.judges.length])).toEqual([["Preliminary", 100, 2]]);
     expect(table.rows[0]).toMatchObject({ entry: { id: "C" }, segments: [{ judges: [92, 92], average: 92 }], total: 92 });
   });
 
-  it("grays out who didn't go through once the cut is confirmed, below anyone through on the same total", () => {
+  it("grays out who didn’t go through once the cut is confirmed, below anyone through on the same total", () => {
     const only = roundFixture({ id: "only", name: "Gown", segment: "proper", cutSize: 2, cutBasis: ["only"] });
     const tied = both("only", { A: 9, B: 9, C: 9, D: 5, E: 4 });
     const live = wallStandings(pageant("only", [interview, only, qa], tied))!;

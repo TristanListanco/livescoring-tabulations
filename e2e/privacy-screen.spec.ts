@@ -60,7 +60,7 @@ test.describe.serial("privacy screen", () => {
       privacy_screen: true,
     });
     const body = created.ok ? null : await created.json();
-    test.skip(body?.code === "PGRST204", "This database doesn't have migration 032 yet.");
+    test.skip(body?.code === "PGRST204", "This database doesn’t have migration 032 yet.");
     expect(created.ok, JSON.stringify(body)).toBe(true);
     await restOk("judges", [
       { id: phoneJudge, activity_id: activity.id, name: "Ana Cruz", first_name: "Ana", last_name: "Cruz", position: 0, is_chair: true },
@@ -77,7 +77,7 @@ test.describe.serial("privacy screen", () => {
     await fetch(`${api.url}/rest/v1/activities?id=eq.${activity.id}`, { method: "DELETE", headers: api.headers });
   });
 
-  test("on the organizer's phone, a judge's sign-in QR, code and link blur while it lies flat", async ({ browser }) => {
+  test("on the organizer’s phone, a judge’s sign-in QR, code and link blur while it lies flat", async ({ browser }) => {
     const context = await browser.newContext({ ...devices["Pixel 7"] });
     const page = await context.newPage();
     await signInAsSuperAdmin(page);
@@ -96,7 +96,7 @@ test.describe.serial("privacy screen", () => {
     await context.close();
   });
 
-  test("on a phone, once judging starts, turning it away hides the screen until it's turned back", async ({ browser }) => {
+  test("on a phone, once judging starts, turning it away hides the screen until it’s turned back", async ({ browser }) => {
     const context = await browser.newContext({ ...devices["Pixel 7"], permissions: ["accelerometer", "gyroscope", "magnetometer"] });
     const phone = await context.newPage();
     await openJudgeLink(phone, code("P"));

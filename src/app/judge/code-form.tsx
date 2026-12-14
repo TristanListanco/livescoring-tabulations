@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { SubmitButton } from "@/components/submit-button";
+import { useRenewed } from "@/components/use-renewed";
 import { enterCode, type CodeState } from "./actions";
 
 export function CodeForm({
@@ -20,6 +21,8 @@ export function CodeForm({
   autoFocus?: boolean;
 }) {
   const [state, action] = useActionState<CodeState, FormData>(enterCode, { code: initialCode, error: initialError });
+  // A wrong code nudges as it's said, and again when tried again.
+  const tries = useRenewed(state);
 
   return (
     <form action={action} className={quiet ? "mt-3" : "mt-8"}>
@@ -45,7 +48,7 @@ export function CodeForm({
         className="tabular h-20 w-full rounded-2xl border-2 border-oxford bg-oxford px-5 text-center text-4xl font-bold tracking-[0.3em] text-mint uppercase placeholder:text-xl placeholder:font-normal placeholder:tracking-normal placeholder:text-powder placeholder:normal-case focus:border-powder focus:outline-none"
       />
       {state.error && (
-        <p id="code-error" role="alert" className="mt-3 font-semibold text-danger-soft">
+        <p key={tries} id="code-error" role="alert" className="nudge mt-3 font-semibold text-danger-soft">
           {state.error}
         </p>
       )}

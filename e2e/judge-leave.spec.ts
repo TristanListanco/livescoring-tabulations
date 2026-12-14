@@ -34,7 +34,7 @@ test.afterAll(async () => {
   await fetch(`${api.url}/rest/v1/activities?id=eq.${activity.id}`, { method: "DELETE", headers: api.headers });
 });
 
-test("a judge's screen asks before Back or closing the tab takes them away from judging", async ({ browser }) => {
+test("a judge’s screen asks before Back or closing the tab takes them away from judging", async ({ browser }) => {
   const context = await browser.newContext({ ...devices["Pixel 7"] });
   const phone = await context.newPage();
   await openJudgeLink(phone, CODE);
@@ -47,7 +47,7 @@ test("a judge's screen asks before Back or closing the tab takes them away from 
   const leave = phone.getByRole("dialog", { name: "Leave judging?" });
   await phone.evaluate(() => history.back());
   await expect(leave).toBeVisible();
-  await expect(leave).toContainText("You're still judging as Ana Cruz.");
+  await expect(leave).toContainText("You’re still judging as Ana Cruz.");
   await leave.getByRole("button", { name: "Keep judging" }).click();
   await expect(leave).toBeHidden();
   await expect(phone).toHaveURL(/\/judge\/score$/);

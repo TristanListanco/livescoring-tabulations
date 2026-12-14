@@ -85,7 +85,7 @@ export function ArchivedNav() {
         <div className="sidebar-expanded-only mt-1 mb-2 ml-[1.375rem] border-l border-line pl-3">
           {failed ? (
             <p role="alert" className="py-1.5 pl-3 text-sm text-danger">
-              Couldn&apos;t load them.
+              Couldn’t load them.
             </p>
           ) : items === null ? (
             // Nothing to show until they arrive, then they fade in (no placeholder rows for a short list).

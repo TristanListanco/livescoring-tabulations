@@ -74,7 +74,7 @@ function OpenCorrection({ activityId, correction: c, onDark }: { activityId: str
   const lone = c.voters === 0;
   const decide = (approve: boolean) =>
     startTransition(async () => {
-      setResult(await decideCorrection(activityId, c.id, approve).catch(() => ({ ok: false as const, error: "That didn't go through. Try again." })));
+      setResult(await decideCorrection(activityId, c.id, approve).catch(() => ({ ok: false as const, error: "That didn’t go through. Try again." })));
     });
   return (
     <li className={`rounded-xl px-4 py-3 ${onDark ? "bg-oxford" : "bg-wash"}`}>
@@ -87,7 +87,7 @@ function OpenCorrection({ activityId, correction: c, onDark }: { activityId: str
           </>
         )}
       </p>
-      <p className={`mt-0.5 text-sm ${onDark ? "text-powder" : "text-prussian/75"}`}>
+      <p className={`hang-quote mt-0.5 text-sm ${onDark ? "text-powder" : "text-prussian/75"}`}>
         &ldquo;{c.reason}&rdquo;{" "}
         {lone
           ? "No other judge is on their panel, so you decide."

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { listAdmins } from "@/lib/data";
 import { requireSuperAdmin } from "@/lib/session";
+import { EmptyList } from "../empty-list";
 
 export const metadata: Metadata = { title: "Organizers" };
 
@@ -16,15 +17,16 @@ export default async function OrganizersPage() {
         <div>
           <h1 className="title">Organizers</h1>
         </div>
-        <Link href="/admin/organizers/new" className="btn btn-primary">
-          New organizer
-        </Link>
+        {/* An empty list offers it under its title instead, as Activities does. */}
+        {organizers.length > 0 && (
+          <Link href="/admin/organizers/new" className="btn btn-primary">
+            New organizer
+          </Link>
+        )}
       </div>
 
       {organizers.length === 0 ? (
-        <div className="card mt-10 border-dashed border-powder px-6 py-14 text-center">
-          <p className="text-lg font-semibold">No organizer accounts yet</p>
-        </div>
+        <EmptyList title="No organizer accounts yet" action="Create an organizer" href="/admin/organizers/new" />
       ) : (
         <ul className="card mt-8 divide-y divide-line overflow-hidden">
           {organizers.map((o) => (

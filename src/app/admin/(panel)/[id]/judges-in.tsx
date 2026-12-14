@@ -10,7 +10,7 @@ function wording(ready: Ready): { heading: string; line: string; button: string;
   if (ready.what === "break") {
     return {
       heading: "The preliminary has ended",
-      line: `${ready.paired} of ${ready.count} of pageant proper's judges have an approved device. Approve the rest, then start pageant proper, from the Session tab.`,
+      line: `${ready.paired} of ${ready.count} of pageant proper’s judges have an approved device. Approve the rest, then start pageant proper, from the Session tab.`,
       button: "Go to the Session tab",
       start: null,
     };
@@ -18,8 +18,8 @@ function wording(ready: Ready): { heading: string; line: string; button: string;
   const { what, count } = ready;
   if (what === "proper") {
     return {
-      heading: count === 1 ? "Pageant proper's judge is in" : `Pageant proper's ${count === 2 ? "two" : count} judges are in`,
-      line: "Every device is approved and waiting. Start pageant proper when you're ready.",
+      heading: count === 1 ? "Pageant proper’s judge is in" : `Pageant proper’s ${count === 2 ? "two" : count} judges are in`,
+      line: "Every device is approved and waiting. Start pageant proper when you’re ready.",
       button: "Start pageant proper",
       start: "proper",
     };
@@ -27,7 +27,7 @@ function wording(ready: Ready): { heading: string; line: string; button: string;
   const who = what === "preliminary" ? "preliminary " : "";
   return {
     heading: count === 1 ? `The ${who}judge is in` : count === 2 ? `Both ${who}judges are in` : `All ${count} ${who}judges are in`,
-    line: `Every device is approved and waiting. Start the ${what === "preliminary" ? "preliminary" : "session"} when you're ready.`,
+    line: `Every device is approved and waiting. Start the ${what === "preliminary" ? "preliminary" : "session"} when you’re ready.`,
     button: what === "preliminary" ? "Start preliminary" : "Start session",
     start: "1",
   };
@@ -56,10 +56,14 @@ export function JudgesIn({ activityId, ready }: { activityId: string; ready: Rea
       </div>
       <Link
         href={`/admin/${activityId}?tab=session${start ? `&start=${start}` : ""}`}
-        className="btn shrink-0 bg-mint text-prussian hover:bg-white max-sm:w-full"
+        className="group/arrow btn shrink-0 bg-mint text-prussian hover:bg-white max-sm:w-full"
       >
         {button}
-        <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
+        <svg
+          viewBox="0 0 16 16"
+          className="size-4 transition-transform duration-200 motion-safe:group-hover/arrow:translate-x-0.5 motion-safe:group-focus-visible/arrow:translate-x-0.5"
+          aria-hidden
+        >
           <path d="M3 8h9.5M8.5 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </Link>

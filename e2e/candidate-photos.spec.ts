@@ -33,7 +33,7 @@ test.afterAll(async () => {
   await deleteActivityNamed(NAME);
 });
 
-test("twelve candidates' photos go up with the new pageant", async ({ page }) => {
+test("twelve candidates’ photos go up with the new pageant", async ({ page }) => {
   await signInAsSuperAdmin(page);
   await page.goto("/admin/new");
   await page.getByRole("radio", { name: /^Pageant/ }).check();

@@ -7,7 +7,7 @@ const fields = [
 ];
 
 describe("entry details", () => {
-  it("read a line as the name, then each field's value, split by | or a tab", () => {
+  it("read a line as the name, then each field’s value, split by | or a tab", () => {
     expect(parseEntryLine("Agila | Xavier University | Division 2", 2)).toEqual({ name: "Agila ", values: [" Xavier University ", " Division 2"] });
     expect(parseEntryLine("Agila\tXavier University", 2)).toEqual({ name: "Agila", values: ["Xavier University"] });
     // More values than fields: the extra ones are left out.

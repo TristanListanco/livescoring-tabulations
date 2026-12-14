@@ -30,14 +30,14 @@ describe("an event judged in parts", () => {
     expect(hasEventParts({ ...board([]), rounds: [] })).toBe(false);
   });
 
-  it("scores each judge's entry as their weighted total over every part, out of 100", () => {
+  it("scores each judge’s entry as their weighted total over every part, out of 100", () => {
     const combined = combinedBoard(board([score("A", "j1", "presentation", 9), score("A", "j1", "other", 50)]));
     // 80 × 9/10 + 20 × 50/100 = 72 + 10.
     expect(combined.scores).toEqual([{ entryId: "A", judgeId: "j1", value: 82, roundId: null }]);
     expect(combined.activity).toMatchObject({ scoringMode: "simple", min: 0, max: 100 });
   });
 
-  it("counts a judge for an entry only once they've scored every part", () => {
+  it("counts a judge for an entry only once they’ve scored every part", () => {
     expect(combinedBoard(board([score("A", "j1", "presentation", 9)])).scores).toEqual([]);
   });
 
@@ -46,7 +46,7 @@ describe("an event judged in parts", () => {
     expect(combinedBoard(once)).toEqual(once);
   });
 
-  it("ranks as the parts' weighted averages do", () => {
+  it("ranks as the parts’ weighted averages do", () => {
     const all = [
       ...["j1", "j2"].flatMap((j, k) => [score("A", j, "presentation", 8 + k), score("A", j, "other", 60)]),
       ...["j1", "j2"].flatMap((j, k) => [score("B", j, "presentation", 9), score("B", j, "other", 30 + 10 * k)]),
@@ -94,7 +94,7 @@ describe("an event judged in three parts, each scored its own way", () => {
     score("A", "j3", "a", 100),
   ];
 
-  it("shows each part's points of its share, adding up to the total over every part", () => {
+  it("shows each part’s points of its share, adding up to the total over every part", () => {
     const { weights, rows } = partPoints(three(scores))!;
     expect(weights.map((w) => [w.round.id, w.weight])).toEqual([
       ["a", 60],
@@ -117,7 +117,7 @@ describe("an event judged in three parts, each scored its own way", () => {
     ]);
   });
 
-  it("fills in an entry's parts as they're scored, with no total or rank until a judge has scored it on every part", () => {
+  it("fills in an entry’s parts as they’re scored, with no total or rank until a judge has scored it on every part", () => {
     // B scored on its first part only, by j1 and j2: 60 × 77.5% = 46.5, the others still empty.
     const firstPart = scores.filter((s) => s.entryId === "A" || s.roundId === "a");
     const { rows } = partPoints(three(firstPart))!;
@@ -128,7 +128,7 @@ describe("an event judged in three parts, each scored its own way", () => {
     expect([...rows.find((r) => r.entry.id === "A")!.points.values()]).toEqual([51, 17, 17]);
   });
 
-  it("gives each judge's own points on each part and their total, in running order, for their score sheets", () => {
+  it("gives each judge’s own points on each part and their total, in running order, for their score sheets", () => {
     const { weights, byJudge } = judgeTotals(three(scores))!;
     expect(weights.map((w) => w.round.id)).toEqual(["a", "b", "c"]);
     const of = (j: string) => byJudge.get(j)!.map((r) => [r.entry.id, [...r.points.values()], r.total]);
@@ -154,14 +154,14 @@ describe("an event judged in three parts, each scored its own way", () => {
     expect(rows.map((r) => [r.entry.id, r.total, r.rank])).toEqual(ranked.map((r) => [r.entry.id, r.average, r.rank]));
   });
 
-  it("knows when a row's parts, each rounded on its own, don't add up to its total as shown", () => {
+  it("knows when a row’s parts, each rounded on its own, don’t add up to its total as shown", () => {
     const { rows } = partPoints(three(scores))!;
     expect(partsAddUp(rows, 2)).toBe(true);
     const off = { ...rows[0], points: new Map([["a", 52], ["b", 17], ["c", 17]]) };
     expect(partsAddUp([off, rows[1]], 0)).toBe(false);
   });
 
-  it("counts each part's score as it comes in, held back or not", () => {
+  it("counts each part’s score as it comes in, held back or not", () => {
     // 3 judges × 2 entries × 3 parts; j1 and j2 have scored everything, j3 one part.
     expect(partProgress(three(scores))).toEqual({ submitted: 13, possible: 18 });
     expect(partProgress(withheldScores(three(scores)))).toEqual({ submitted: 13, possible: 18 });
@@ -174,7 +174,7 @@ describe("an event judged in three parts, each scored its own way", () => {
 });
 
 describe("an event judged in parts on the LED wall", () => {
-  it("entry by entry, shows each judge's total once they've scored every part, and the average once all have", () => {
+  it("entry by entry, shows each judge’s total once they’ve scored every part, and the average once all have", () => {
     const shown = { ...board([score("A", "j1", "presentation", 9), score("A", "j1", "other", 50), score("A", "j2", "presentation", 7)]) };
     const onAir = { ...shown, activity: { ...shown.activity, currentRoundId: "parts", currentEntryId: "A", ledEntryId: "A" } };
     const scene = ledScene(wallBoard(onAir).board);
@@ -188,7 +188,7 @@ describe("an event judged in parts on the LED wall", () => {
     expect(scene.average).toMatchObject({ state: "running", value: 82 });
   });
 
-  it("part by part, shows the part on judges' screens", () => {
+  it("part by part, shows the part on judges’ screens", () => {
     const byPart = { ...board([score("A", "j1", "presentation", 9)]), rounds: [{ ...container, candidateOrder: false }, presentation, other] };
     const onAir = { ...byPart, activity: { ...byPart.activity, currentRoundId: "presentation", currentEntryId: "A", ledEntryId: "A" } };
     const { board: wall, round } = wallBoard(onAir);

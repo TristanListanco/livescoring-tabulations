@@ -27,7 +27,7 @@ describe("where the test tools are offered", () => {
     expect(testToolsAllowed()).toBe(true);
   });
 
-  it("a production build on a laptop at the venue, on the live database, has none unless it says it's a test one (CI)", () => {
+  it("a production build on a laptop at the venue, on the live database, has none unless it says it’s a test one (CI)", () => {
     vi.stubEnv("VERCEL_ENV", "");
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("TEST_TOOLS", "");

@@ -53,6 +53,8 @@ export function ConfirmDialog({
   const bodyId = useId();
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Each refusal, so the same one again (a second wrong password) nudges again.
+  const [tries, setTries] = useState(0);
   const [pending, startTransition] = useTransition();
 
   const open = () => {
@@ -63,6 +65,7 @@ export function ConfirmDialog({
         const result = await onConfirm("");
         if (result && !result.ok) {
           setError(result.error);
+          setTries((n) => n + 1);
           ref.current?.showModal();
         }
       });
@@ -80,6 +83,7 @@ export function ConfirmDialog({
       const result = await onConfirm(typed);
       if (result && !result.ok) {
         setError(result.error);
+        setTries((n) => n + 1);
         return;
       }
       ref.current?.close();
@@ -166,7 +170,7 @@ export function ConfirmDialog({
             </label>
           )}
           {error && (
-            <p role="alert" className="mt-3 text-sm font-semibold text-danger">
+            <p key={tries} role="alert" className="nudge mt-3 text-sm font-semibold text-danger">
               {error}
             </p>
           )}

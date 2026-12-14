@@ -32,7 +32,7 @@ test("an organizer changes their own photo on their profile", async ({ page }) =
 
 test("the super admin sets a photo of their own", async ({ page }) => {
   const kept = await fetch(`${api.url}/rest/v1/super_admin?select=photo_path`, { headers: api.headers });
-  test.skip(kept.status !== 200, "This database doesn't have migration 053 yet.");
+  test.skip(kept.status !== 200, "This database doesn’t have migration 053 yet.");
   // A shared database's own photo isn't replaced (replacing one deletes its file).
   test.skip(((await kept.json()) as { photo_path: string | null }[])[0]?.photo_path != null, "The super admin has a photo here already.");
   await signInAsSuperAdmin(page);

@@ -116,7 +116,7 @@ export function CandidatesFields({
                       flushSync(() => {
                         result = onPasteNames(c.key, names);
                         setPasted(
-                          `Pasted ${result.placed} names${result.dropped ? `. ${result.dropped} more didn't fit: a pageant can have up to ${MAX_CANDIDATES} candidates` : ""}.`,
+                          `Pasted ${result.placed} names${result.dropped ? `. ${result.dropped} more didn’t fit: a pageant can have up to ${MAX_CANDIDATES} candidates` : ""}.`,
                         );
                       });
                       // On to the last name pasted, ready for the next.

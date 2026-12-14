@@ -19,7 +19,7 @@ function texts(node: ReactNode): string[] {
 const judge = (id: string, name: string, position: number) => ({ id, name, photoUrl: null, position, firstName: null, lastName: null, isChair: false, panel: "all" as const });
 
 describe("the results PDF", () => {
-  it("shows an event's deductions in a column and lists each with what it was for", () => {
+  it("shows an event’s deductions in a column and lists each with what it was for", () => {
     const board: Board = {
       activity: activityFixture({
         kind: "event",
@@ -50,7 +50,7 @@ describe("the results PDF", () => {
     expect(printed).toContain("Deductions");
     // Agila: (17 − 1) ÷ 2 = 8.00, half a point off. Bagwis: 0.25 off each judge's 8.
     expect(printed).toEqual(expect.arrayContaining(["−0.50", "8.00", "−0.25", "7.75"]));
-    expect(printed).toEqual(expect.arrayContaining(["No. 1 Agila", "Late, off the total raw score", "1 point", "No. 2 Bagwis", "Overtime, off each judge's score", "0.25 points"]));
+    expect(printed).toEqual(expect.arrayContaining(["No. 1 Agila", "Late, off the total raw score", "1 point", "No. 2 Bagwis", "Overtime, off each judge’s score", "0.25 points"]));
   });
 
   it("has no deductions column for an event without them", () => {
