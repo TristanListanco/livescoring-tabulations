@@ -34,14 +34,14 @@ export function SpecialAwards({ activity, rounds }: { activity: Activity; rounds
     });
 
   if (!options.length) {
-    return <p className="hint max-w-[65ch]">A special award adds up the points of a few criteria. This event isn&apos;t scored by criteria, so it has none to pick.</p>;
+    return <p className="hint max-w-[65ch]">A special award adds up the points of a few criteria. This event isn’t scored by criteria, so it has none to pick.</p>;
   }
   const locked = !editable(activity, "awards");
   return (
     <fieldset disabled={locked} className="max-w-2xl min-w-0">
       {locked && (
         <p className="hint mb-4">
-          {activity.archivedAt ? "The event is archived, so its awards can't change." : "The deliberation has started, so the awards stay as they are: their ties are broken there."}
+          {activity.archivedAt ? "The event is archived, so its awards can’t change." : "The deliberation has started, so the awards stay as they are: their ties are broken there."}
         </p>
       )}
       {awards.length === 0 && <p className="hint">None yet. An award ranks the entries on the criteria you pick, their points added up.</p>}

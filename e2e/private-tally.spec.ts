@@ -55,7 +55,7 @@ test.afterAll(async () => {
   await fetch(`${api.url}/rest/v1/activities?id=eq.${activity.id}`, { method: "DELETE", headers: api.headers });
 });
 
-test("the private tally opens with the admin's password, for that browser alone", async ({ page, browser }) => {
+test("the private tally opens with the admin’s password, for that browser alone", async ({ page, browser }) => {
   await signInAsSuperAdmin(page);
   // The desk links to it, folded beside the running order: a deliberated event's desk offers no live results.
   await page.goto(`/admin/${activity.id}?tab=session`);
@@ -69,7 +69,7 @@ test("the private tally opens with the admin's password, for that browser alone"
   await expect(page.getByText("87.50%")).toHaveCount(0);
   await page.getByLabel("Super admin password").fill("not the password");
   await page.getByRole("button", { name: "Open the tally" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "isn't right" })).toHaveText("That password isn't right.");
+  await expect(page.getByRole("alert").filter({ hasText: "isn’t right" })).toHaveText("That password isn’t right.");
   await page.getByLabel("Super admin password").fill(ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Open the tally" }).click();
 
@@ -79,7 +79,7 @@ test("the private tally opens with the admin's password, for that browser alone"
   const byEntry = page.getByRole("region", { name: "Scores by entry" });
   await expect(byEntry.getByRole("row").filter({ hasText: "Agila" })).toContainText("87.50%");
   await expect(byEntry.getByRole("row").filter({ hasText: "Bagwis" })).toContainText("0 of 2");
-  const anas = page.getByRole("region", { name: "Ana Cruz's points by criterion" });
+  const anas = page.getByRole("region", { name: "Ana Cruz’s points by criterion" });
   await expect(anas.getByRole("row").filter({ hasText: "Agila" })).toContainText("52.50");
   await expect(anas.getByRole("row").filter({ hasText: "Agila" })).toContainText("35.00");
 
@@ -87,7 +87,7 @@ test("the private tally opens with the admin's password, for that browser alone"
   const mark = await page.locator("[style*='data:image/svg+xml']").first().getAttribute("style");
   expect(decodeURIComponent(mark ?? "")).toContain("Unofficial · Super admin");
   await page.emulateMedia({ media: "print" });
-  await expect(page.getByText("The private tally can't be printed.")).toBeVisible();
+  await expect(page.getByText("The private tally can’t be printed.")).toBeVisible();
   await expect(byEntry).toBeHidden();
   await page.emulateMedia({ media: "screen" });
 

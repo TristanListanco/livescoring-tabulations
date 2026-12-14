@@ -73,7 +73,7 @@ test("a score sent again after its reply was lost is saved once", async ({ brows
   await phone.getByRole("dialog").getByRole("button", { name: "Submit", exact: true }).click();
   const request = await lost;
   // The screen catches up from the database: the score is in.
-  await expect(phone.getByText("Your score is in, and it's final.")).toBeVisible(SAVED);
+  await expect(phone.getByText("Your score is in, and it’s final.")).toBeVisible(SAVED);
 
   // The same request again, as a retry would send it: answered "saved", not "already scored".
   const again = await phone.request.fetch(request.url(), { method: "POST", headers: await request.allHeaders(), data: request.postData() ?? "" });
@@ -101,7 +101,7 @@ test("an activity sent again after its reply was lost is created once", async ({
   await page.getByRole("checkbox", { name: /I have their consent/ }).check();
   await page.getByRole("button", { name: "Create activity" }).click();
   await lost;
-  await expect(page.getByText("That didn't reach the server. Check this screen's connection and try again.")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("That didn’t reach the server. Check this screen’s connection and try again.")).toBeVisible({ timeout: 20_000 });
   // Sent again: it goes to the activity the first send made.
   await page.getByRole("button", { name: "Create activity" }).click();
   await expect(page).toHaveURL(/\/admin\/[0-9a-f-]{36}$/, { timeout: 20_000 });

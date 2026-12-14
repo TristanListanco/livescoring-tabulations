@@ -21,7 +21,7 @@ export function SidebarShell({ theme, initialCollapsed, children }: { theme: Adm
   };
   return (
     <Collapse value={{ collapsed, setCollapsed }}>
-      <div data-admin-theme data-theme={theme} data-sidebar={collapsed ? "collapsed" : "open"} className="min-h-dvh bg-mint text-prussian lg:flex">
+      <div data-admin-theme data-theme={theme} data-sidebar={collapsed ? "collapsed" : "open"} className="min-h-svh bg-mint text-prussian lg:flex">
         {children}
       </div>
     </Collapse>

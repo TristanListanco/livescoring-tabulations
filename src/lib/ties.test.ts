@@ -30,11 +30,11 @@ describe("breaking a tie with a corrected score", () => {
     // Three at 9.00 (8.5 and 9.5): j1 gives it 8.6, its average 9.05.
     expect(tieBrokenBy(board, "j1", "e3", 8.6)).toEqual({ place: 1, entryIds: ["e2", "e3"] });
   });
-  it("isn't when the averages shown stay level", () => {
+  it("isn’t when the averages shown stay level", () => {
     // 8.5 to 8.505 moves the average by 0.0025, still 9.00 to two places.
     expect(tieBrokenBy(board, "j1", "e3", 8.505)).toBeNull();
   });
-  it("isn't when the entry wasn't tied", () => {
+  it("isn’t when the entry wasn’t tied", () => {
     expect(tieBrokenBy(board, "j1", "e1", 9)).toBeNull();
   });
   it("is, even when the change ties the entry with another", () => {
@@ -44,7 +44,7 @@ describe("breaking a tie with a corrected score", () => {
 });
 
 describe("how far a score has to move to change the average shown", () => {
-  it("is the judges times one step of the results' decimals", () => {
+  it("is the judges times one step of the results’ decimals", () => {
     expect(tieStep(activityFixture({ decimals: 3, resultDecimals: 2 }), 3)).toBe(0.03);
     expect(tieStep(activityFixture({ decimals: 2, resultDecimals: 2 }), 2)).toBe(0.02);
   });
@@ -75,7 +75,7 @@ describe("ties", () => {
     expect(unbrokenTies(rows, [broke(["e3", "e2"]), broke(["e5", "e4"])])).toEqual([]);
   });
 
-  it("puts a broken tie in the chair's order, each with its own place", () => {
+  it("puts a broken tie in the chair’s order, each with its own place", () => {
     const ranked = applyTieBreaks(rows, [broke(["e3", "e2"]), broke(["e5", "e4"])]);
     expect(ranked.map((r) => [r.entry.id, r.rank])).toEqual([
       ["e3", 1],
@@ -92,7 +92,7 @@ describe("ties", () => {
     expect(applyTieBreaks(rows, [broke(["e3", "e2"])]).map((r) => r.rank)).toEqual([1, 2, 3, 3, 5]);
   });
 
-  it("drops a break once its entries aren't tied any more", () => {
+  it("drops a break once its entries aren’t tied any more", () => {
     // A corrected score leaves Two alone at the top: the old break for Two and Three no longer applies.
     const corrected = rankEntries(
       entries,

@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { TallyGate } from "@/components/brand";
 import { listActivities, listArchivedActivities, listAttention, listDrafts, listOrganizerActivities, type ActivitySummary, type Attention } from "@/lib/data";
 import { formatBound } from "@/lib/scoring";
 import { requireAdmin } from "@/lib/session";
 import type { Activity } from "@/lib/types";
 import { ActivitiesRefresh } from "./activities-refresh";
 import { DraftsList } from "./drafts-list";
+import { EmptyList } from "./empty-list";
 import { segmentStatus, SessionStatus } from "./session-status";
 import { SampleActivities } from "./sample-activities";
 import { scoresGoOutLive } from "@/lib/lifecycle";
@@ -58,8 +58,27 @@ function attentionLink(a: ActivitySummary, item: Attention): { label: string; hr
   }
 }
 
+/**
+ * The super admin's two tables, one above the other on a wide screen, share their column lines: Session, then who it's
+ * for (the organizer, or what needs you), then the counts. The activity's name takes what's left.
+ */
+const columns = (
+  <colgroup>
+    <col />
+    <col className="xl:w-48" />
+    <col className="xl:w-44" />
+    <col className="xl:w-32" />
+    <col className="xl:w-36" />
+  </colgroup>
+);
+
+// It leans toward where its link goes as the pointer or focus reaches the link (a group/arrow).
 const arrow = (
-  <svg viewBox="0 0 16 16" className="ml-1.5 inline size-3.5 align-[-0.1em]" aria-hidden>
+  <svg
+    viewBox="0 0 16 16"
+    className="ml-1.5 inline size-3.5 align-[-0.1em] transition-transform duration-200 motion-safe:group-hover/arrow:translate-x-0.5 motion-safe:group-focus-visible/arrow:translate-x-0.5"
+    aria-hidden
+  >
     <path d="M3 8h9.5M8.5 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
@@ -74,7 +93,7 @@ function NeedsYou({ activity, items }: { activity: ActivitySummary; items: Atten
         const lastWord = label.lastIndexOf(" ") + 1;
         return (
           <li key={item.kind}>
-            <Link href={href} className="relative z-10 font-semibold text-regal hover:underline">
+            <Link href={href} className="group/arrow relative z-10 font-semibold text-regal hover:underline">
               {label.slice(0, lastWord)}
               <span className="whitespace-nowrap">
                 {label.slice(lastWord)}
@@ -89,22 +108,11 @@ function NeedsYou({ activity, items }: { activity: ActivitySummary; items: Atten
   );
 }
 
-/**
- * The list with nothing in it: Tabulous's tally gate drawn large, a stroke at a time with the slash that counts the
- * fifth last, over the page's title type, and the way to start.
- */
-function Empty({ title, action }: { title: string; action: string }) {
-  return (
-    <section aria-labelledby="empty-title" className="card mt-10 flex flex-col items-center px-6 py-16 text-center sm:py-24">
-      <TallyGate className="size-28 sm:size-36" strokes="text-powder" slash="text-regal" />
-      <h2 id="empty-title" className="title mt-8">
-        {title}
-      </h2>
-      <Link href="/admin/new" className="btn btn-primary mt-8">
-        {action}
-      </Link>
-    </section>
-  );
+/** An event's scores in, under its figure: a pageant's total isn't known ahead (see scoresIn), so it has none. */
+function ScoresBar({ activity: a }: { activity: { kind?: Activity["kind"]; scoreCount: number; judgeCount: number; entryCount: number } }) {
+  const possible = a.judgeCount * a.entryCount;
+  if (a.kind === "pageant" || possible === 0) return null;
+  return <progress aria-hidden className="progress mt-1.5 ml-auto w-20" value={a.scoreCount} max={possible} />;
 }
 
 export default async function ActivitiesPage({ searchParams }: PageProps<"/admin">) {
@@ -140,7 +148,7 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/admin
       <ActivitiesRefresh watch={changing} renderedAt={renderedAt} />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="title">Activities</h1>
-        {/* An empty list offers it under its title instead (see Empty). */}
+        {/* An empty list offers it under its title instead (see EmptyList). */}
         {!empty && (
           <Link href="/admin/new" className="btn btn-primary">
             New activity
@@ -150,7 +158,9 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/admin
 
 
       {/* Nothing yet, or everything archived (the archived ones are in the sidebar). */}
-      {empty && <Empty title={allArchived ? "No current activities" : "No activities yet"} action={allArchived ? "New activity" : "Create an activity"} />}
+      {empty && (
+        <EmptyList title={allArchived ? "No current activities" : "No activities yet"} action={allArchived ? "New activity" : "Create an activity"} href="/admin/new" />
+      )}
 
       {drafts.length > 0 && (
         <DraftsList drafts={drafts.map((d) => ({ id: d.id, kind: d.kind, name: d.name, saved: dateFormat.format(new Date(d.updatedAt)) }))} />
@@ -160,7 +170,7 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/admin
       {(organizerActivities.length > 0 || later) && (
         <section aria-labelledby="organizer-activities" className="mt-10">
           <h2 id="organizer-activities" className="title-sm scroll-mt-6">
-            Organizers&apos; activities
+            Organizers’ activities
           </h2>
           {later && organizerActivities.length === 0 && <p className="hint mt-1">No older activities.</p>}
 
@@ -183,15 +193,16 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/admin
           <div
             tabIndex={0}
             role="region"
-            aria-label="Organizers' activities table"
+            aria-label="Organizers’ activities table"
             className={`card mt-4 hidden overflow-x-auto ${organizerActivities.length === 0 ? "" : "md:block"}`}
           >
             <table className="table min-w-[40rem]">
+              {columns}
               <thead>
                 <tr>
                   <th>Activity</th>
-                  <th>Organizer</th>
                   <th>Session</th>
+                  <th>Organizer</th>
                   <th className="text-right">Scores in</th>
                   <th className="text-right">Created</th>
                 </tr>
@@ -201,11 +212,14 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/admin
                   <tr key={a.id}>
                     {/* Not a link, so not styled like one: only the organizer can open it. */}
                     <td className="font-medium">{a.name}</td>
-                    <td>{a.organizer}</td>
                     <td className="whitespace-nowrap">
                       <SessionStatus state={a.sessionState} onAir={scoresGoOutLive(a)} segment={segmentStatus(a)} pulse />
                     </td>
-                    <td className="text-right whitespace-nowrap">{scoresIn(a, false)}</td>
+                    <td>{a.organizer}</td>
+                    <td className="text-right whitespace-nowrap">
+                      {scoresIn(a, false)}
+                      <ScoresBar activity={a} />
+                    </td>
                     <td className="text-right whitespace-nowrap text-prussian/70">{dateFormat.format(new Date(a.createdAt))}</td>
                   </tr>
                 ))}
@@ -214,7 +228,7 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/admin
           </div>
 
           {(organizers.older || later) && (
-            <nav aria-label="Pages of organizers' activities" className="mt-4 flex flex-wrap gap-3">
+            <nav aria-label="Pages of organizers’ activities" className="mt-4 flex flex-wrap gap-3">
               {later && (
                 <Link href="/admin#organizer-activities" className="btn btn-quiet btn-sm">
                   Newest activities
@@ -245,7 +259,11 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/admin
             {sorted.map((a) => (
               <li key={a.id} className="group relative px-5 py-3.5">
                 <div className="flex items-start justify-between gap-3">
-                  <Link href={`/admin/${a.id}`} className="min-w-0 font-semibold text-regal wrap-anywhere after:absolute after:inset-0 group-hover:underline">
+                  <Link
+                    href={`/admin/${a.id}`}
+                    // At most two lines: its page has the whole name.
+                    className="line-clamp-2 min-w-0 font-semibold text-regal wrap-anywhere after:absolute after:inset-0 group-hover:underline"
+                  >
                     {a.name}
                   </Link>
                   <SessionStatus state={a.sessionState} onAir={scoresGoOutLive(a)} segment={segmentStatus(a)} pulse className="shrink-0 text-sm" />
@@ -271,6 +289,7 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/admin
           >
             {/* What each room needs sits beside its name, so a desk running many rooms reads down one column. */}
             <table className="table min-w-[48rem]">
+              {columns}
               <thead>
                 <tr>
                   <th>Activity</th>
@@ -306,7 +325,10 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/admin
                         </span>
                       )}
                     </td>
-                    <td className="py-4 text-right whitespace-nowrap">{scoresIn(a, false)}</td>
+                    <td className="py-4 text-right whitespace-nowrap">
+                      {scoresIn(a, false)}
+                      <ScoresBar activity={a} />
+                    </td>
                     <td className="py-4 text-right whitespace-nowrap text-prussian/70">{dateFormat.format(new Date(a.createdAt))}</td>
                   </tr>
                 ))}

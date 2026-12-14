@@ -79,7 +79,7 @@ function EntryRow({
       setPhotoError(null);
       const data = new FormData();
       if (photo) data.set("photo", photo, "photo.jpg");
-      const result = toastSaved(await setEntryPhoto(entry.id, data), photo ? `${entry.name}'s photo updated` : `${entry.name}'s photo removed`);
+      const result = toastSaved(await setEntryPhoto(entry.id, data), photo ? `${entry.name}’s photo updated` : `${entry.name}’s photo removed`);
       if (!result.ok) setPhotoError(result.error);
     });
   };
@@ -192,7 +192,7 @@ function EntryRow({
               confirmLabel="Reinstate"
               onConfirm={async () => toastSaved(await reinstateEntry(entry.id))}
             >
-              They&apos;re ranked and judged again, and every judge has to score them wherever they haven&apos;t yet.
+              They’re ranked and judged again, and every judge has to score them wherever they haven’t yet.
             </ConfirmDialog>
           )
         ) : live && scored > 0 ? (
@@ -209,7 +209,7 @@ function EntryRow({
             onConfirm={async () => toastSaved(await withdrawEntry(entry.id, reason))}
           >
             <p>
-              For a {what} who can&apos;t go on. They&apos;re no longer ranked, waited for or judged; their {scored} {scored === 1 ? "score stays" : "scores stay"} on
+              For a {what} who can’t go on. They’re no longer ranked, waited for or judged; their {scored} {scored === 1 ? "score stays" : "scores stay"} on
               record. The live results show them as withdrawn.
             </p>
             <label className="mt-4 block">
@@ -354,7 +354,7 @@ export function EntriesTab({
       {ended ? (
         <>
           <p role="note" className="note mt-3">
-            Judging has ended, so {pageant ? "candidates" : "entries"} can&apos;t be changed.
+            Judging has ended, so {pageant ? "candidates" : "entries"} can’t be changed.
           </p>
           {/* Like the locked judges: a list to read, not a page of disabled forms. */}
           <ol className="card mt-4 divide-y divide-line">
@@ -388,7 +388,7 @@ export function EntriesTab({
         </p>
       ) : started ? (
         <p role="note" className="note mt-3">
-          The session has started, so the running order is locked and {pageant ? "candidates" : "entries"} with scores can&apos;t be removed.
+          The session has started, so the running order is locked and {pageant ? "candidates" : "entries"} with scores can’t be removed.
         </p>
       ) : null}
       {!ended && (

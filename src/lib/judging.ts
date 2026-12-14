@@ -95,7 +95,7 @@ export function pageantScoreRound(
   now: number,
 ): { round: Round; onScreen: boolean } | { error: string } {
   const round = rounds.find((r) => r.id === (sentRoundId ?? activity.currentRoundId));
-  if (!round) return { error: "Judging isn't open right now. Wait for the organizer." };
+  if (!round) return { error: "Judging isn’t open right now. Wait for the organizer." };
   // A sub-activity with parts is scored in its parts: one judged candidate by candidate is on screens as a whole, and
   // its judges' screens send the part.
   if (rounds.some((r) => r.parentId === round.id)) return { error: "Your screen is out of date. Reload it and score again." };
@@ -165,7 +165,7 @@ export const eventTimer = (activity: Pick<Activity, "kind" | "liveScoring" | "in
  */
 export function showColumns(board: Board, entryId: string | null, now: number): { columns: Record<string, string | null> } | { error: string } {
   const withdrawn = entryId ? board.entries.find((e) => e.id === entryId && isWithdrawn(e)) : undefined;
-  if (withdrawn) return { error: `${withdrawn.name} has withdrawn, so they can't be judged.` };
+  if (withdrawn) return { error: `${withdrawn.name} has withdrawn, so they can’t be judged.` };
   // An event judged as a whole; one judged in parts shows the entry in the part on screen, as a pageant does.
   if (board.rounds.length === 0) {
     const seconds = eventTimer(board.activity);
@@ -175,11 +175,11 @@ export function showColumns(board: Board, entryId: string | null, now: number): 
   const round = board.rounds.find((r) => r.id === board.activity.currentRoundId);
   if (!round) return { error: "Choose the sub-activity to judge first." };
   // Its judges are reviewing their scores: nothing is shown to score until it's signed off.
-  if (roundDeliberating(round)) return { error: `The judges are deliberating ${round.name}, so no candidate is shown until it's signed off.` };
+  if (roundDeliberating(round)) return { error: `The judges are deliberating ${round.name}, so no candidate is shown until it’s signed off.` };
   // At their own pace each judge picks the candidates: none is shown (having them wait is still fine).
   if (entryId && roundAtOwnPace(round)) return { error: `Judges score ${round.name} at their own pace, so no candidate is shown.` };
   if (entryId && !roundPool(board, round.id).entries.some((e) => e.id === entryId)) {
-    return { error: `That candidate isn't in ${round.name}.` };
+    return { error: `That candidate isn’t in ${round.name}.` };
   }
   const closesAt = entryId && round.timerSeconds ? new Date(now + round.timerSeconds * 1000).toISOString() : null;
   return { columns: { ...showEntryColumns(entryId), scoring_closes_at: closesAt } };

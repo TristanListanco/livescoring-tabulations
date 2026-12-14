@@ -64,7 +64,7 @@ test("Space scrolls a focused list on the desk rather than moving the show on", 
   await expect(page.getByText("Now judging: No. 2")).toBeVisible();
 });
 
-test("the LED wall tells the person at its computer what it's doing, and only them", async ({ page }) => {
+test("the LED wall tells the person at its computer what it’s doing, and only them", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.clock.install();
   await page.goto(`/led/${activity.publicId}`);

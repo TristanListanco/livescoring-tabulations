@@ -36,7 +36,7 @@ export default async function JudgePortal({ searchParams }: PageProps<"/judge">)
   const limited = query.limited === "1";
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-prussian px-4 py-12 text-mint">
+    <main className="flex min-h-svh items-center justify-center bg-prussian px-4 py-12 text-mint">
       <div className="w-full max-w-md">
         {/* The cookie policy is among the links under the sign-in: the notice points there rather than linking it again. */}
         <CookieNotice dark linked={false} className="mb-8" />
@@ -72,7 +72,7 @@ export default async function JudgePortal({ searchParams }: PageProps<"/judge">)
               initialCode={code}
               // Filled in from a link, the keyboard would only cover the button.
               autoFocus={!fromLink}
-              initialError={limited ? TOO_MANY : invalid ? "That code doesn't match any judge. Check it with the organizer." : undefined}
+              initialError={limited ? TOO_MANY : invalid ? "That code doesn’t match any judge. Check it with the organizer." : undefined}
             />
             {/*
               What starting means, before it's tapped, and right under it the policies it refers to: the page's one set

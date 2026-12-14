@@ -43,7 +43,7 @@ const startingProgram = (): PageantDraft => ({
 });
 
 const cleanName = (name: string) => name.replace(/\s+/g, " ").trim();
-const OFFLINE = "That didn't reach the server. Check this screen's connection and try again.";
+const OFFLINE = "That didn’t reach the server. Check this screen’s connection and try again.";
 
 /** Something to fix before creating: what, and the id of the field it's about when there is one. */
 /** `also`: other fields to mark with it, whose message is the first field's (a judge's blank first and last name). */
@@ -100,7 +100,7 @@ function FormProblems({ problems, onPick }: { problems: Problem[]; onPick: (fiel
                   e.preventDefault();
                   onPick(p.field!);
                 }}
-                className="text-danger-ink underline underline-offset-2 hover:no-underline"
+                className="text-danger-ink underline hover:no-underline"
               >
                 {p.message}
               </a>
@@ -242,7 +242,7 @@ export function PageantForm({ draft: openedDraft, onDirty, formRef, saveRef }: D
       const { saved, dropped } = await saveCandidates(candidates, savedJudges.reduce((n, j) => n + (j.photo?.length ?? 0), 0));
       if (dropped) {
         note(
-          `${dropped === 1 ? "One candidate's photo" : `${dropped} candidates' photos`} didn't fit in the draft. Add ${dropped === 1 ? "it" : "them"} again before creating the pageant, or later on its Candidates tab.`,
+          `${dropped === 1 ? "One candidate’s photo" : `${dropped} candidates’ photos`} didn’t fit in the draft. Add ${dropped === 1 ? "it" : "them"} again before creating the pageant, or later on its Candidates tab.`,
         );
       }
       return { name, location, candidates: saved, boards, judges: savedJudges, chairs: chairPositions, program: draft, resultDecimals, signatories: filledSignatories(signatories) };
@@ -264,7 +264,7 @@ export function PageantForm({ draft: openedDraft, onDirty, formRef, saveRef }: D
     if (section === "details" && !name.trim()) found.push({ message: "Give the pageant a name.", field: "name" });
     if (section === "candidates") {
       candidates.forEach((c, n) => {
-        if (!c.name.trim()) found.push({ message: `Enter candidate ${n + 1}'s name, or remove the row.`, field: `candidate-${c.key}` });
+        if (!c.name.trim()) found.push({ message: `Enter candidate ${n + 1}’s name, or remove the row.`, field: `candidate-${c.key}` });
       });
       if (candidates.length < 2) found.push({ message: "Add at least two candidates.", field: "add-candidate" });
       if (candidates.length > MAX_CANDIDATES) found.push({ message: `A pageant can have up to ${MAX_CANDIDATES} candidates.` });
@@ -276,11 +276,11 @@ export function PageantForm({ draft: openedDraft, onDirty, formRef, saveRef }: D
           const at = start + n;
           if (!j.first.trim() || !j.last.trim()) {
             const blank = (["first", "last"] as const).filter((part) => !j[part].trim()).map((part) => `judge-${at}-${part}_name`);
-            found.push({ message: `Enter ${who} ${n + 1}'s first and last name.`, field: blank[0], also: blank.slice(1) });
+            found.push({ message: `Enter ${who} ${n + 1}’s first and last name.`, field: blank[0], also: blank.slice(1) });
             return;
           }
-          if (!isPersonName(j.first)) found.push({ message: `Use letters only for ${who} ${n + 1}'s first name.`, field: `judge-${at}-first_name` });
-          if (!isPersonName(j.last)) found.push({ message: `Use letters only for ${who} ${n + 1}'s last name.`, field: `judge-${at}-last_name` });
+          if (!isPersonName(j.first)) found.push({ message: `Use letters only for ${who} ${n + 1}’s first name.`, field: `judge-${at}-first_name` });
+          if (!isPersonName(j.last)) found.push({ message: `Use letters only for ${who} ${n + 1}’s last name.`, field: `judge-${at}-last_name` });
         });
         if (list.length && !list.some((j) => j.key === chairKey)) found.push({ message: chairMessage, field: `judge-${start}-chair` });
       };
@@ -437,8 +437,8 @@ export function PageantForm({ draft: openedDraft, onDirty, formRef, saveRef }: D
     return (
       <div className="mt-8 max-w-2xl space-y-4">
         <p role="alert" className="note">
-          {cleanName(name)} is created, but {created.missed.length === 1 ? "this photo" : `these ${created.missed.length} photos`} didn&apos;t upload:{" "}
-          {created.missed.join(", ")}. Add {created.missed.length === 1 ? "it" : "them"} from the pageant&apos;s Candidates tab.
+          {cleanName(name)} is created, but {created.missed.length === 1 ? "this photo" : `these ${created.missed.length} photos`} didn’t upload:{" "}
+          {created.missed.join(", ")}. Add {created.missed.length === 1 ? "it" : "them"} from the pageant’s Candidates tab.
         </p>
         <button type="button" className="btn btn-primary" onClick={() => router.push(`/admin/${created.id}`)}>
           Open the pageant

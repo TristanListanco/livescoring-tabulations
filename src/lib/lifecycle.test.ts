@@ -86,19 +86,19 @@ describe("editable", () => {
       expect(editable(PHASES.live, part)).toBe(false);
     }
   });
-  it("lets entries and the judges' options change until judging ends", () => {
+  it("lets entries and the judges’ options change until judging ends", () => {
     for (const part of ["entries", "judgeOptions"] as const) {
       expect(editable(PHASES.deliberation, part)).toBe(true);
       expect(editable(PHASES.ended, part)).toBe(false);
       expect(editable(PHASES.archived, part)).toBe(false);
     }
   });
-  it("lets an event's deductions be given until judging ends, before any deliberation", () => {
+  it("lets an event’s deductions be given until judging ends, before any deliberation", () => {
     for (const phase of ["setup", "setup-after-reset", "live"] as Phase[]) expect(editable(PHASES[phase], "deductions")).toBe(true);
     for (const phase of ["deliberation", "ended", "signed-off", "archived"] as Phase[]) expect(editable(PHASES[phase], "deductions")).toBe(false);
   });
 
-  it("lets a deliberated event's special awards change until its deliberation starts, and a live one's until it's archived", () => {
+  it("lets a deliberated event’s special awards change until its deliberation starts, and a live one’s until it’s archived", () => {
     expect(editable(PHASES.live, "awards")).toBe(true);
     for (const phase of ["deliberation", "ended", "signed-off", "archived"] as Phase[]) expect(editable(PHASES[phase], "awards")).toBe(false);
     expect(editable({ ...PHASES.ended, liveScoring: true }, "awards")).toBe(true);
@@ -106,7 +106,7 @@ describe("editable", () => {
   });
 });
 
-describe("a pageant's segments", () => {
+describe("a pageant’s segments", () => {
   const pageant = (sessionState: SessionState, preliminaryEndedAt: string | null = null, properStartedAt: string | null = null) => ({
     ...at(sessionState, { sessionStartedAt: sessionState === "draft" ? null : T }),
     kind: "pageant" as const,
@@ -149,7 +149,7 @@ describe("a pageant's segments", () => {
     }
   });
 
-  it("keeps pageant proper's judges and program open until it starts, and the preliminary's until the start", () => {
+  it("keeps pageant proper’s judges and program open until it starts, and the preliminary’s until the start", () => {
     for (const part of ["judges", "program"] as const) {
       expect(editable(SHOW.setup, part, "preliminary")).toBe(true);
       expect(editable(SHOW.preliminary, part, "preliminary")).toBe(false);
@@ -164,7 +164,7 @@ describe("a pageant's segments", () => {
     expect(editable({ ...SHOW.preliminary, kind: "event" }, "judges", "proper")).toBe(false);
   });
 
-  it("resets one segment's scores: the preliminary until pageant proper starts, pageant proper once it has", () => {
+  it("resets one segment’s scores: the preliminary until pageant proper starts, pageant proper once it has", () => {
     const resets = Object.fromEntries(Object.entries(SHOW).map(([k, a]) => [k, (["all", "preliminary", "proper"] as const).filter((scope) => canReset(a, scope))]));
     expect(resets).toEqual({
       setup: ["all"],

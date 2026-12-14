@@ -202,8 +202,8 @@ test.describe.serial("a full event", () => {
     await openAccess(page);
     await expect(page.getByRole("link", { name: "3 devices waiting for approval" })).toBeVisible();
     await expect(page.getByText("3 devices are waiting for approval.")).toBeVisible();
-    await page.getByRole("button", { name: `Approve Ana Cruz's device ${code1}` }).click();
-    await page.getByRole("button", { name: `Approve Ben Torres's device ${code2}` }).click();
+    await page.getByRole("button", { name: `Approve Ana Cruz’s device ${code1}` }).click();
+    await page.getByRole("button", { name: `Approve Ben Torres’s device ${code2}` }).click();
     await expect(heading(judge1)).toHaveText("Waiting for the organizer to start", REALTIME);
     await expect(heading(judge2)).toHaveText("Waiting for the organizer to start", REALTIME);
     // Signing out would revoke the approved device, so it asks first; staying keeps the judge in.
@@ -213,8 +213,8 @@ test.describe.serial("a full event", () => {
     await expect(heading(judge1)).toHaveText("Waiting for the organizer to start");
 
     // Approving Ana's phone signed out every other device for her, including the intruder's.
-    await expect(heading(intruder)).toHaveText("This device isn't approved", REALTIME);
-    await expect(page.getByRole("button", { name: `Approve Ana Cruz's device ${intruderCode}` })).toHaveCount(0);
+    await expect(heading(intruder)).toHaveText("This device isn’t approved", REALTIME);
+    await expect(page.getByRole("button", { name: `Approve Ana Cruz’s device ${intruderCode}` })).toHaveCount(0);
     await expect(page.getByText("Approved: Android phone · Chrome")).toBeVisible();
     // It scores live, so no judge is marked as the chair.
     await expect(page.getByRole("listitem").filter({ hasText: "Ben Torres" }).first()).not.toContainText("Chair");
@@ -222,12 +222,12 @@ test.describe.serial("a full event", () => {
 
     await live.goto(livePath);
     // Before the session, the audience's page doesn't claim to be live.
-    await expect(live.getByText("Judging hasn't started")).toBeVisible({ timeout: 30_000 });
+    await expect(live.getByText("Judging hasn’t started")).toBeVisible({ timeout: 30_000 });
     // The organizer's logo (the photo on their account) heads their activity's results.
     await expect(live.getByRole("img", { name: ORGANIZER.name })).toBeVisible();
   });
 
-  test("starting the session opens the judges' screens and locks the panel", async ({ page }) => {
+  test("starting the session opens the judges’ screens and locks the panel", async ({ page }) => {
     await openSession(page);
     await page.getByRole("button", { name: "Start session" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Start session" }).click();
@@ -253,7 +253,7 @@ test.describe.serial("a full event", () => {
     await choosePhoto(page, "Photo for Agila");
     // A photo opens large, to change it, remove it or just close it.
     await page.getByRole("button", { name: "View photo of Agila" }).click();
-    const viewer = page.getByRole("dialog", { name: "Agila's photo" });
+    const viewer = page.getByRole("dialog", { name: "Agila’s photo" });
     await expect(viewer.getByRole("button", { name: "Remove photo of Agila" })).toBeVisible();
     await expect(viewer.getByRole("button", { name: "Change photo of Agila" })).toBeVisible();
     await viewer.getByRole("button", { name: "Close" }).click();
@@ -307,7 +307,7 @@ test.describe.serial("a full event", () => {
     await page.getByRole("button", { name: "Next: Bagwis" }).click();
     const moveOn = page.getByRole("dialog");
     await expect(moveOn.getByRole("heading")).toHaveText("Move on to Bagwis?");
-    await expect(moveOn).toContainText("Ana Cruz hasn't scored Agila yet.");
+    await expect(moveOn).toContainText("Ana Cruz hasn’t scored Agila yet.");
     await moveOn.getByRole("button", { name: "Cancel" }).click();
     await expect(heading(judge1)).toHaveText("Agila");
     // Ben has nothing to move on with either: with live scoring that is the organizer's alone.
@@ -435,7 +435,7 @@ test.describe.serial("a full event", () => {
     await expect.poll(() => boardOrder(live), REALTIME).toEqual(["Agila", "Kidlat", "Bagwis"]);
   });
 
-  test("scoring can't be changed once judging has started", async ({ page }) => {
+  test("scoring can’t be changed once judging has started", async ({ page }) => {
     await signInAsOrganizer(page, ORGANIZER.email, ORGANIZER.password);
     await page.goto(`${adminPath}?tab=settings`);
     const scoring = page.locator("dl");
@@ -480,12 +480,12 @@ test.describe.serial("a full event", () => {
     expect((await page.request.get(`${adminPath}/export`)).headers()["server-timing"]).toBe("pdf;desc=worker");
 
     // The second PDF: each judge's own score sheet, with their sign-off and the signatories.
-    const sheets = await exportFile(page, "Judges' score sheets (PDF)");
+    const sheets = await exportFile(page, "Judges’ score sheets (PDF)");
     expect(sheets.suggestedFilename()).toMatch(/^e2e-[a-z0-9]+-judges-score-sheets\.pdf$/);
     expect(readFileSync(await sheets.path()).subarray(0, 5).toString()).toBe("%PDF-");
   });
 
-  test("with every score in, judging ended by itself: the judges' screens close, and it can't be reopened", async ({ page }) => {
+  test("with every score in, judging ended by itself: the judges’ screens close, and it can’t be reopened", async ({ page }) => {
     await openSession(page);
     // No password asked, and nothing to reopen: every score is in, and each is final.
     await expect(page.getByRole("region", { name: "Judging has ended" })).toContainText("Every judge scored every entry, so it ended by itself.");
@@ -506,7 +506,7 @@ test.describe.serial("a full event", () => {
 
     // Entries can't change once judging has ended.
     await page.goto(`${adminPath}?tab=entries`);
-    await expect(page.getByRole("note")).toHaveText("Judging has ended, so entries can't be changed.");
+    await expect(page.getByRole("note")).toHaveText("Judging has ended, so entries can’t be changed.");
     await expect(page.getByLabel("Entry 1 name", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("listitem").filter({ hasText: "Agila" })).toContainText("2 scores");
     await expect(page.getByLabel("New entry 1 name")).toHaveCount(0);
@@ -522,19 +522,19 @@ test.describe.serial("a full event", () => {
     expect((await page.request.get(`/verify/${livePath.split("/").pop()}`)).status()).toBe(404);
   });
 
-  test("another organizer can't see or export this activity", async ({ page }) => {
+  test("another organizer can’t see or export this activity", async ({ page }) => {
     await signInAsOrganizer(page, OTHER.email, OTHER.password);
     await expect(page.getByRole("link", { name: NAME })).toHaveCount(0);
     await page.goto(adminPath);
-    await expect(page.getByRole("heading", { name: "This page doesn't exist" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "This page doesn’t exist" })).toBeVisible();
     expect((await page.request.get(`${adminPath}/export`)).status()).toBe(404);
   });
 
-  test("the super admin follows an organizer's activity but can't open it", async ({ page }) => {
+  test("the super admin follows an organizer’s activity but can’t open it", async ({ page }) => {
     await signInAsSuperAdmin(page);
     // The super admin's list is for watching shows: who runs it, whether it's live, how many scores are in.
     await expect(page.getByText("No activities yet")).toHaveCount(0);
-    const theirs = page.getByRole("region", { name: "Organizers' activities", exact: true });
+    const theirs = page.getByRole("region", { name: "Organizers’ activities", exact: true });
     const row = theirs.getByRole("row").filter({ hasText: NAME });
     await expect(row).toContainText(ORGANIZER.name);
     await expect(row).toContainText("Ended");
@@ -543,7 +543,7 @@ test.describe.serial("a full event", () => {
 
     // Not openable or exportable by address either.
     await page.goto(`${adminPath}?tab=settings`);
-    await expect(page.getByRole("heading", { name: "This page doesn't exist" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "This page doesn’t exist" })).toBeVisible();
     expect((await page.request.get(`${adminPath}/export`)).status()).toBe(404);
 
     // The organizer's page lists it by name, without a link.

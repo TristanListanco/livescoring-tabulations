@@ -24,7 +24,7 @@ export function TestSiteTools({ activity }: { activity: Activity }) {
       >
         This permanently deletes <strong>{activity.name}</strong> with its judges, entries, scores and photos. Judge codes and the live results link stop
         working.
-        {activity.sessionState === "live" && " Its session is live, so judges' screens and the LED wall stop working right away."}
+        {activity.sessionState === "live" && " Its session is live, so judges’ screens and the LED wall stop working right away."}
       </ConfirmDialog>
     </>
   );

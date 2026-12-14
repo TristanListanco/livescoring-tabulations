@@ -85,7 +85,7 @@ test.describe.serial("deliberation", () => {
       await openJudgeLink(judge, code, { keepChairIntro: true });
       const pairing = await pairingCode(judge);
       await page.goto(`${adminPath}?tab=judges`);
-      await page.getByRole("button", { name: `Approve ${name}'s device ${pairing}` }).click();
+      await page.getByRole("button", { name: `Approve ${name}’s device ${pairing}` }).click();
       await expect(judge.getByRole("heading", { level: 1 })).toHaveText("Waiting for the organizer to start", REALTIME);
     }
     // No LED wall without live scoring: no tab for it, and a link to one opens the activity's usual tab.
@@ -145,7 +145,7 @@ test.describe.serial("deliberation", () => {
     // The audience sees the entries and which judges have scored them, but no scores: the server doesn't send them.
     const audience = await (await page.context().browser()!.newContext()).newPage();
     await audience.goto(livePath);
-    await expect(audience.getByText("A tick shows each score that's in. The scores themselves show here once the judges have deliberated and signed.")).toBeVisible();
+    await expect(audience.getByText("A tick shows each score that’s in. The scores themselves show here once the judges have deliberated and signed.")).toBeVisible();
     const agila = audience.locator("li[data-entry]", { hasText: "Agila" });
     await expect(agila).toContainText("2 of 2");
     await expect(agila.getByText("scored", { exact: true })).not.toHaveCount(0);
@@ -155,7 +155,7 @@ test.describe.serial("deliberation", () => {
     await expect(audience.getByText(/\d\.\d{3}/)).toHaveCount(0);
     await expectAccessible(audience);
     await audience.goto(livePath.replace("/live/", "/led/"));
-    await expect(audience.getByRole("heading", { name: "This page doesn't exist" })).toBeVisible();
+    await expect(audience.getByRole("heading", { name: "This page doesn’t exist" })).toBeVisible();
 
     // Without live scoring, Ben, the chair, moves on from his own screen, as the organizer can from the desk. Ana can't.
     await expect(ana.getByRole("button", { name: /^Next/ })).toHaveCount(0);
@@ -200,12 +200,12 @@ test.describe.serial("deliberation", () => {
     const tie = ana.getByRole("heading", { name: "Tie for 1st", exact: true });
     await expect(tie).toBeVisible(REALTIME);
     await expect(
-      ana.getByText("Agila and Bagwis have the same average. A judge breaks the tie by correcting their score for one of them, saying why. Nobody signs until it's broken."),
+      ana.getByText("Agila and Bagwis have the same average. A judge breaks the tie by correcting their score for one of them, saying why. Nobody signs until it’s broken."),
     ).toBeVisible();
     // Two judges, averages to two places: a score has to move 0.02 to move an average.
     await expect(ana.getByText("A change of 0.020 or more moves the average", { exact: false })).toBeVisible();
     await expect(ana.getByRole("button", { name: /^Move / })).toHaveCount(0);
-    await expect(ana.getByRole("status").filter({ hasText: "A tie in the ranking isn't broken yet" })).toBeVisible();
+    await expect(ana.getByRole("status").filter({ hasText: "A tie in the ranking isn’t broken yet" })).toBeVisible();
     await expectAccessible(ana);
 
     // Ana corrects Agila by too little: 8.250 to 8.260 averages 8.88, as Bagwis's 8.875 shows. She's told so; it stays.
@@ -232,7 +232,7 @@ test.describe.serial("deliberation", () => {
     await correctAgila("8.3");
     await expect(tie).toHaveCount(0, REALTIME);
     await expect(ben.getByRole("heading", { name: "Tie for 1st", exact: true })).toHaveCount(0, REALTIME);
-    await expect(ben.getByRole("checkbox", { name: /I've reviewed my scores and sign off on them/ })).toBeVisible();
+    await expect(ben.getByRole("checkbox", { name: /I’ve reviewed my scores and sign off on them/ })).toBeVisible();
   });
 
   test("the organizer can let the judges see the overall ranking while they deliberate", async ({ page }) => {
@@ -285,7 +285,7 @@ test.describe.serial("deliberation", () => {
     // touchscreen with it, and the signature box would give way to the checkbox.
     await test.info().attach("deliberation signature drawn", { body: await ana.screenshot(), contentType: "image/png" });
     await sign.click();
-    await expect(ana.getByRole("status").filter({ hasText: "You've signed." })).toContainText("1 of 2 judges have signed.", REALTIME);
+    await expect(ana.getByRole("status").filter({ hasText: "You’ve signed." })).toContainText("1 of 2 judges have signed.", REALTIME);
     await expect(ana.getByRole("img", { name: "Your signature" })).toBeVisible();
     // Signed, her scores stand: nothing left to correct.
     await expect(ana.getByRole("button", { name: /^Correct this score/ })).toHaveCount(0);
@@ -305,9 +305,9 @@ test.describe.serial("deliberation", () => {
     // Ben's laptop has no touchscreen: he ticks (Sgd.).
     await expect(ben.getByRole("heading", { level: 1 })).toHaveText("Deliberation", REALTIME);
     await expect(ben.getByRole("img", { name: "Signature box" })).toHaveCount(0);
-    await ben.getByRole("checkbox", { name: /I've reviewed my scores and sign off on them/ }).check();
+    await ben.getByRole("checkbox", { name: /I’ve reviewed my scores and sign off on them/ }).check();
     await ben.getByRole("button", { name: "Sign", exact: true }).click();
-    await expect(ben.getByRole("status").filter({ hasText: "You've signed." })).toBeVisible(REALTIME);
+    await expect(ben.getByRole("status").filter({ hasText: "You’ve signed." })).toBeVisible(REALTIME);
 
     // Everyone has signed: the results come up over the desk, and stay until the organizer signs them.
     const final = page.getByRole("dialog", { name: "Every judge has signed" });
@@ -321,7 +321,7 @@ test.describe.serial("deliberation", () => {
     await snap(page, "organizer signs the results");
     const end = final.getByRole("button", { name: "Sign and end the session" });
     await expect(end).toBeDisabled();
-    await final.getByRole("checkbox", { name: /I've checked the results and sign them/ }).check();
+    await final.getByRole("checkbox", { name: /I’ve checked the results and sign them/ }).check();
     await final.getByLabel("Your password").fill(ADMIN_PASSWORD);
     await end.click();
     await expect(page.getByRole("heading", { name: "Judging has ended" })).toBeVisible(REALTIME);
@@ -342,7 +342,7 @@ test.describe.serial("deliberation", () => {
     const download = await exportFile(page, "Results (PDF)");
     expect(readFileSync(await download.path()).subarray(0, 5).toString()).toBe("%PDF-");
     // Ana's note downloads beside the results, as a PDF of its own.
-    const notesPdf = await exportFile(page, "Judges' notes (PDF)");
+    const notesPdf = await exportFile(page, "Judges’ notes (PDF)");
     expect(notesPdf.suggestedFilename()).toMatch(/judges-notes\.pdf$/);
     expect(readFileSync(await notesPdf.path()).subarray(0, 5).toString()).toBe("%PDF-");
   });
@@ -361,6 +361,6 @@ test.describe.serial("deliberation", () => {
     await expect(ana.getByRole("button", { name: "Sign", exact: true })).toBeVisible();
     // The results come off the live results page until the session ends again.
     await page.goto(livePath);
-    await expect(page.getByText("A tick shows each score that's in.", { exact: false })).toBeVisible();
+    await expect(page.getByText("A tick shows each score that’s in.", { exact: false })).toBeVisible();
   });
 });

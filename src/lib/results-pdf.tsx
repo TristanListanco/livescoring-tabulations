@@ -318,10 +318,10 @@ export function ResultsDocument({
   const meta =
     [
       parts
-        ? "Each part's column is its points toward the total, averaged across the judges and rounded on its own, so a row's parts may not add up exactly to its total. Each judge's column is their own total, out of 100."
+        ? "Each part’s column is its points toward the total, averaged across the judges and rounded on its own, so a row’s parts may not add up exactly to its total. Each judge’s column is their own total, out of 100."
         : "",
       deductions.length
-        ? `Deductions come off the judges' scores before the ${parts ? "total" : "average"}: one off the total raw score loses its points shared across the judges, one off each judge's score all of them. Each is rounded on its own.`
+        ? `Deductions come off the judges’ scores before the ${parts ? "total" : "average"}: one off the total raw score loses its points shared across the judges, one off each judge’s score all of them. Each is rounded on its own.`
         : "",
     ]
       .filter(Boolean)
@@ -407,7 +407,7 @@ export function ResultsDocument({
               return (
                 <View key={d.id} style={s.deductionRow} wrap={false}>
                   <Text style={s.deductionWho}>{row ? `No. ${row.number} ${row.entry.name}` : "—"}</Text>
-                  <Text style={s.deductionWhy}>{`${d.reason}, ${d.perJudge ? "off each judge's score" : "off the total raw score"}`}</Text>
+                  <Text style={s.deductionWhy}>{`${d.reason}, ${d.perJudge ? "off each judge’s score" : "off the total raw score"}`}</Text>
                   <Text style={s.deductionPoints}>{`${formatBound(d.points)} ${d.points === 1 ? "point" : "points"}`}</Text>
                 </View>
               );
@@ -435,7 +435,7 @@ export function ResultsDocument({
       {awards.map((award) => (
         <Page key={award.id} size="A4" style={s.page}>
           <Header info={info} title={activity.name} subtitle={award.name} location={activity.location} />
-          <Text style={s.sectionNote}>{`Each entry's points on ${award.criteria.join(", ")} (${award.max} in all), each averaged across the judges, added up.`}</Text>
+          <Text style={s.sectionNote}>{`Each entry’s points on ${award.criteria.join(", ")} (${award.max} in all), each averaged across the judges, added up.`}</Text>
           <View style={s.table}>
             <View style={s.headRow} fixed>
               <Text style={[s.cell, s.rank]}>Rank</Text>
@@ -502,7 +502,7 @@ function JudgeSheetPage({ section, judge, info }: { section: SheetSection; judge
     <Page size="A4" orientation={criteria.length > 4 ? "landscape" : "portrait"} style={s.page}>
       <Header
         info={info}
-        eyebrow="Judge's score sheet"
+        eyebrow="Judge’s score sheet"
         title={activity.name}
         subtitle={part}
         location={activity.location}
@@ -544,7 +544,7 @@ function JudgeSheetPage({ section, judge, info }: { section: SheetSection; judge
 function JudgeSheetsDocument({ sections, info, title, totals }: { sections: SheetSection[]; info: ReportInfo; title: string; totals?: JudgeTotals | null }) {
   const judges = [...new Map(sections.flatMap((section) => section.board.judges).map((j) => [j.id, j])).values()];
   return (
-    <Document title={`${title}, judges' score sheets`} author="Tabulous" creator="Tabulous">
+    <Document title={`${title}, judges’ score sheets`} author="Tabulous" creator="Tabulous">
       {judges.flatMap((judge) => {
         const own = sections.filter((section) => section.board.judges.some((j) => j.id === judge.id));
         const rows = totals?.byJudge.get(judge.id);
@@ -587,11 +587,11 @@ function JudgeTotalsPage({ section, judge, info, weights, rows }: { section: She
     <Page size="A4" orientation={weights.length > 4 ? "landscape" : "portrait"} style={s.page}>
       <Header
         info={info}
-        eyebrow="Judge's score sheet"
+        eyebrow="Judge’s score sheet"
         title={activity.name}
         subtitle="Total"
         location={activity.location}
-        meta="Each part's column is this judge's score as points toward their total out of 100, rounded on its own, so a row's parts may not add up exactly to its total."
+        meta="Each part’s column is this judge’s score as points toward their total out of 100, rounded on its own, so a row’s parts may not add up exactly to its total."
         byline={
           <>
             {judge.name}
@@ -668,7 +668,7 @@ function StandingsDocument({ board, info, sheet }: { board: Board; info: ReportI
   const listed = [...sheet.deductions].sort((a, b) => (numberOf.get(a.entryId)?.number ?? 0) - (numberOf.get(b.entryId)?.number ?? 0));
   // Each column is rounded for the sheet; the total adds up the exact values and is rounded once, half up.
   const roundingNote =
-    sheet.weights.length > 1 || deducting ? "Totals are worked out from unrounded averages, so a row's columns may not add up to its total in the last decimal place." : "";
+    sheet.weights.length > 1 || deducting ? "Totals are worked out from unrounded averages, so a row’s columns may not add up to its total in the last decimal place." : "";
   const meta = [deductionNote, roundingNote, tieBroken.size ? `Candidates marked * were tied; ${sheet.tieDecidedBy ?? "the organizer"} decided their order.` : ""].filter(Boolean).join(" ");
 
   return (
@@ -851,14 +851,14 @@ function NotesDocument({ board, notes, info }: { board: Board; notes: JudgeNote[
   const entries = [...board.entries].sort((a, b) => a.position - b.position).map((entry, i) => ({ entry, number: entry.number ?? i + 1 }));
 
   return (
-    <Document title={`${activity.name}, judges' notes`} author="Tabulous" creator="Tabulous">
+    <Document title={`${activity.name}, judges’ notes`} author="Tabulous" creator="Tabulous">
       {judges.map((judge) => {
         const mine = new Map(notes.filter((n) => n.judgeId === judge.id).map((n) => [n.entryId, n.body]));
         return (
           <Page key={judge.id} size="A4" style={s.page}>
             <Header
               info={info}
-              eyebrow="Judge's notes"
+              eyebrow="Judge’s notes"
               title={activity.name}
               location={activity.location}
               byline={
@@ -867,9 +867,9 @@ function NotesDocument({ board, notes, info }: { board: Board; notes: JudgeNote[
                   <Text style={s.bylineRole}>{`, ${roleOf(judge)}`}</Text>
                 </>
               }
-              meta="For the organizer's reference, not part of the results."
+              meta="For the organizer’s reference, not part of the results."
             />
-            {mine.size === 0 && <Text style={s.sectionNote}>{`${judge.name} didn't write a note on any ${noun}.`}</Text>}
+            {mine.size === 0 && <Text style={s.sectionNote}>{`${judge.name} didn’t write a note on any ${noun}.`}</Text>}
             {entries.map(({ entry, number }) => (
               <View key={entry.id} style={s.noteRow} wrap={false}>
                 <Text style={s.noteEntry}>

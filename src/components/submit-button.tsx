@@ -17,10 +17,11 @@ export function SubmitButton({
     <button type="submit" className={className} disabled={pending}>
       {/* Until the server has it, the button says so, turning. */}
       {pending ? (
-        <>
+        // Fading in over the label it replaces.
+        <span className="swap-in inline-flex items-center gap-2">
           <Spinner />
           {pendingLabel}
-        </>
+        </span>
       ) : (
         children
       )}

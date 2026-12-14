@@ -74,7 +74,7 @@ export function TallyView({ board, notes = null, viewer, until }: { board: Board
 
   return (
     <>
-      <p className="hidden print:block">The private tally can&apos;t be printed.</p>
+      <p className="hidden print:block">The private tally can’t be printed.</p>
       <div className="select-none print:hidden" onCopy={refuse} onCut={refuse} onContextMenu={refuse} onDragStart={refuse}>
         <header className="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
           <div className="min-w-0">
@@ -155,9 +155,9 @@ function NotesTally({ board, notes }: { board: Board; notes: JudgeNote[] }) {
   return (
     <section aria-labelledby="tally-notes" className="mt-12">
       <h2 id="tally-notes" className="title-sm">
-        Judges&apos; notes
+        Judges’ notes
       </h2>
-      <p className="hint mt-1 text-sm">What each judge noted, as they last saved it. For you alone: the results don&apos;t print them.</p>
+      <p className="hint mt-1 text-sm">What each judge noted, as they last saved it. For you alone: the results don’t print them.</p>
       <div className="mt-4 space-y-3">
         {noted.map(({ entry, number, mine }) => (
           <article key={entry.id} aria-label={entry.name} className="card px-5 py-4">
@@ -244,7 +244,7 @@ function EntryTally({ board, official, noun }: { board: Board; official: boolean
         {judges.map((j) => (
           <div key={j.id} className="mt-6">
             <h3 className="title-sm text-lg">{j.name}</h3>
-            <div tabIndex={0} role="region" aria-label={`${j.name}'s points by criterion`} className="mt-2 overflow-x-auto">
+            <div tabIndex={0} role="region" aria-label={`${j.name}’s points by criterion`} className="mt-2 overflow-x-auto">
               <table className="w-full min-w-[36rem] text-left">
                 <thead className="border-b border-line text-sm text-prussian/70">
                   <tr>
@@ -426,7 +426,7 @@ function PageantTally({ board, official }: { board: Board; official: boolean }) 
           {progress.blockedBy
             ? ` Judged once the ${progress.blockedBy.name} cut is confirmed.`
             : !roundReleased(round)
-              ? " Held back from the audience until it's signed off."
+              ? " Held back from the audience until it’s signed off."
               : ""}
         </p>
         <div className="mt-6">

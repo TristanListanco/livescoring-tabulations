@@ -9,7 +9,7 @@ import { LegalLinks } from "@/components/legal-links";
  */
 export default function LegalLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="min-h-dvh bg-mint text-[17px] text-prussian">
+    <div className="min-h-svh bg-mint text-[17px] text-prussian">
       <header className="mx-auto max-w-[60ch] px-4 pt-8 sm:px-6">
         <Link href="/" className="text-lg text-regal">
           <Wordmark />

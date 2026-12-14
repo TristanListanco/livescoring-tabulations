@@ -95,7 +95,7 @@ test("before the deliberation a judge scores an entry again, with no reason aske
   await page.goto(`/admin/${ev.id}/tally`);
   await page.getByLabel("Super admin password").fill(ADMIN_PASSWORD);
   await page.getByRole("button", { name: "Open the tally" }).click();
-  const notes = page.getByRole("region", { name: "Judges' notes" });
+  const notes = page.getByRole("region", { name: "Judges’ notes" });
   await expect(notes.getByRole("article", { name: "Agila" })).toContainText("Ana Cruz");
   await expect(notes.getByRole("article", { name: "Agila" })).toContainText(NOTE);
   await ana.context().close();

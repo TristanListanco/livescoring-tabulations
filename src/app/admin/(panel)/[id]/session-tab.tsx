@@ -96,7 +96,7 @@ export function DownloadResults({
   const held = notes ? null : hold;
   const sheet = notes ? "notes" : sheets ? "judges" : null;
   const href = `/admin/${activityId}/export${sheet ? `?sheet=${sheet}` : ""}`;
-  const label = notes ? "Download judges' notes" : sheets ? "Download judges' score sheets" : "Download results PDF";
+  const label = notes ? "Download judges’ notes" : sheets ? "Download judges’ score sheets" : "Download results PDF";
   if (held) {
     return (
       <HeldLink reason={held} className={className}>
@@ -558,8 +558,8 @@ export function SessionTab({
     <span className="mb-3 block font-semibold text-prussian">
       {missingLine}
       {behind.length > 0 &&
-        `: ${behind.length <= 3 ? listNames(behind) : `${behind.length} judges`} ${behind.length === 1 ? "hasn't" : "haven't"} scored every entry${partScores ? " on every part" : ""}`}
-      . They can&apos;t be added once it has ended.
+        `: ${behind.length <= 3 ? listNames(behind) : `${behind.length} judges`} ${behind.length === 1 ? "hasn’t" : "haven’t"} scored every entry${partScores ? " on every part" : ""}`}
+      . They can’t be added once it has ended.
     </span>
   );
   // An event with live scoring that ended with every score in: by itself, and for good (see setSessionState).
@@ -572,7 +572,7 @@ export function SessionTab({
         activityId={activity.id}
         options={[
           ...sheetOptions("", { judges: true }),
-          ...(hasNotes ? [{ label: "Judges' notes (PDF)", query: "sheet=notes", held: false }] : []),
+          ...(hasNotes ? [{ label: "Judges’ notes (PDF)", query: "sheet=notes", held: false }] : []),
         ]}
         className={className}
       />
@@ -617,7 +617,7 @@ export function SessionTab({
   const onAir = (pageant || activity.liveScoring) && (
     <section aria-labelledby="on-air" className="shrink-0 border-t border-oxford px-6 py-3 text-sm">
       <h3 id="on-air" className="sr-only">
-        On the audience&apos;s screens
+        On the audience’s screens
       </h3>
       {/* One line each where the desk is wide; on a phone they wrap rather than lose the end of the line. */}
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1">
@@ -690,7 +690,7 @@ export function SessionTab({
         return left.length && left.length < entryParts.length ? [`${j.name}: ${listNames(left)} left`] : [];
       });
       warnings.push(
-        `${listNames(stillScoring)} ${stillScoring.length === 1 ? "hasn't" : "haven't"} scored ${entry.name} yet${partway.length ? ` (${partway.join("; ")})` : ""}. Their screen will move to ${target.name}, and you can come back to ${entry.name} later.`,
+        `${listNames(stillScoring)} ${stillScoring.length === 1 ? "hasn’t" : "haven’t"} scored ${entry.name} yet${partway.length ? ` (${partway.join("; ")})` : ""}. Their screen will move to ${target.name}, and you can come back to ${entry.name} later.`,
       );
     }
     if (kind === "jump") {
@@ -701,14 +701,14 @@ export function SessionTab({
       else if (target.id !== expected?.id) {
         warnings.push(
           !entry
-            ? `${target.name} isn't first in the running order. ${next?.name} is.`
+            ? `${target.name} isn’t first in the running order. ${next?.name} is.`
             : position < index
               ? `${target.name} comes earlier in the running order.`
-              : `${target.name} isn't next in the running order.${next ? ` ${next.name} is.` : ""}`,
+              : `${target.name} isn’t next in the running order.${next ? ` ${next.name} is.` : ""}`,
         );
       }
     }
-    if (warnings.length) warnings.push(`Judges' screens and the LED wall will switch to ${target.name}.`);
+    if (warnings.length) warnings.push(`Judges’ screens and the LED wall will switch to ${target.name}.`);
     return warnings;
   };
 
@@ -764,7 +764,7 @@ export function SessionTab({
       confirmLabel="Start deliberation"
       onConfirm={() => changeState("deliberation")}
     >
-      Every entry is scored. Each judge reviews their scores and notes on their own screen, corrects any that&apos;s wrong, then signs. You end the
+      Every entry is scored. Each judge reviews their scores and notes on their own screen, corrects any that’s wrong, then signs. You end the
       session once every judge has signed, and the results show then.
     </ConfirmDialog>
   );
@@ -782,8 +782,8 @@ export function SessionTab({
         onConfirm={(password) => changeState("ended", password)}
       >
         {!done && missingWarning}
-        {done ? "Every candidate is placed. " : ""}Ending pageant proper ends the pageant: judges can&apos;t submit any more scores, and candidates
-        can&apos;t be changed. It can&apos;t be reopened. Enter your admin password to confirm.
+        {done ? "Every candidate is placed. " : ""}Ending pageant proper ends the pageant: judges can’t submit any more scores, and candidates
+        can’t be changed. It can’t be reopened. Enter your admin password to confirm.
       </ConfirmDialog>
     ) : (
       <ConfirmDialog
@@ -796,7 +796,7 @@ export function SessionTab({
         onConfirm={(password) => changeState("ended", password)}
       >
         {missingWarning}
-        Judges won&apos;t be able to submit any more scores, and entries can&apos;t be changed. It can&apos;t be reopened. Enter your admin password to
+        Judges won’t be able to submit any more scores, and entries can’t be changed. It can’t be reopened. Enter your admin password to
         confirm.
       </ConfirmDialog>
     );
@@ -835,9 +835,9 @@ export function SessionTab({
       triggerDisabled={!!properGap}
       onConfirm={() => changeSegment("startProper")}
     >
-      Pageant proper&apos;s judges&apos; screens open, and its judges and sub-activities lock.
+      Pageant proper’s judges’ screens open, and its judges and sub-activities lock.
       {activity.violations !== null && ` Deductions close: ${board.deductions?.length ?? 0} given, none after this.`} Choose its first sub-activity when
-      you&apos;re ready.
+      you’re ready.
     </ConfirmDialog>
   );
   const pausePageant = (triggerClassName: string) => (
@@ -849,8 +849,8 @@ export function SessionTab({
       passwordLabel="Your password"
       onConfirm={(password) => changeSegment("pause", password)}
     >
-      Every judge&apos;s device is signed out, and the desk waits until you resume it. You can sign out while it&apos;s paused. After you resume it,
-      pageant proper&apos;s judges sign in again with their codes and you approve their devices. Enter your admin password to confirm.
+      Every judge’s device is signed out, and the desk waits until you resume it. You can sign out while it’s paused. After you resume it,
+      pageant proper’s judges sign in again with their codes and you approve their devices. Enter your admin password to confirm.
     </ConfirmDialog>
   );
   const resumePageant = (triggerClassName: string) => (
@@ -862,12 +862,12 @@ export function SessionTab({
       passwordLabel="Your password"
       onConfirm={(password) => changeSegment("resume", password)}
     >
-      The break comes back: pair pageant proper&apos;s judges as they sign in again, then start pageant proper. Enter your admin password to confirm.
+      The break comes back: pair pageant proper’s judges as they sign in again, then start pageant proper. Enter your admin password to confirm.
     </ConfirmDialog>
   );
   const reopenPreliminary = (triggerClassName: string) => (
     <ConfirmDialog triggerLabel="Reopen preliminary" triggerClassName={triggerClassName} title="Reopen the preliminary?" confirmLabel="Reopen preliminary" onConfirm={() => changeSegment("reopenPreliminary")}>
-      Its judges&apos; screens open again, and any of its sub-activities can be judged again. Pageant proper waits until you end the preliminary
+      Its judges’ screens open again, and any of its sub-activities can be judged again. Pageant proper waits until you end the preliminary
       again.
     </ConfirmDialog>
   );
@@ -967,7 +967,12 @@ export function SessionTab({
         <h2 id="running-order" className="sr-only">
           {roundTitle ? `Running order: ${roundTitle}` : "Running order"}
         </h2>
-        <ol ref={compact ? orderRef : undefined} aria-labelledby={compact ? "running-order" : undefined} className="card mt-3 divide-y divide-line overflow-hidden">
+        {/* On the live desk its column's gap spaces it, so its top lines up with the desk's. */}
+        <ol
+          ref={compact ? orderRef : undefined}
+          aria-labelledby={compact ? "running-order" : undefined}
+          className={`card divide-y divide-line overflow-hidden ${compact ? "" : "mt-3"}`}
+        >
           {entries.map((e, i) => {
             const onAir = e.id === current;
             return (
@@ -1053,6 +1058,15 @@ export function SessionTab({
         <div
           className="max-xl:space-y-8 xl:-mb-6 xl:grid xl:h-[calc(100dvh-13rem)] xl:min-h-[22rem] xl:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)] xl:gap-6">
           <section aria-labelledby="desk-heading" className="admin-desk keep-light flex min-h-0 flex-col overflow-hidden rounded-[1.25rem] bg-prussian text-mint">
+            {/* How far the show (a pageant: the sub-activity on screens) has got, along the desk's top edge. */}
+            {(!pageant || round) && paceProgress.possible > 0 && (
+              <progress
+                className="progress progress-on-navy shrink-0 rounded-none"
+                value={paceProgress.submitted}
+                max={paceProgress.possible}
+                aria-label={pageant && round ? `Scores in for ${round.name}` : "Scores in"}
+              />
+            )}
             {offline}
             {/* An event judged part by part: the part judges are on, and the others to go to. */}
             {partPicker}
@@ -1079,7 +1093,7 @@ export function SessionTab({
                         : "Between sub-activities"
                       : whole
                         ? `Judged ${noun} by ${noun}`
-                        : "On judges' screens"}
+                        : "On judges’ screens"}
                 </h2>
                 <p title={entry?.name} className="col-span-2 mt-0.5 line-clamp-2 text-[clamp(1.375rem,2vw,1.75rem)] leading-tight font-light tracking-[-0.01em] text-balance wrap-anywhere">
                   {finale
@@ -1131,8 +1145,8 @@ export function SessionTab({
               <>
                 <div role="region" aria-label="Paused" className="flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-oxford px-6 py-5">
                   <p className="max-w-2xl leading-relaxed text-powder">
-                    Every judge&apos;s device is signed out, and the desk waits for you. You can sign out now. When you&apos;re back, resume the pageant
-                    to pair pageant proper&apos;s judges again and start it.
+                    Every judge’s device is signed out, and the desk waits for you. You can sign out now. When you’re back, resume the pageant
+                    to pair pageant proper’s judges again and start it.
                   </p>
                 </div>
                 <div role="group" aria-label="Resume the pageant" className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-oxford px-6 py-3">
@@ -1156,11 +1170,11 @@ export function SessionTab({
                     )}
                     <BreakStep
                       n={activity.violations !== null ? 2 : 1}
-                      title="Pair pageant proper's judges"
+                      title="Pair pageant proper’s judges"
                       status={`${pairedProper} of ${properJudges.length} paired`}
                       done={unpairedProper.length === 0}
                     >
-                      <ul aria-label="Pageant proper's judges" className="mt-2 grid gap-2">
+                      <ul aria-label="Pageant proper’s judges" className="mt-2 grid gap-2">
                         {breakJudges.map((j) => (
                           <JudgeTile key={j.id} judge={j} devices={devicesOf(j.id)} scored={null} />
                         ))}
@@ -1168,12 +1182,12 @@ export function SessionTab({
                     </BreakStep>
                   </ol>
                 </div>
-                <div role="group" aria-label="Pageant proper's start" className="flex shrink-0 flex-wrap items-center gap-3 border-t border-oxford px-6 py-3">
+                <div role="group" aria-label="Pageant proper’s start" className="flex shrink-0 flex-wrap items-center gap-3 border-t border-oxford px-6 py-3">
                   {/* Only who's still missing: the pairing step shows when they're all in. */}
                   <p role="status" className="min-w-48 flex-1 leading-snug font-semibold">
                     {properGap}
                     {/* A judge of both segments can't be taken off the panel now: the way on is a device paired for them. */}
-                    {properGap && <span className="mt-0.5 block font-normal text-powder">Pair a device for them from the Judges tab if they can&apos;t.</span>}
+                    {properGap && <span className="mt-0.5 block font-normal text-powder">Pair a device for them from the Judges tab if they can’t.</span>}
                   </p>
                   <div className="ml-auto flex min-w-0 max-w-full items-center gap-3 max-sm:w-full max-sm:flex-col">
                     {reopenPreliminary("btn border border-oxford text-mint hover:bg-oxford max-sm:order-2 max-sm:w-full")}
@@ -1189,7 +1203,7 @@ export function SessionTab({
                   <FinalPlacements board={board} />
                 </div>
                 {onAir}
-                <div role="group" aria-label="The pageant's end" className="flex shrink-0 flex-wrap items-center gap-3 border-t border-oxford px-6 py-3">
+                <div role="group" aria-label="The pageant’s end" className="flex shrink-0 flex-wrap items-center gap-3 border-t border-oxford px-6 py-3">
                   <div className="ml-auto flex min-w-0 max-w-full items-center gap-3 max-sm:w-full max-sm:flex-col">
                     {finalCut && (
                       <PdfLink activityId={activity.id} query={`cut=${finalCut.id}`} className="btn border border-oxford text-mint hover:bg-oxford max-sm:order-2 max-sm:w-full">
@@ -1251,7 +1265,7 @@ export function SessionTab({
                     {moving ? (
                       <span className="inline-flex items-center gap-2">
                         <Spinner />
-                        Showing {moving} on judges&apos; screens…
+                        Showing {moving} on judges’ screens…
                       </span>
                     ) : (
                       entry &&
@@ -1460,13 +1474,13 @@ export function SessionTab({
                   {/* A pageant's candidates are listed below; an event's entries count here. */}
                   {!pageant && `${entries.length} ${entries.length === 1 ? "entry" : "entries"} in the running order. `}
                   {judges.length === 0 ? (
-                    <Link href={`/admin/${activity.id}?tab=judges`} scroll={false} className="font-semibold text-mint underline underline-offset-2">
+                    <Link href={`/admin/${activity.id}?tab=judges`} scroll={false} className="font-semibold text-mint underline">
                       Add judges
                     </Link>
                   ) : (pageant && unpaired.length === 0) ? null : (
                     <>
-                      Judges&apos; codes and QR codes are on the{" "}
-                      <Link href={`/admin/${activity.id}?tab=judges`} scroll={false} className="font-semibold text-mint underline underline-offset-2">
+                      Judges’ codes and QR codes are on the{" "}
+                      <Link href={`/admin/${activity.id}?tab=judges`} scroll={false} className="font-semibold text-mint underline">
                         Judges
                       </Link>{" "}
                       tab.
@@ -1485,8 +1499,8 @@ export function SessionTab({
                   onConfirm={() => changeState("live")}
                 >
                   {pageant
-                    ? "The preliminary's judges' screens open, and its judges, its sub-activities and the running order lock. Pageant proper's judges and sub-activities can still change until it starts. Choose the first sub-activity to judge when you're ready."
-                    : "Judges' screens open, and the judges and running order lock. You can still add and rename entries. Show the first entry when you're ready."}
+                    ? "The preliminary’s judges’ screens open, and its judges, its sub-activities and the running order lock. Pageant proper’s judges and sub-activities can still change until it starts. Choose the first sub-activity to judge when you’re ready."
+                    : "Judges’ screens open, and the judges and running order lock. You can still add and rename entries. Show the first entry when you’re ready."}
                 </ConfirmDialog>
               </div>
             </section>
@@ -1574,11 +1588,11 @@ export function SessionTab({
                       {signatures === null
                         ? "Signatures need a database update. Run supabase/migrations/021_deliberation.sql in the Supabase SQL editor."
                         : openTies > 0
-                          ? `${openTies === 1 ? "A tie" : `${openTies} ties`} ${awardTies.length ? "" : "in the ranking "}${openTies === 1 ? "isn't" : "aren't"} broken yet. A judge corrects a score to break ${openTies === 1 ? "it" : "each"}; the judges sign after.`
+                          ? `${openTies === 1 ? "A tie" : `${openTies} ties`} ${awardTies.length ? "" : "in the ranking "}${openTies === 1 ? "isn’t" : "aren’t"} broken yet. A judge corrects a score to break ${openTies === 1 ? "it" : "each"}; the judges sign after.`
                           : allSigned
                             ? "Sign the results to end the session."
                             : openCorrection
-                              ? "A score correction is open. The judges sign once it's settled."
+                              ? "A score correction is open. The judges sign once it’s settled."
                               : "Each judge reviews their scores on their own screen, then signs. You sign the results once they all have."}
                     </p>
                   </div>
@@ -1650,7 +1664,7 @@ export function SessionTab({
           {!archived &&
             liveResultsCard(
               state === "draft"
-                ? "Share it now: the audience sees that judging hasn't started, then each score as it comes in."
+                ? "Share it now: the audience sees that judging hasn’t started, then each score as it comes in."
                 : "The final standings, until you archive the activity.",
             )}
 

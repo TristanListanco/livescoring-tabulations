@@ -14,7 +14,7 @@ test("a wrong super admin password is rejected", async ({ page }) => {
   await page.getByLabel("Super admin password").fill("definitely-not-the-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   // Next.js adds its own empty role="alert" route announcer, so match by text.
-  await expect(page.getByRole("alert").filter({ hasText: "That password isn't right." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "That password isn’t right." })).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/login\?as=super$/);
 });
 
@@ -23,7 +23,7 @@ test("an unknown organizer email is rejected", async ({ page }) => {
   await page.getByLabel("Email").fill("nobody@example.com");
   await page.getByLabel("Password", { exact: true }).fill("not-a-real-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "don't match an organizer account" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "don’t match an organizer account" })).toBeVisible();
 });
 
 test("the scoring screen needs a judge code", async ({ page }) => {
@@ -36,10 +36,10 @@ test("an unknown judge code is rejected", async ({ page }) => {
   // 0 is never used in codes, so this can't match a real judge.
   await page.getByLabel("Judge code").fill("000000");
   await page.getByRole("button", { name: "Start judging" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "doesn't match any judge" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "doesn’t match any judge" })).toBeVisible();
 });
 
-test("a form that won't send says why in the app's own tip, not the browser's bubble", async ({ page }) => {
+test("a form that won’t send says why in the app’s own tip, not the browser’s bubble", async ({ page }) => {
   const tip = page.locator("#field-tip");
   await page.goto("/admin/login");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -64,7 +64,7 @@ test("a form that won't send says why in the app's own tip, not the browser's bu
 test("unknown results and LED links show the not-found page", async ({ page }) => {
   for (const path of ["/live/doesnotexist", "/led/doesnotexist"]) {
     await page.goto(path);
-    await expect(page.getByRole("heading", { name: "This page doesn't exist" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "This page doesn’t exist" })).toBeVisible();
   }
 });
 
@@ -97,6 +97,6 @@ test("pages run only their own scripts, and talk only to this site and the datab
   // The page works under it: the form takes a code.
   await page.getByLabel("Judge code").fill("000000");
   await page.getByRole("button", { name: "Start judging" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "doesn't match any judge" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "doesn’t match any judge" })).toBeVisible();
   expect(blocked).toEqual([]);
 });

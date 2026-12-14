@@ -56,7 +56,7 @@ describe("refreshes", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it("cut an audience phone's page renders during judging", () => {
+  it("cut an audience phone’s page renders during judging", () => {
     // One candidate: ten judges' scores over 12 seconds, each one a change the phone's checks find.
     const scores = Array.from({ length: 10 }, (_, i) => i * 1_200);
     expect(simulate(scores, { minGapMs: 0 })).toHaveLength(10);
@@ -67,7 +67,7 @@ describe("refreshes", () => {
 describe("checkInterval", () => {
   const base = { pollMs: 4_000, liveCheckMs: 20_000, subscribed: false, failures: 0, unchanged: 0 };
 
-  it("checks every pollMs while realtime isn't connected", () => {
+  it("checks every pollMs while realtime isn’t connected", () => {
     expect(checkInterval(base)).toBe(4_000);
     expect(checkInterval({ ...base, unchanged: 10 })).toBe(4_000);
   });

@@ -133,7 +133,7 @@ export function AssistanceAlerts() {
     chime(audio.current);
     if ("Notification" in window && Notification.permission === "granted") {
       for (const r of fresh) {
-        const notice = new Notification(`${r.judgeName} needs help`, { body: `${r.activityName}: they've asked you to come over.`, tag: r.id });
+        const notice = new Notification(`${r.judgeName} needs help`, { body: `${r.activityName}: they’ve asked you to come over.`, tag: r.id });
         notice.onclick = () => window.focus();
       }
     }
@@ -149,7 +149,7 @@ export function AssistanceAlerts() {
     chime(audio.current, KNOCK);
     if ("Notification" in window && Notification.permission === "granted") {
       for (const d of fresh) {
-        const notice = new Notification(`${d.judgeName}'s device is waiting`, { body: `${d.activityName}: approve it when they read out its pairing code.`, tag: d.id });
+        const notice = new Notification(`${d.judgeName}’s device is waiting`, { body: `${d.activityName}: approve it when they read out its pairing code.`, tag: d.id });
         notice.onclick = () => window.focus();
       }
     }
@@ -269,7 +269,7 @@ export function AssistanceAlerts() {
     }
     // Approving one signs out the judge's others, so their other requests go too.
     setDevices((list) => list.filter((d) => d.id !== device.id && !(approve && d.judgeId === device.judgeId)));
-    toast(approve ? `${device.judgeName}'s device approved` : `${device.judgeName}'s request turned away`);
+    toast(approve ? `${device.judgeName}’s device approved` : `${device.judgeName}’s request turned away`);
     void check(false);
   };
 
@@ -312,7 +312,7 @@ export function AssistanceAlerts() {
             <h2 id="assist-title" className="text-[1.75rem] leading-tight font-light tracking-[-0.01em] text-balance wrap-anywhere">
               {count === 1 ? `${requests[0].judgeName} needs help` : `${count} judges need help`}
             </h2>
-            <p className="mt-1 text-[15px] text-powder">{count === 1 ? "They've asked you to come over." : "They've asked you to come over, oldest first."}</p>
+            <p className="mt-1 text-[15px] text-powder">{count === 1 ? "They’ve asked you to come over." : "They’ve asked you to come over, oldest first."}</p>
           </div>
         </div>
         <ul aria-label="Judges asking for help" className="mt-5 max-h-[55vh] space-y-2 overflow-y-auto px-4 pb-5 sm:px-5">
@@ -351,7 +351,7 @@ export function AssistanceAlerts() {
           </span>
           <div className="min-w-0">
             <h2 id="devices-title" className="title-sm wrap-anywhere">
-              {shownDevices.length === 1 ? `${shownDevices[0]?.judgeName}'s device is waiting` : `${shownDevices.length} devices are waiting`}
+              {shownDevices.length === 1 ? `${shownDevices[0]?.judgeName}’s device is waiting` : `${shownDevices.length} devices are waiting`}
             </h2>
             <p className="mt-1 text-[15px] text-prussian/75">Approve a device when its judge reads out the same pairing code.</p>
           </div>
@@ -380,10 +380,10 @@ export function AssistanceAlerts() {
                 </span>
               </div>
               <div className="mt-3 flex gap-2 sm:pl-14">
-                <button type="button" onClick={() => decide(d, true)} className="btn btn-primary btn-sm" aria-label={`Approve ${d.judgeName}'s device ${d.pairingCode}`}>
+                <button type="button" onClick={() => decide(d, true)} className="btn btn-primary btn-sm" aria-label={`Approve ${d.judgeName}’s device ${d.pairingCode}`}>
                   Approve
                 </button>
-                <button type="button" onClick={() => decide(d, false)} className="btn btn-quiet btn-sm" aria-label={`Deny ${d.judgeName}'s device ${d.pairingCode}`}>
+                <button type="button" onClick={() => decide(d, false)} className="btn btn-quiet btn-sm" aria-label={`Deny ${d.judgeName}’s device ${d.pairingCode}`}>
                   Deny
                 </button>
               </div>
@@ -404,7 +404,7 @@ export function AssistanceAlerts() {
       {offer && (
         <div
           role="region"
-          aria-label="Alerts for judges' calls"
+          aria-label="Alerts for judges’ calls"
           className="fixed right-4 bottom-4 z-40 flex max-w-sm flex-col gap-3 rounded-2xl bg-prussian p-4 text-mint shadow-2xl keep-light"
         >
           <p className="flex items-start gap-2.5 text-[15px]">

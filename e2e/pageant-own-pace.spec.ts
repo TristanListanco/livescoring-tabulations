@@ -42,7 +42,7 @@ async function openPage(browser: Browser, width = 1280) {
   return (await browser.newContext({ viewport: { width, height: 800 } })).newPage();
 }
 
-test.describe.serial("a pageant sub-activity judged at the judges' own pace", () => {
+test.describe.serial("a pageant sub-activity judged at the judges’ own pace", () => {
   test.beforeAll(async ({ browser }) => {
     await restOk("activities", {
       id: pageant.id,
@@ -95,8 +95,8 @@ test.describe.serial("a pageant sub-activity judged at the judges' own pace", ()
     await fetch(`${api.url}/rest/v1/activities?id=eq.${pageant.id}`, { method: "DELETE", headers: api.headers });
   });
 
-  test("Talent goes on judges' screens with no candidate shown", async ({ page }) => {
-    test.skip(missing041, "This database doesn't have migration 041 yet.");
+  test("Talent goes on judges’ screens with no candidate shown", async ({ page }) => {
+    test.skip(missing041, "This database doesn’t have migration 041 yet.");
     await signInAsSuperAdmin(page);
     // Set up so in the program: after a deliberation, at the judges' own pace.
     await page.goto(`${adminPath}?tab=segments`);
@@ -109,7 +109,7 @@ test.describe.serial("a pageant sub-activity judged at the judges' own pace", ()
       await openJudgeLink(j, c);
       const pairing = await pairingCode(j);
       await page.goto(`${adminPath}?tab=judges`);
-      await page.getByRole("button", { name: `Approve ${name}'s device ${pairing}` }).click();
+      await page.getByRole("button", { name: `Approve ${name}’s device ${pairing}` }).click();
       await expect(j.getByRole("heading", { level: 1 })).toHaveText("Waiting for the organizer to start", REALTIME);
     }
     await page.goto(`${adminPath}?tab=session`);
@@ -126,8 +126,8 @@ test.describe.serial("a pageant sub-activity judged at the judges' own pace", ()
     for (const j of [ana, ben, cara]) await expect(j.getByRole("heading", { level: 1 })).toHaveText("Ayla", REALTIME);
   });
 
-  test("the judges score in any order, then the desk starts Talent's deliberation", async ({ page }) => {
-    test.skip(missing041, "This database doesn't have migration 041 yet.");
+  test("the judges score in any order, then the desk starts Talent’s deliberation", async ({ page }) => {
+    test.skip(missing041, "This database doesn’t have migration 041 yet.");
     test.slow();
     // Ana scores Ayla, then skips ahead to Cora from her scores, and comes back for Bea.
     await submitScore(ana, "Ayla", "8");
@@ -137,7 +137,7 @@ test.describe.serial("a pageant sub-activity judged at the judges' own pace", ()
     await ana.getByRole("dialog").getByRole("button", { name: /Cora/ }).click();
     await submitScore(ana, "Cora", "9");
     await submitScore(ana, "Bea", "7");
-    await expect(ana.getByRole("heading", { level: 1 })).toHaveText("You've scored every candidate");
+    await expect(ana.getByRole("heading", { level: 1 })).toHaveText("You’ve scored every candidate");
     await expect(ana.getByText("The organizer starts the deliberation once every judge has.", { exact: false })).toBeVisible();
     await expectAccessible(ana);
 

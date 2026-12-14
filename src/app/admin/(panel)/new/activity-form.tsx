@@ -266,7 +266,7 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
     <div className="mt-6 xl:grid xl:grid-cols-[minmax(0,1fr)_12rem] xl:items-start xl:gap-10">
     <SectionIndex sections={sections} />
     <form ref={formRef} onSubmit={submit} className="min-w-0">
-      <Section id="details" title="Details" description="What it's called and where it happens.">
+      <Section id="details" title="Details" description="What it’s called and where it happens.">
         <label htmlFor="name" className="label">
           Name
         </label>
@@ -299,7 +299,7 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
         </p>
       </Section>
 
-      <Section id="scoring" title="Scoring" description="How judges score each entry. It can't change once the activity is created.">
+      <Section id="scoring" title="Scoring" description="How judges score each entry. It can’t change once the activity is created.">
         {/* Judged in parts, e.g. Presentation 80% and Other matter 20%: each part scored on its own, the event's score
             their weighted total out of 100 (see event-parts.ts). */}
         <label className="mb-6 flex max-w-xl items-start gap-3">
@@ -329,7 +329,7 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
               round={partsRound}
               name={name.trim() || "the event"}
               room={100 - roundShare(partsRound)}
-              scope="of the event's score"
+              scope="of the event’s score"
               onChange={setParts}
               onResults={() => {}}
               event
@@ -416,12 +416,12 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
         />
       </Section>
 
-      <Section id="entries" title="Entries" description="What's judged, in running order. You can rearrange or shuffle the order on the Entries tab later.">
+      <Section id="entries" title="Entries" description="What’s judged, in running order. You can rearrange or shuffle the order on the Entries tab later.">
         <input type="hidden" name="entries" value={entryLines(entries)} />
         {/* One general line of details for each entry, kept for the results: only the organizer sees it. */}
         {withDetails && <input type="hidden" name="entry_field" value="Details" />}
         <EntryRows rows={entries} setRows={setEntries} problemField={ENTRIES_ID} />
-        <p className="hint mt-3 max-w-2xl">Details show under the entry&apos;s name on the LED wall, and on the Entries tab and in the results. Judges don&apos;t see them.</p>
+        <p className="hint mt-3 max-w-2xl">Details show under the entry’s name on the LED wall, and on the Entries tab and in the results. Judges don’t see them.</p>
       </Section>
 
       {/* Who signs the results on paper (the Board of Tabulators and the like), added now so they're on the first PDF. */}
@@ -457,7 +457,7 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
 function JudgingChoice({ value, onChange }: { value: boolean | null; onChange: (live: boolean) => void }) {
   const problem = useFieldProblem("judging-live");
   const options = [
-    { live: true, title: "Live results", text: "Each score shows on the live results as it's submitted, and it's final. Only you move between entries." },
+    { live: true, title: "Live results", text: "Each score shows on the live results as it’s submitted, and it’s final. Only you move between entries." },
     { live: false, title: "After a deliberation", text: "Judges can correct their scores, then review and sign. The results go out once you sign them too." },
   ];
   return (

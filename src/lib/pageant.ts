@@ -420,9 +420,9 @@ export function preliminaryEndGap(board: Board): string | null {
 export function segmentClosed(activity: Pick<Activity, "sessionState" | "preliminaryEndedAt" | "properStartedAt">, round: Pick<Round, "segment">): string | null {
   const phase = segmentPhase(activity, round.segment);
   if (phase === "live") return null;
-  if (round.segment === "preliminary") return phase === "ended" ? "The preliminary has ended." : "The preliminary hasn't started.";
+  if (round.segment === "preliminary") return phase === "ended" ? "The preliminary has ended." : "The preliminary hasn’t started.";
   if (phase === "ended") return "Pageant proper has ended.";
-  return segmentPhase(activity, "preliminary") === "live" ? "Pageant proper starts once the preliminary has ended." : "Pageant proper hasn't started.";
+  return segmentPhase(activity, "preliminary") === "live" ? "Pageant proper starts once the preliminary has ended." : "Pageant proper hasn’t started.";
 }
 
 /**

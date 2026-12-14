@@ -158,7 +158,7 @@ function pageantSheet(board: Board, search: URLSearchParams, corrections: Correc
     };
   }
 
-  if (wantsJudgeSheets(search)) return new Response("Judges' score sheets come with each sub-activity's results.", { status: 400 });
+  if (wantsJudgeSheets(search)) return new Response("Judges’ score sheets come with each sub-activity’s results.", { status: 400 });
 
   const cutId = search.get("cut") ?? (search.get("segment") ? null : finalCutRound(board.rounds)?.id);
   if (cutId) {
@@ -214,7 +214,7 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
   // The judges' notes aren't results: they download whenever there are any, whatever the scores.
   if (search.get("sheet") === "notes") {
     const notes = await getActivityNotes(activity.id);
-    if (!notes) return new Response("Judges' notes need a database update. Run supabase/migrations/018_judge_notes.sql.", { status: 409 });
+    if (!notes) return new Response("Judges’ notes need a database update. Run supabase/migrations/018_judge_notes.sql.", { status: 409 });
     return {
       files: { pdf: `${base(activity.name)}-judges-notes.pdf` },
       pdf: async (timeZone) => renderNotesPdf(board, notes, { timeZone, organizer: await reportOrganizer(activity.ownerId) }),
@@ -222,7 +222,7 @@ async function sheetFor(board: Board, search: URLSearchParams, corrections: Corr
   }
   // A correction still being voted on may change a score: nothing is printed until it's settled.
   if (corrections?.some((c) => c.status === "open")) {
-    return notYet("A score correction is waiting for the judges' votes. The results can be downloaded once it's settled, since it may change a score.");
+    return notYet("A score correction is waiting for the judges’ votes. The results can be downloaded once it’s settled, since it may change a score.");
   }
   if (activity.kind === "pageant") return pageantSheet(board, search, corrections);
 

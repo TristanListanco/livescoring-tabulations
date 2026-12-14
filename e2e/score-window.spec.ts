@@ -77,7 +77,7 @@ test.describe.serial("score window", () => {
 
 // In a pageant, a score belongs to the sub-activity it was given in. One confirmed just before the organizer switches
 // to the next sub-activity goes in the one the judge scored, never the one judges were moved to.
-test.describe.serial("a pageant's score window", () => {
+test.describe.serial("a pageant’s score window", () => {
   const pageant = { id: randomUUID(), publicId: randomBytes(5).toString("hex") };
   const round = { talent: randomUUID(), swimwear: randomUUID() };
   const ana = randomUUID();

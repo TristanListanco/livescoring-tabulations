@@ -112,7 +112,7 @@ describe("rankEntries", () => {
     { entryId: "e1", judgeId: "j3", value: 9 },
   ];
 
-  it("rounds averages to the results' decimal places", () => {
+  it("rounds averages to the results’ decimal places", () => {
     const shown = (resultDecimals: 0 | 1 | 2 | 3 | 4) => {
       const r = activityFixture({ resultDecimals });
       return averageText(rankEntries(entries.slice(0, 1), three, thirds, r)[0].average, r);
@@ -120,7 +120,7 @@ describe("rankEntries", () => {
     expect([0, 1, 2, 3, 4].map((d) => shown(d as 0 | 1 | 2 | 3 | 4))).toEqual(["9", "8.7", "8.67", "8.667", "8.6667"]);
   });
 
-  it("takes an event's deductions off the judges' scores added up, or off each judge's score", () => {
+  it("takes an event’s deductions off the judges’ scores added up, or off each judge’s score", () => {
     const r = activityFixture({ min: 0, max: 100 });
     const scores = [
       { entryId: "e1", judgeId: "j1", value: 90 },
@@ -244,7 +244,7 @@ describe("judgeSheet", () => {
     { id: "e3", name: "Three", photoUrl: null, position: 2 },
   ];
 
-  it("lists one judge's scores in running order, whoever scored higher", () => {
+  it("lists one judge’s scores in running order, whoever scored higher", () => {
     const scores = [
       { entryId: "e2", judgeId: "j1", value: 9.5 },
       { entryId: "e1", judgeId: "j1", value: 7 },
@@ -259,7 +259,7 @@ describe("judgeSheet", () => {
     expect(rows.every((r) => r.points.length === 0)).toBe(true);
   });
 
-  it("gives each criterion's points with criteria scoring", () => {
+  it("gives each criterion’s points with criteria scoring", () => {
     const activity = activityFixture({
       scoringMode: "criteria",
       criteria: [
@@ -279,7 +279,7 @@ describe("judgeSheet", () => {
     ]);
   });
 
-  it("keeps a pageant candidate's number through the cuts", () => {
+  it("keeps a pageant candidate’s number through the cuts", () => {
     const pool = [{ id: "e3", name: "Three", photoUrl: null, position: 2, number: 3 }];
     const rows = judgeSheet({ activity: activityFixture(), judges, entries: pool, scores: [], rounds: [] }, "j1");
     expect(rows[0].number).toBe(3);
@@ -297,7 +297,7 @@ describe("three decimal places", () => {
     expect(overMax("10.001", threeDp)).toBe(true);
   });
 
-  it("averages exactly, rounding half up to the results' places", () => {
+  it("averages exactly, rounding half up to the results’ places", () => {
     const activity = activityFixture({ decimals: 3, resultDecimals: 2 });
     const judges = ["a", "b", "c"].map((id, i) => ({ id, name: id, photoUrl: null, position: i, firstName: null, lastName: null, isChair: false, panel: "all" as const }));
     const entries = [{ id: "e1", name: "Agila", photoUrl: null, position: 0 }];

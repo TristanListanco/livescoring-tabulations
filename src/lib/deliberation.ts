@@ -18,7 +18,7 @@ export function deliberationGap(parted: Board): string | null {
   const board = combinedBoard(parted);
   const { activity } = board;
   if (activity.kind !== "event" || activity.liveScoring) return "Only an event without live scoring has a deliberation.";
-  if (activity.sessionState !== "live") return "The session isn't running.";
+  if (activity.sessionState !== "live") return "The session isn’t running.";
   if (!scoreProgress(board).complete) return "Every judge scores every entry before the deliberation.";
   return null;
 }

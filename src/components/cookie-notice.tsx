@@ -50,7 +50,7 @@ export function CookieNotice({ dark = false, linked = true, className = "" }: { 
       <p className="min-w-0 flex-1 basis-60 text-pretty">
         Tabulous uses only essential cookies, to keep you signed in and remember your settings.{" "}
         {linked ? (
-          <Link href="/cookies" className={`font-semibold underline underline-offset-2 ${dark ? "text-mint" : "text-regal"}`}>
+          <Link href="/cookies" className={`font-semibold underline ${dark ? "text-mint" : "text-regal"}`}>
             Cookie policy
           </Link>
         ) : (

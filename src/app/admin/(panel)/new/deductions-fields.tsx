@@ -32,7 +32,7 @@ export function DeductionsFields({ value, onChange }: { value: DeductionDraft[] 
         <input type="checkbox" checked={value !== null} onChange={(e) => onChange(e.target.checked ? [blank()] : null)} className="mt-0.5 size-5 shrink-0 accent-regal" />
         <span>
           <span className="font-semibold">Deductions</span>
-          <span className="hint block">Points you take off an entry&apos;s score at the desk, for going over time, say. You type the points each time.</span>
+          <span className="hint block">Points you take off an entry’s score at the desk, for going over time, say. You type the points each time.</span>
         </span>
       </label>
       {value && (
@@ -64,7 +64,7 @@ export function DeductionsFields({ value, onChange }: { value: DeductionDraft[] 
                       </label>
                       <label className="flex items-center gap-2.5">
                         <input type="radio" name={`${id}kind`} checked={d.perJudge} onChange={() => patch(d.key, { perJudge: true })} className="size-5" />
-                        Off each judge&apos;s score
+                        Off each judge’s score
                       </label>
                     </div>
                   </fieldset>
@@ -83,7 +83,7 @@ export function DeductionsFields({ value, onChange }: { value: DeductionDraft[] 
             })}
           </ol>
           <p className="hint mt-3 max-w-[65ch]">
-            With three judges, 3 points off the total raw score take 1 off the result; 3 points off each judge&apos;s score take all 3 off
+            With three judges, 3 points off the total raw score take 1 off the result; 3 points off each judge’s score take all 3 off
             it.
           </p>
           <button

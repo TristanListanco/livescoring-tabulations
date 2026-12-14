@@ -11,7 +11,7 @@ async function signOut(page: Page) {
 }
 
 test("the super admin adds a passkey on Profile and signs in with it; once removed, it no longer signs in", async ({ page, browserName }) => {
-  test.skip(browserName !== "chromium", "The virtual authenticator is Chromium's.");
+  test.skip(browserName !== "chromium", "The virtual authenticator is Chromium’s.");
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("WebAuthn.enable");
   const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
@@ -36,7 +36,7 @@ test("the super admin adds a passkey on Profile and signs in with it; once remov
     const dialog = page.getByRole("dialog", { name: "Add a passkey" });
     await dialog.getByLabel("Your password").fill("not it");
     await dialog.getByRole("button", { name: "Continue" }).click();
-    await expect(dialog.getByRole("alert")).toHaveText("That password isn't right.");
+    await expect(dialog.getByRole("alert")).toHaveText("That password isn’t right.");
     expect(await made()).toHaveLength(0);
     await dialog.getByLabel("Your password").fill(ADMIN_PASSWORD);
     await dialog.getByRole("button", { name: "Continue" }).click();
@@ -61,7 +61,7 @@ test("the super admin adds a passkey on Profile and signs in with it; once remov
     await page.goto("/admin/login?as=super");
     await page.getByRole("button", { name: "Sign in with a passkey" }).click();
     // (Next.js has its own, empty, alert for route announcements: this one by its text.)
-    await expect(page.getByRole("alert").filter({ hasText: "That passkey" })).toHaveText("That passkey isn't on any account here. Sign in with your password.");
+    await expect(page.getByRole("alert").filter({ hasText: "That passkey" })).toHaveText("That passkey isn’t on any account here. Sign in with your password.");
     await expect(page).toHaveURL(/\/admin\/login/);
   } finally {
     // Whatever was left of this test's passkeys on the database.

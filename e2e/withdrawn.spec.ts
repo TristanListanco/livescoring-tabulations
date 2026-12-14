@@ -53,8 +53,8 @@ test.describe.serial("a withdrawn entry", () => {
     await fetch(`${api.url}/rest/v1/activities?id=eq.${activity.id}`, { method: "DELETE", headers: api.headers });
   });
 
-  test("withdrawn, it's no longer waited for, ranked or scored, and the audience isn't told why", async ({ page }) => {
-    test.skip(missing043, "This database doesn't have migration 043 yet.");
+  test("withdrawn, it’s no longer waited for, ranked or scored, and the audience isn’t told why", async ({ page }) => {
+    test.skip(missing043, "This database doesn’t have migration 043 yet.");
     await signInAsSuperAdmin(page);
     // Bagwis is still waited for: no results yet.
     expect((await page.request.get(`${adminPath}/export`)).status()).toBe(409);
@@ -91,8 +91,8 @@ test.describe.serial("a withdrawn entry", () => {
     await audience.context().close();
   });
 
-  test("reinstated, it's waited for again", async ({ page }) => {
-    test.skip(missing043, "This database doesn't have migration 043 yet.");
+  test("reinstated, it’s waited for again", async ({ page }) => {
+    test.skip(missing043, "This database doesn’t have migration 043 yet.");
     await signInAsSuperAdmin(page);
     await page.goto(`${adminPath}?tab=entries`);
     await page.getByRole("button", { name: "Reinstate Crew Bagwis" }).click();

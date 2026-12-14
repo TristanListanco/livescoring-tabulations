@@ -120,7 +120,7 @@ export function JudgeEditor({
       if (photo) data.set("photo", photo, "photo.jpg");
       const result = await setJudgePhoto(judge.id, data);
       if (!result.ok) setPhotoError(result.error);
-      else toast(photo ? `${judge.name}'s photo updated` : `${judge.name}'s photo removed`);
+      else toast(photo ? `${judge.name}’s photo updated` : `${judge.name}’s photo removed`);
     });
   };
 
@@ -180,7 +180,7 @@ export function RemoveJudge({ judge, scored }: { judge: Judge; scored: number })
     >
       {scored > 0
         ? `Their ${scored} submitted ${scored === 1 ? "score" : "scores"} will be deleted, so averages will change. `
-        : "They haven't submitted any scores. "}
+        : "They haven’t submitted any scores. "}
       Their access code will stop working.
     </ConfirmDialog>
   );

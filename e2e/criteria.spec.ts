@@ -94,7 +94,7 @@ test.describe.serial("criteria scoring", () => {
 
     await signInAsSuperAdmin(page);
     await page.goto(`${adminPath}?tab=judges`);
-    await page.getByRole("button", { name: `Approve Ana Cruz's device ${pairing}` }).click();
+    await page.getByRole("button", { name: `Approve Ana Cruz’s device ${pairing}` }).click();
     await expect(page.getByText(/^Approved: /)).toBeVisible();
     // Until the session starts, how totals show can still change in Settings: changed and changed back, saved each time.
     await page.goto(`${adminPath}?tab=settings`);
@@ -158,7 +158,7 @@ test.describe.serial("criteria scoring", () => {
     const dialog = judge.getByRole("dialog");
     await expect(dialog.getByRole("list", { name: "Points for each criterion" }).getByRole("listitem")).toHaveText([/^Innovativeness\s*25\.0\s*\/ 30$/, /^Design\s*62\.5\s*\/ 70$/]);
     // The event scores live, so the score goes in at once: no seconds to undo it.
-    await expect(dialog).toContainText("Once you submit it, it's final, and it shows on the live results at once.");
+    await expect(dialog).toContainText("Once you submit it, it’s final, and it shows on the live results at once.");
     await dialog.getByRole("button", { name: "Submit", exact: true }).click();
     await expect(judge.getByRole("button", { name: "Undo" })).toHaveCount(0);
     await expect(judge.getByRole("status").filter({ hasText: "Saved" })).toHaveText("Saved 87.5 / 100 for Agila", SAVED);
@@ -196,11 +196,11 @@ test.describe.serial("criteria scoring", () => {
     await expect(page.getByRole("radio")).toHaveCount(0);
   });
 
-  test("the judges' score sheets download next to the results", async ({ page }) => {
+  test("the judges’ score sheets download next to the results", async ({ page }) => {
     // Every score is in (Ana's for Agila), so both PDFs are ready on the desk: Ana's sheet lists her points per criterion.
     await signInAsSuperAdmin(page);
     await page.goto(`${adminPath}?tab=session`);
-    const download = await exportFile(page, "Judges' score sheets (PDF)");
+    const download = await exportFile(page, "Judges’ score sheets (PDF)");
     expect(download.suggestedFilename()).toMatch(/^e2e-criteria-[a-z0-9]+-judges-score-sheets\.pdf$/);
     expect(readFileSync(await download.path()).subarray(0, 5).toString()).toBe("%PDF-");
   });

@@ -20,7 +20,7 @@ describe("readAll", () => {
     expect(requests).toEqual([[0, PAGE_ROWS - 1]]);
   });
 
-  it("reads past Supabase's 1,000 rows a page at a time", async () => {
+  it("reads past Supabase’s 1,000 rows a page at a time", async () => {
     const { rows, requests, page } = table(2500, 1000);
     expect((await readAll(page)).data).toEqual(rows);
     expect(requests).toHaveLength(3);
@@ -31,7 +31,7 @@ describe("readAll", () => {
     expect((await readAll(page)).data).toEqual(rows);
   });
 
-  it("stops at what's left when rows go while reading", async () => {
+  it("stops at what’s left when rows go while reading", async () => {
     let call = 0;
     const page = async (from: number) => ({ data: call++ === 0 ? [1, 2] : [], error: null, count: from === 0 ? 5 : 2 });
     expect((await readAll(page)).data).toEqual([1, 2]);

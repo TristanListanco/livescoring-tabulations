@@ -22,7 +22,7 @@ test.describe.serial("event deductions", () => {
   test.afterAll(() => deleteActivityNamed(NAME));
 
   test("named on the create form, given at the desk and counted in every ranking", async ({ page }) => {
-    test.skip(missing053, "This database doesn't have migration 053 yet.");
+    test.skip(missing053, "This database doesn’t have migration 053 yet.");
     await signInAsSuperAdmin(page);
     await page.goto("/admin/new");
     await page.getByLabel("Name", { exact: true }).fill(NAME);
@@ -37,7 +37,7 @@ test.describe.serial("event deductions", () => {
     await page.getByLabel("Deduction 1", { exact: true }).fill("Late");
     await page.getByRole("button", { name: "Add a deduction" }).click();
     await page.getByLabel("Deduction 2", { exact: true }).fill("Overtime");
-    await page.getByRole("group", { name: "How Overtime counts" }).getByRole("radio", { name: "Off each judge's score" }).check();
+    await page.getByRole("group", { name: "How Overtime counts" }).getByRole("radio", { name: "Off each judge’s score" }).check();
     await page.getByLabel("Signatory 1 full name").fill("Maria Reyes");
     await page.getByRole("checkbox", { name: /I have their consent/ }).check();
     await page.getByRole("button", { name: "Create activity" }).click();
@@ -69,16 +69,16 @@ test.describe.serial("event deductions", () => {
       await dialog.getByRole("button", { name: "Deduct", exact: true }).click();
     };
     await give("No. 1 Agila", "Late, off the total raw score", "1");
-    await expect(dialog.getByText("1 point off Agila's score: Late.")).toBeVisible(REALTIME);
-    await give("No. 2 Bagwis", "Overtime, off each judge's score", "0.25");
-    await expect(dialog.getByText("0.25 points off Bagwis's score: Overtime.")).toBeVisible(REALTIME);
+    await expect(dialog.getByText("1 point off Agila’s score: Late.")).toBeVisible(REALTIME);
+    await give("No. 2 Bagwis", "Overtime, off each judge’s score", "0.25");
+    await expect(dialog.getByText("0.25 points off Bagwis’s score: Overtime.")).toBeVisible(REALTIME);
     // One given by mistake, and taken back.
     await give("No. 2 Bagwis", "Late, off the total raw score", "5");
-    await expect(dialog.getByText("5 points off Bagwis's score: Late.")).toBeVisible(REALTIME);
-    await dialog.getByRole("button", { name: "Take back Bagwis's deduction for Late" }).click();
-    await expect(dialog.getByText("Took back Bagwis's deduction for Late.")).toBeVisible(REALTIME);
+    await expect(dialog.getByText("5 points off Bagwis’s score: Late.")).toBeVisible(REALTIME);
+    await dialog.getByRole("button", { name: "Take back Bagwis’s deduction for Late" }).click();
+    await expect(dialog.getByText("Took back Bagwis’s deduction for Late.")).toBeVisible(REALTIME);
     const given = dialog.getByRole("listitem");
-    await expect(given).toHaveText([/Agila\s*Late, off the total raw score\s*−1/, /Bagwis\s*Overtime, off each judge's score\s*−0\.25/]);
+    await expect(given).toHaveText([/Agila\s*Late, off the total raw score\s*−1/, /Bagwis\s*Overtime, off each judge’s score\s*−0\.25/]);
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(card).toContainText("2 given");
 
@@ -99,7 +99,7 @@ test.describe.serial("event deductions", () => {
     await expect(page.getByRole("region", { name: "Judging has ended" })).toBeVisible(REALTIME);
     await expect(page.getByRole("list", { name: "Results", exact: true }).getByRole("listitem")).toHaveText([/Agila\s*8\.00$/, /Bagwis\s*7\.75$/]);
     await page.getByRole("region", { name: "Deductions" }).getByRole("button", { name: "See them" }).click();
-    await expect(dialog).toContainText("Judging has ended, so they're final.");
+    await expect(dialog).toContainText("Judging has ended, so they’re final.");
     await expect(dialog.getByRole("button", { name: "Deduct", exact: true })).toHaveCount(0);
   });
 });

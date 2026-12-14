@@ -52,16 +52,16 @@ async function judgeCandidate(page: Page, button: string, candidate: string, sco
 /** Each judge signs their scores in the deliberation on screen, "(Sgd.)" (these screens have no touchscreen). */
 async function everyoneSigns() {
   for (const j of board()) {
-    await j.getByRole("checkbox", { name: /I've reviewed my scores and sign off on them/ }).check();
+    await j.getByRole("checkbox", { name: /I’ve reviewed my scores and sign off on them/ }).check();
     await j.getByRole("button", { name: "Sign", exact: true }).click();
-    await expect(j.getByRole("status").filter({ hasText: "You've signed." })).toBeVisible(REALTIME);
+    await expect(j.getByRole("status").filter({ hasText: "You’ve signed." })).toBeVisible(REALTIME);
   }
 }
 
 /** The organizer signs off the sub-activity on the desk once every judge has signed, with their password. */
 async function signOff(page: Page, name: string) {
   await expect(page.getByRole("status").filter({ hasText: "Sign it off to send its scores out." })).toBeVisible(REALTIME);
-  await page.getByRole("checkbox", { name: new RegExp(`I've checked the scores in ${name} and sign them off`) }).check();
+  await page.getByRole("checkbox", { name: new RegExp(`I’ve checked the scores in ${name} and sign them off`) }).check();
   await page.getByRole("button", { name: `Sign off ${name}` }).click();
   const dialog = page.getByRole("dialog", { name: `Sign off ${name}?` });
   await dialog.getByLabel("Your password").fill(ADMIN_PASSWORD);
@@ -135,7 +135,7 @@ test.describe.serial("a pageant sub-activity with a deliberation", () => {
       await openJudgeLink(j, c);
       const pairing = await pairingCode(j);
       await page.goto(`${adminPath}?tab=judges`);
-      await page.getByRole("button", { name: `Approve ${name}'s device ${pairing}` }).click();
+      await page.getByRole("button", { name: `Approve ${name}’s device ${pairing}` }).click();
       await expect(j.getByRole("heading", { level: 1 })).toHaveText("Waiting for the organizer to start", REALTIME);
     }
     await page.goto(`${adminPath}?tab=session`);
@@ -145,7 +145,7 @@ test.describe.serial("a pageant sub-activity with a deliberation", () => {
     await expect(page.getByRole("heading", { name: /^Talent · / })).toBeVisible(REALTIME);
   });
 
-  test("its scores stay off the live results until it's deliberated and signed off", async ({ page, browser }) => {
+  test("its scores stay off the live results until it’s deliberated and signed off", async ({ page, browser }) => {
     test.slow();
     await signInAsSuperAdmin(page);
     await page.goto(`${adminPath}?tab=session`);
@@ -155,7 +155,7 @@ test.describe.serial("a pageant sub-activity with a deliberation", () => {
     // The audience sees a tick for each score that's in, not the score.
     const live = await openPage(browser);
     await live.goto(livePath);
-    await expect(live.getByText("A tick shows each score that's in.", { exact: false })).toBeVisible(REALTIME);
+    await expect(live.getByText("A tick shows each score that’s in.", { exact: false })).toBeVisible(REALTIME);
     await expect(live.getByText("9", { exact: true })).toHaveCount(0);
     // The organizer's private tally has them: the password opens it, partial and unofficial, on the sub-activity on
     // judges' screens. The preliminary's standings are there too.
@@ -166,7 +166,7 @@ test.describe.serial("a pageant sub-activity with a deliberation", () => {
     await expect(tally.getByText("Partial and unofficial tally")).toBeVisible();
     await expect(tally.getByLabel("Tally of")).toHaveValue(round.talent);
     await expect(tally.getByRole("region", { name: "Scores by candidate" }).getByRole("row").filter({ hasText: "Ayla" })).toContainText("9");
-    await expect(tally.getByText("Held back from the audience until it's signed off.", { exact: false })).toBeVisible();
+    await expect(tally.getByText("Held back from the audience until it’s signed off.", { exact: false })).toBeVisible();
     await tally.getByLabel("Tally of").selectOption({ label: "Preliminary standings" });
     await expect(tally.getByRole("heading", { name: "Preliminary standings" })).toBeVisible();
     await tally.close();
@@ -180,7 +180,7 @@ test.describe.serial("a pageant sub-activity with a deliberation", () => {
     await expect(ben.getByRole("main").getByText("Talent", { exact: true })).toBeVisible();
     // The organizer lets judges see the standings: each candidate's rank and average in Talent, never another judge's score.
     const standings = ben.getByRole("region", { name: "Overall ranking" });
-    await expect(standings).toContainText("Every judge's scores in Talent together");
+    await expect(standings).toContainText("Every judge’s scores in Talent together");
     await expect(standings.getByRole("listitem").first()).toContainText("1st");
     await expect(standings.getByRole("listitem").first()).toContainText("Ayla");
     await snap(ben, "judge deliberating a sub-activity");
@@ -204,7 +204,7 @@ test.describe.serial("a pageant sub-activity with a deliberation", () => {
     await snap(page, "desk signing off a sub-activity");
     await signOff(page, "Talent");
     // Out: the live results show the scores now.
-    await expect(live.getByText("A tick shows each score that's in.", { exact: false })).toHaveCount(0, REALTIME);
+    await expect(live.getByText("A tick shows each score that’s in.", { exact: false })).toHaveCount(0, REALTIME);
     await live.context().close();
     // And its results, signed.
     const pdf = await exportFile(page, "Results (PDF) for Talent", "Export Talent");
@@ -254,7 +254,7 @@ test.describe.serial("a pageant sub-activity with a deliberation", () => {
     await expect(page.getByRole("heading", { name: "Judging has ended" })).toBeVisible(REALTIME);
   });
 
-  test("pageant proper can start over on its own, the preliminary's scores staying", async ({ page }) => {
+  test("pageant proper can start over on its own, the preliminary’s scores staying", async ({ page }) => {
     await signInAsSuperAdmin(page);
     await page.goto(`${adminPath}?tab=settings`);
     await page.getByRole("button", { name: "Reset scores" }).click();
@@ -264,7 +264,7 @@ test.describe.serial("a pageant sub-activity with a deliberation", () => {
     await expect(reset).toContainText("Pageant proper has started, so the preliminary resets only with it.");
     await reset.getByRole("radio", { name: "Pageant proper only" }).check();
     const proper = page.getByRole("dialog", { name: "Reset pageant proper?" });
-    await expect(proper).toContainText("This deletes pageant proper's 6 submitted scores and opens its cuts again.");
+    await expect(proper).toContainText("This deletes pageant proper’s 6 submitted scores and opens its cuts again.");
     await expectAccessible(page);
     await proper.getByLabel("Your password").fill(ADMIN_PASSWORD);
     await proper.getByRole("button", { name: "Reset pageant proper" }).click();
@@ -283,7 +283,7 @@ test.describe.serial("a pageant sub-activity with a deliberation", () => {
 
     // In the break, every other tab offers the way back to the desk: here, pageant proper's judges are all in.
     await page.goto(`${adminPath}?tab=settings`);
-    await expect(page.getByRole("region", { name: "Pageant proper's 3 judges are in" }).getByRole("link", { name: "Start pageant proper" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Pageant proper’s 3 judges are in" }).getByRole("link", { name: "Start pageant proper" })).toBeVisible();
 
     // Both segments reset: the pageant starts over as if new, so its judges and candidates can change again.
     await page.getByRole("button", { name: "Reset scores" }).click();

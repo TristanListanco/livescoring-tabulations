@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 describe("traced", () => {
-  it("logs an action's time, and the part of it spent on the database", async () => {
+  it("logs an action’s time, and the part of it spent on the database", async () => {
     database(20);
     const save = traced("submitScore", async () => {
       await timedFetch("https://db.example/rest/v1/scores?judge_id=eq.1");
@@ -52,7 +52,7 @@ describe("traced", () => {
     expect(failed[0]).toMatchObject({ level: "error", outcome: "failed", error: "connection reset" });
   });
 
-  it("gives a route's status", async () => {
+  it("gives a route’s status", async () => {
     const [line] = await linesOf(traced("GET /admin/[id]/export", async () => new Response("Not yet", { status: 409 })));
     expect(line).toMatchObject({ outcome: "refused", status: 409 });
   });
@@ -67,13 +67,13 @@ describe("timedFetch", () => {
     expect(JSON.stringify(lines)).not.toContain("SECRET1");
   });
 
-  it("logs a failed call with the database's own reason", async () => {
+  it("logs a failed call with the database’s own reason", async () => {
     database(1, 400, { code: "42703", message: "column scores.points does not exist" });
     const [line] = await linesOf(() => timedFetch("https://db.example/rest/v1/scores", { method: "POST" }));
     expect(line).toMatchObject({ level: "error", event: "db_error", method: "POST", status: 400, code: "42703", error: "column scores.points does not exist" });
   });
 
-  it("stays quiet about a fast call, and about a score that's already in", async () => {
+  it("stays quiet about a fast call, and about a score that’s already in", async () => {
     database(1);
     expect(await linesOf(() => timedFetch("https://db.example/rest/v1/scores"))).toEqual([]);
     database(1, 409, { code: "23505" });

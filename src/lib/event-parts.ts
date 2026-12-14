@@ -99,7 +99,7 @@ export function judgeTotals(board: Board): { weights: Weight[]; byJudge: Map<str
   return { weights, byJudge };
 }
 
-export const PARTS_ROUNDING_NOTE = "Each part is rounded on its own, so a row's parts may not add up exactly to its total.";
+export const PARTS_ROUNDING_NOTE = "Each part is rounded on its own, so a row’s parts may not add up exactly to its total.";
 
 /** Whether every total shown is its parts' sum as shown, to the results' places: when not, PARTS_ROUNDING_NOTE says why. */
 export function partsAddUp(rows: StandingRow[], places: number): boolean {

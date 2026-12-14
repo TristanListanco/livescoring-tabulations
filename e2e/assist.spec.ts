@@ -46,10 +46,10 @@ async function askForHelp(phone: Page) {
   await showJudgeBar(phone);
   await phone.getByRole("button", { name: "Assist me" }).click();
   await phone.getByRole("dialog", { name: "Ask the organizer for help?" }).getByRole("button", { name: "Ask for help" }).click();
-  await expect(phone.getByRole("status").filter({ hasText: "You've asked the organizer for help." })).toBeVisible();
+  await expect(phone.getByRole("status").filter({ hasText: "You’ve asked the organizer for help." })).toBeVisible();
 }
 
-test.describe.serial("judges' calls for help", () => {
+test.describe.serial("judges’ calls for help", () => {
   test.beforeAll(async () => {
     await restOk("activities", { id: activity.id, name: activity.name, public_id: activity.publicId, min_score: 1, max_score: 10, decimals: 2 });
     await restOk("judges", [
@@ -70,7 +70,7 @@ test.describe.serial("judges' calls for help", () => {
     await fetch(`${api.url}/rest/v1/activities?id=eq.${activity.id}`, { method: "DELETE", headers: api.headers });
   });
 
-  test("two judges ask at once: the organizer's panel stacks their calls, chimes and notifies, until each is answered", async ({ browser }) => {
+  test("two judges ask at once: the organizer’s panel stacks their calls, chimes and notifies, until each is answered", async ({ browser }) => {
     // The organizer's browser allows notifications; they're recorded rather than shown.
     const admin = await browser.newContext();
     await admin.addInitScript(() => {
@@ -130,7 +130,7 @@ test.describe.serial("judges' calls for help", () => {
     await expect(anaPhone.getByRole("status").filter({ hasText: "The organizer is on the way." })).toBeVisible(ALERT);
     // Ben no longer needs it: he takes his call back, and the dialog goes.
     await benPhone.getByRole("button", { name: "Cancel your call for help" }).click();
-    await expect(benPhone.getByRole("status").filter({ hasText: "You've asked the organizer for help." })).toHaveCount(0, ALERT);
+    await expect(benPhone.getByRole("status").filter({ hasText: "You’ve asked the organizer for help." })).toHaveCount(0, ALERT);
     await expect(page.getByRole("alertdialog")).toHaveCount(0, ALERT);
     // "On the way" goes from Ana's screen by itself after five seconds.
     await expect(anaPhone.getByRole("status").filter({ hasText: "The organizer is on the way." })).toHaveCount(0, { timeout: 10_000 });

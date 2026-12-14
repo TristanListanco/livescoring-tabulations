@@ -81,7 +81,7 @@ test.afterAll(async () => {
 });
 
 test("the LED wall shows the scores out of 10, the live results keep the percentages", async ({ page }) => {
-  test.skip(missing042, "This database doesn't have migration 042 yet.");
+  test.skip(missing042, "This database doesn’t have migration 042 yet.");
   await page.goto(`/led/${pageant.publicId}`);
   await expect(page.getByText("8.75", { exact: true })).toBeVisible();
   await expect(page.getByText("9.00", { exact: true })).toBeVisible();
@@ -93,14 +93,14 @@ test("the LED wall shows the scores out of 10, the live results keep the percent
 });
 
 test("a judge scoring it sees what their total shows as on the wall", async ({ page, browser }) => {
-  test.skip(missing042, "This database doesn't have migration 042 yet.");
+  test.skip(missing042, "This database doesn’t have migration 042 yet.");
   await restOk(`activities?id=eq.${pageant.id}`, { current_entry_id: bea }, "PATCH");
   const ana = await (await browser.newContext({ viewport: { width: 1180, height: 820 } })).newPage();
   await openJudgeLink(ana, CODE);
   const pairing = (await ana.locator("p").filter({ hasText: /^Pairing code [A-Z0-9]{4}$/ }).textContent())!.replace("Pairing code ", "");
   await signInAsSuperAdmin(page);
   await page.goto(`/admin/${pageant.id}?tab=judges`);
-  await page.getByRole("button", { name: `Approve Ana Cruz's device ${pairing}` }).click();
+  await page.getByRole("button", { name: `Approve Ana Cruz’s device ${pairing}` }).click();
   await expect(ana.getByRole("heading", { level: 1 })).toHaveText("Bea Santos", { timeout: 20_000 });
 
   // Over the button that submits it, the total, and what it shows as on the wall.
@@ -117,7 +117,7 @@ test("a judge scoring it sees what their total shows as on the wall", async ({ p
 });
 
 test("the wall can be flat rather than metal and glass", async ({ page, browser }) => {
-  test.skip(missing042 || missing046, "This database doesn't have migration 046 yet.");
+  test.skip(missing042 || missing046, "This database doesn’t have migration 046 yet.");
   await signInAsSuperAdmin(page);
   await page.goto(`/admin/${pageant.id}?tab=led`);
   const finish = page.getByRole("group", { name: "Finish" });
@@ -133,7 +133,7 @@ test("the wall can be flat rather than metal and glass", async ({ page, browser 
   await wall.context().close();
 });
 
-test("before the show, the LED tab's sample plays on a part scored live, and on none when every part deliberates", async ({ page }) => {
+test("before the show, the LED tab’s sample plays on a part scored live, and on none when every part deliberates", async ({ page }) => {
   // A pageant of its own, not started: pageant proper's Swimsuit comes out after a deliberation, its Gown live.
   const draft = { id: randomUUID(), publicId: randomBytes(5).toString("hex") };
   const [swimsuit, gownLive] = [randomUUID(), randomUUID()];
@@ -160,11 +160,11 @@ test("before the show, the LED tab's sample plays on a part scored live, and on 
     await restOk("rounds", [round(swimsuit, "Swimsuit", 0, false, null), round(gownLive, "Gown", 1, true, 1)]);
     await signInAsSuperAdmin(page);
     await page.goto(`/admin/${draft.id}?tab=led`);
-    await expect(page.locator("figcaption")).toContainText("Gown's judges, as the wall will show them");
+    await expect(page.locator("figcaption")).toContainText("Gown’s judges, as the wall will show them");
     // Gown after a deliberation too: nothing live to play, and the tab says why.
     await restOk(`rounds?id=eq.${gownLive}`, { live_scoring: false }, "PATCH");
     await page.reload();
-    await expect(page.locator("figcaption")).toContainText("Every part's results come after a deliberation");
+    await expect(page.locator("figcaption")).toContainText("Every part’s results come after a deliberation");
   } finally {
     await fetch(`${api.url}/rest/v1/activities?id=eq.${draft.id}`, { method: "DELETE", headers: api.headers });
   }

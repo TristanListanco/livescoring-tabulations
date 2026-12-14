@@ -88,7 +88,7 @@ test.describe.serial("a pageant", () => {
     await page.getByRole("button", { name: "Create pageant" }).click();
     await expect(problems).toContainText(/Fix these \d+ things to create the pageant/);
     await expect(problems).toContainText("Give the pageant a name.");
-    await expect(problems).toContainText("Enter candidate 3's name, or remove the row.");
+    await expect(problems).toContainText("Enter candidate 3’s name, or remove the row.");
     await expect(page.getByLabel("Pageant name")).toBeFocused();
     await expect(page.getByLabel("Pageant name")).toHaveAttribute("aria-invalid", "true");
     await snap(page, "pageant setup problems");
@@ -121,7 +121,7 @@ test.describe.serial("a pageant", () => {
     await page.getByLabel("Candidate 4 name").press("Enter");
     await page.getByLabel("Details for Candidate 4").press("Enter");
     await expect(page.getByLabel("Candidate 5 name")).toHaveCount(0);
-    await expect(problems).toContainText("Enter candidate 4's name, or remove the row.");
+    await expect(problems).toContainText("Enter candidate 4’s name, or remove the row.");
     await page.getByRole("button", { name: "Create pageant" }).click();
     await expect(page.getByLabel("Candidate 4 name")).toBeFocused();
     await page.getByRole("button", { name: "Remove Candidate 4" }).click();
@@ -149,7 +149,7 @@ test.describe.serial("a pageant", () => {
     await page.getByLabel("Judge 2 last name").fill("Torres");
     await page.getByRole("radio", { name: "Chair of the board of judges: judge 1" }).check();
     await page.getByRole("button", { name: "Create pageant" }).click();
-    await expect(problems).toContainText("Use letters only for judge 2's first name.");
+    await expect(problems).toContainText("Use letters only for judge 2’s first name.");
     await expect(problems).toContainText("Pageant proper needs at least three judges. Add one more judge.");
     await expect(page.getByLabel("Judge 2 first name")).toBeFocused();
     await page.getByLabel("Judge 2 first name").fill("Ben");
@@ -312,7 +312,7 @@ test.describe.serial("a pageant", () => {
     livePath = ledPath.replace("/led/", "/live/");
   });
 
-  test("judges pair their devices and the preliminary starts, pageant proper's judges waiting", async ({ page }) => {
+  test("judges pair their devices and the preliminary starts, pageant proper’s judges waiting", async ({ page }) => {
     await signInAsSuperAdmin(page);
     const pair = async (judge: Page, code: string, name: string) => {
       await openJudgeLink(judge, code);
@@ -320,9 +320,9 @@ test.describe.serial("a pageant", () => {
       await page.goto(`${adminPath}?tab=judges`);
       // The dialog that approves it says which segment the judge is on.
       await expect(
-        page.getByRole("dialog", { name: `${name}'s device is waiting` }).getByText(name === "Dina Lopez" ? "Preliminary" : "Pageant proper", { exact: true }),
+        page.getByRole("dialog", { name: `${name}’s device is waiting` }).getByText(name === "Dina Lopez" ? "Preliminary" : "Pageant proper", { exact: true }),
       ).toBeVisible();
-      await page.getByRole("button", { name: `Approve ${name}'s device ${pairing}` }).click();
+      await page.getByRole("button", { name: `Approve ${name}’s device ${pairing}` }).click();
     };
     // Before the preliminary starts, pageant proper's own judges wait to sign in: greyed, their sign-in put away.
     await page.goto(`${adminPath}?tab=judges`);
@@ -341,7 +341,7 @@ test.describe.serial("a pageant", () => {
     await expect(page.getByText("5 seconds per candidate")).toBeVisible();
     // The live results say the pageant hasn't started, then that judging starts soon.
     await page.goto(livePath);
-    await expect(page.getByText("The pageant hasn't started yet.", { exact: false })).toBeVisible();
+    await expect(page.getByText("The pageant hasn’t started yet.", { exact: false })).toBeVisible();
 
     // Before the start, the Session tab shows each sub-activity's scoring too, and no line about sharing the live results
     // (each sub-activity says how its results come out).
@@ -418,10 +418,10 @@ test.describe.serial("a pageant", () => {
     await deductions.getByLabel("Candidate").selectOption({ label: "No. 1 Ayla" });
     await deductions.getByLabel("Violation").selectOption({ label: "Late for call time, 1 point" });
     await deductions.getByRole("button", { name: "Deduct" }).click();
-    await expect(deductions.getByRole("status")).toHaveText("1 point off Ayla's preliminary score: Late for call time.");
+    await expect(deductions.getByRole("status")).toHaveText("1 point off Ayla’s preliminary score: Late for call time.");
     await expect(deductions.getByRole("listitem").filter({ hasText: "Ayla" })).toContainText("Late for call time");
     await expectAccessible(page);
-    await deductions.getByRole("button", { name: "Take back Ayla's deduction for Late for call time" }).click();
+    await deductions.getByRole("button", { name: "Take back Ayla’s deduction for Late for call time" }).click();
     await expect(deductions).toContainText("None yet.");
     await deductions.getByRole("button", { name: "Close" }).click();
     await expect(deductions).toBeHidden();
@@ -456,13 +456,13 @@ test.describe.serial("a pageant", () => {
     // The break, in the order the work goes: deductions (open until pageant proper starts), then pageant proper's
     // judges (their devices approved right here, ticked once all are paired). Its start is in the action bar.
     const steps = page.getByRole("region", { name: "Before pageant proper" }).getByRole("heading", { level: 3 });
-    await expect(steps).toHaveText(["Record deductions", "Pair pageant proper's judges, done"]);
+    await expect(steps).toHaveText(["Record deductions", "Pair pageant proper’s judges, done"]);
     await page.getByRole("listitem", { name: "Record deductions" }).getByRole("button", { name: "Add a deduction" }).click();
     await expect(page.getByRole("dialog", { name: "Deductions" }).getByRole("button", { name: "Deduct" })).toBeVisible();
     await page.getByRole("dialog", { name: "Deductions" }).getByRole("button", { name: "Close" }).click();
-    await expect(page.getByRole("list", { name: "Pageant proper's judges" }).getByRole("listitem")).toHaveCount(3);
+    await expect(page.getByRole("list", { name: "Pageant proper’s judges" }).getByRole("listitem")).toHaveCount(3);
     // Everyone's paired, so the action bar has no one to name: the step's tick says it.
-    await expect(page.getByRole("group", { name: "Pageant proper's start" }).getByRole("status")).toHaveText("");
+    await expect(page.getByRole("group", { name: "Pageant proper’s start" }).getByRole("status")).toHaveText("");
 
     await page.getByRole("button", { name: "Start pageant proper" }).click();
     await page.getByRole("dialog", { name: "Start pageant proper?" }).getByRole("button", { name: "Start pageant proper" }).click();
@@ -509,11 +509,11 @@ test.describe.serial("a pageant", () => {
     await tie.getByRole("button", { name: "Send to the organizer" }).click();
     // The confirmation names the outcome: who goes through in its title, and who doesn't in its body.
     const send = ana.getByRole("dialog", { name: "Send No. 3 Cora through to the Top 2?" });
-    await expect(send).toContainText("No. 2 Bea doesn't go through.");
+    await expect(send).toContainText("No. 2 Bea doesn’t go through.");
     await send.getByRole("button", { name: "Send", exact: true }).click();
     // Sent, the card says so, the pick standing read-only (no stray tap moves it), with Change to pick again.
     const sent = ana.getByRole("region", { name: "Sent to the organizer" });
-    await expect(sent.getByRole("listitem")).toHaveText([/No\. 3 Cora\s*Goes through/, /No\. 2 Bea\s*Doesn't go through/], REALTIME);
+    await expect(sent.getByRole("listitem")).toHaveText([/No\. 3 Cora\s*Goes through/, /No\. 2 Bea\s*Doesn’t go through/], REALTIME);
     await expect(sent).toContainText("Waiting for the organizer to confirm the Top 2.");
     await expect(sent.getByRole("button", { name: /No\. 3 Cora$/ })).toHaveCount(0);
     await expect(sent.getByRole("button", { name: "Change" })).toBeVisible();
@@ -688,6 +688,8 @@ test.describe.serial("a pageant", () => {
     // Ended, the desk shows the final placements in place of the running order.
     await expect(page.getByRole("list", { name: "Final placements" }).getByRole("listitem").first()).toContainText("Winner");
     await expect(page.getByRole("heading", { name: /^Running order/ })).toHaveCount(0);
+    // A judge's last screen thanks them for the pageant, rather than counting the last sub-activity's candidates.
+    await expect(ana.getByText(`Thank you for judging ${NAME}, Ana.`)).toBeVisible(REALTIME);
   });
 
   test("each sub-activity, the cuts and the preliminary have their own results, as PDFs", async ({ page }) => {
@@ -695,12 +697,12 @@ test.describe.serial("a pageant", () => {
     const slug = NAME.toLowerCase().replace(/\s+/g, "-");
     for (const [of, link, file] of [
       ["Interview · Questions", "Results (PDF)", `${slug}-interview-questions-results.pdf`],
-      ["Interview · Questions", "Judges' score sheets (PDF)", `${slug}-interview-questions-judges-score-sheets.pdf`],
+      ["Interview · Questions", "Judges’ score sheets (PDF)", `${slug}-interview-questions-judges-score-sheets.pdf`],
       ["Interview", "Standings (PDF)", `${slug}-interview-results.pdf`],
       // A sub-activity in parts: each judge's sheets for every part, in one PDF.
-      ["Interview", "Judges' score sheets (PDF)", `${slug}-interview-judges-score-sheets.pdf`],
+      ["Interview", "Judges’ score sheets (PDF)", `${slug}-interview-judges-score-sheets.pdf`],
       ["Q&A", "Results (PDF)", `${slug}-qa-results.pdf`],
-      ["Q&A", "Judges' score sheets (PDF)", `${slug}-qa-judges-score-sheets.pdf`],
+      ["Q&A", "Judges’ score sheets (PDF)", `${slug}-qa-judges-score-sheets.pdf`],
       ["the preliminary", "Standings (PDF)", `${slug}-preliminary-results.pdf`],
       ["the Top 2", "Results (PDF)", `${slug}-top-2-results.pdf`],
       ["the final results", "Results (PDF)", `${slug}-final-results.pdf`],

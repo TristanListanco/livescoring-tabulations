@@ -114,7 +114,7 @@ export function PhotoCropDialog({
     try {
       onDone(await cropToJpeg(image, { x: spot.x, y: spot.y, width: shown.w, height: shown.h, frame: FRAME }, pixels));
     } catch {
-      setError("That photo couldn't be saved. Try another one.");
+      setError("That photo couldn’t be saved. Try another one.");
       setSaving(false);
     }
   };

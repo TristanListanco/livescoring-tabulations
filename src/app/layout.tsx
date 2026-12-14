@@ -16,6 +16,10 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: { default: "Tabulous", template: "%s | Tabulous" },
   description: "Tabulation for judged events: judges score on their own phones, the results update as they score, and the official results come out signed.",
+  // A shared link's preview: the picture is opengraph-image.tsx. No title here, so each page's own (an event's live
+  // results) is the one a preview shows.
+  openGraph: { siteName: "Tabulous", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

@@ -85,7 +85,7 @@ function Deductions({ violations }: { violations: NonNullable<PageantDraft["viol
           ))}
         </ul>
       ) : (
-        <p className="mt-1 text-sm">None listed: each one&apos;s reason and points are typed at the desk.</p>
+        <p className="mt-1 text-sm">None listed: each one’s reason and points are typed at the desk.</p>
       )}
     </div>
   );
@@ -190,7 +190,7 @@ function SegmentTable({ draft, segment }: { draft: PageantDraft; segment: Segmen
   const proper = segment === "proper";
   const stages = proper ? properStages(draft.rounds) : [rounds];
   const last = rounds.at(-1);
-  const caption = `${proper ? "Pageant proper" : "Preliminary"}: each sub-activity's share and how it's scored`;
+  const caption = `${proper ? "Pageant proper" : "Preliminary"}: each sub-activity’s share and how it’s scored`;
   const [box, scrolls] = useScrollsSideways();
   return (
     <div ref={box} className="-mx-1 overflow-x-auto px-1" {...(scrolls && { tabIndex: 0, role: "region", "aria-label": caption })}>

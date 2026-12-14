@@ -54,7 +54,7 @@ describe("the tilt guard", () => {
     expect(guard.reading(60, 80, 0, (t += 250))).toBe(true);
   });
 
-  it("isn't hidden by a jolt that settles straight back (a tablet rocking on its kickstand)", () => {
+  it("isn’t hidden by a jolt that settles straight back (a tablet rocking on its kickstand)", () => {
     const guard = createTiltGuard();
     let t = 0;
     guard.reading(0, 70, 0, t);

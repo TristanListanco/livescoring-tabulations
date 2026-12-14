@@ -70,14 +70,14 @@ export function OrganizerForm() {
       <FieldProblemsProvider value={problems}>
         <ConsentField checked={consent} onChange={setConsent}>
           The organizer asked for this account, and agreed to the{" "}
-          <Link href="/terms" className="font-semibold text-regal underline underline-offset-2">
+          <Link href="/terms" className="font-semibold text-regal underline">
             terms
           </Link>{" "}
           and the{" "}
-          <Link href="/privacy" className="font-semibold text-regal underline underline-offset-2">
+          <Link href="/privacy" className="font-semibold text-regal underline">
             privacy policy
           </Link>
-          , which say what&apos;s kept about them.
+          , which say what’s kept about them.
         </ConsentField>
       </FieldProblemsProvider>
 

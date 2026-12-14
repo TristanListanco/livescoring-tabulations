@@ -167,7 +167,7 @@ function WallSettings({
           </select>
           <p id="led-award-hint" className="hint mt-1.5">
             {standings
-              ? "Standings show the totals as the scores come in, so put them up when you're ready to show them. Once you confirm a cut, those who don't go through gray out."
+              ? "Standings show the totals as the scores come in, so put them up when you’re ready to show them. Once you confirm a cut, those who don’t go through gray out."
               : "An award shows once the results are out and every judge has given the points it counts."}
           </p>
         </div>
@@ -325,11 +325,11 @@ export function LedTab({ board, ledUrl }: { board: Board; ledUrl: string }) {
               <>
                 <span className="font-semibold text-prussian">A sample, with made-up scores:</span>{" "}
                 {sample
-                  ? `${roundLabel(board.rounds, sample)}'s judges, as the wall will show them. Once the preliminary starts, the wall follows the candidate you show and fills in as the judges score.`
+                  ? `${roundLabel(board.rounds, sample)}’s judges, as the wall will show them. Once the preliminary starts, the wall follows the candidate you show and fills in as the judges score.`
                   : "once the session starts, the wall follows the entry you show and fills in as the judges score."}
               </>
             ) : deliberatedOnly ? (
-              "Every part's results come after a deliberation: the wall shows a tick for each score until its deliberation is signed off, then the scores."
+              "Every part’s results come after a deliberation: the wall shows a tick for each score until its deliberation is signed off, then the scores."
             ) : current ? (
               <>
                 Showing <span className="tabular">No. {index + 1}</span> {current.name}

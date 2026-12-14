@@ -94,7 +94,7 @@ describe("pageant setup", () => {
     expect(basisChoices(program, program[3]).map((c) => c.key)).toEqual(["Q&A"]);
   });
 
-  it("keeps the organizer's choice of what a cut counts, within its stage", () => {
+  it("keeps the organizer’s choice of what a cut counts, within its stage", () => {
     const chosen = program.map((r) =>
       r.key === "Swimsuit" ? { ...r, cutBasis: ["Swimsuit"] } : r.key === "Q&A" ? { ...r, cutBasis: [PRELIMINARY, "Swimsuit", "Q&A"] } : r,
     );
@@ -102,11 +102,11 @@ describe("pageant setup", () => {
     expect(result.ok && result.rounds.map((r) => r.cutBasis)).toEqual([[], [], ["Swimsuit"], ["Q&A"], ["Final Q&A"]]);
   });
 
-  it("needs each segment's sub-activities to add up to its share of the overall score", () => {
+  it("needs each segment’s sub-activities to add up to its share of the overall score", () => {
     const off = program.map((r) => (r.key === "Costume" ? { ...r, weight: "10" } : r));
     expect(checkPageant(draft(off), 20, ids)).toEqual({
       ok: false,
-      error: "The preliminary sub-activities add up to 28%. They must add up to 30%, the preliminary's share of the overall score.",
+      error: "The preliminary sub-activities add up to 28%. They must add up to 30%, the preliminary’s share of the overall score.",
       segment: "preliminary",
       // The setup points at the group's first share.
       target: { input: "share", round: "Interview" },
@@ -126,7 +126,7 @@ describe("pageant setup", () => {
     const firstOff = program.map((r) => (r.key === "Swimsuit" ? { ...r, weight: "60" } : r));
     expect(checkPageant(draft(firstOff), 20, ids)).toEqual({
       ok: false,
-      error: "The pageant proper sub-activities up to the first cut add up to 60%. They must add up to 70%, the pageant proper's share of the overall score.",
+      error: "The pageant proper sub-activities up to the first cut add up to 60%. They must add up to 70%, the pageant proper’s share of the overall score.",
       segment: "proper",
       target: { input: "share", round: "Swimsuit" },
     });
@@ -184,7 +184,7 @@ describe("pageant setup", () => {
     expect(checkPageant(draft(program), 8, ids)).toMatchObject({ ok: false, error: "Swimsuit: the cut has to leave fewer than the 8 candidates before it." });
   });
 
-  it("checks each sub-activity's scoring and timer", () => {
+  it("checks each sub-activity’s scoring and timer", () => {
     const badRange = program.map((r) => (r.key === "Interview" ? { ...r, scoring: { ...r.scoring, min: "10", max: "5" } } : r));
     expect(checkPageant(draft(badRange), 20, ids)).toMatchObject({ ok: false, error: "Interview: Max score must be higher than min score." });
     const badTimer = program.map((r) => (r.key === "Swimsuit" ? { ...r, timer: "2" } : r));
@@ -207,14 +207,14 @@ describe("pageant setup", () => {
 });
 
 describe("shares", () => {
-  it("splits a segment's share as evenly as whole numbers allow, or to the hundredth", () => {
+  it("splits a segment’s share as evenly as whole numbers allow, or to the hundredth", () => {
     expect(evenShares(40, 2)).toEqual(["20", "20"]);
     expect(evenShares(40, 3)).toEqual(["14", "13", "13"]);
     expect(evenShares(100, 3)).toEqual(["34", "33", "33"]);
     expect(evenShares(2, 3)).toEqual(["0.67", "0.67", "0.66"]);
   });
 
-  it("gives a new sub-activity what's left of its segment's share, or splits it evenly once it's used", () => {
+  it("gives a new sub-activity what’s left of its segment’s share, or splits it evenly once it’s used", () => {
     expect(sharesWithOneMore(["20"], 40)).toEqual({ shares: ["20", "20"], evened: false });
     expect(sharesWithOneMore(["20", "20"], 40)).toEqual({ shares: ["14", "13", "13"], evened: true });
     expect(sharesWithOneMore(["60"], 60)).toEqual({ shares: ["30", "30"], evened: true });
@@ -226,7 +226,7 @@ describe("shares", () => {
     expect(rescaleShares(["30"], 40)).toEqual(["40"]);
   });
 
-  it("knows a segment's share, and a sub-activity's from its parts", () => {
+  it("knows a segment’s share, and a sub-activity’s from its parts", () => {
     expect(segmentShare(draft(program, "40"), "preliminary")).toBe(40);
     expect(segmentShare(draft(program, "40"), "proper")).toBe(60);
     expect(segmentShare(draft(program, ""), "proper")).toBeNull();
@@ -254,10 +254,10 @@ describe("sub-activities with parts", () => {
     expect(result.rounds[0].scoring.rules).toEqual({ min: 0, max: 100, decimals: 0 });
   });
 
-  it("needs the parts to fill the segment's share with the other sub-activities, and names", () => {
+  it("needs the parts to fill the segment’s share with the other sub-activities, and names", () => {
     expect(checkPageant(draft(withParts([part("Q&A", "9"), part("Advocacy", "6")])), 20, ids)).toMatchObject({
       ok: false,
-      error: "The preliminary sub-activities and their parts add up to 27%. They must add up to 30%, the preliminary's share of the overall score.",
+      error: "The preliminary sub-activities and their parts add up to 27%. They must add up to 30%, the preliminary’s share of the overall score.",
       segment: "preliminary",
     });
     expect(checkPageant(draft(withParts([part("Q&A", "18")])), 20, ids)).toMatchObject({ ok: false, error: "Interview: add at least two parts, or score it as a whole." });
@@ -326,20 +326,20 @@ describe("lowest scores, in points", () => {
     { key: 2, id: "", name: "Grace and Confidence", max: "25", min: "17.5", guide: "" },
   ];
 
-  it("reads each criterion's lowest score, blank for none", () => {
+  it("reads each criterion’s lowest score, blank for none", () => {
     expect(criteriaForCheck(interviewCriteria).map((c) => c.min)).toEqual([28, 24.5, 17.5]);
     expect(criteriaForCheck([{ key: 0, id: "", name: "Content", max: "40", min: "", guide: "" }]).map((c) => c.min)).toEqual([0]);
     expect(criteriaForCheck([{ key: 0, id: "", name: "Content", max: "40", min: "2.8.1", guide: "" }])[0].min).toBeNaN();
   });
 
-  it("keeps what's typed to a number with at most two decimal places", () => {
+  it("keeps what’s typed to a number with at most two decimal places", () => {
     expect(typedLowest("24.5")).toBe("24.5");
     expect(typedLowest("17.555")).toBe("17.55");
     expect(typedLowest("2a8")).toBe("28");
     expect(typedLowest("1.2.3")).toBe("1.23");
   });
 
-  it("checks the lowest scores with the rest of a sub-activity's scoring", () => {
+  it("checks the lowest scores with the rest of a sub-activity’s scoring", () => {
     const scoring = { ...blankScoring(), mode: "criteria" as const, criteria: interviewCriteria };
     const result = checkPageant(draft(program.map((r) => (r.key === "Interview" ? { ...r, scoring } : r))), 20, ids);
     expect(result.ok && result.rounds[0].scoring.criteria.map((c) => [c.name, c.min])).toEqual([
@@ -394,7 +394,7 @@ describe("boards of judges", () => {
     expect(chairGap([judge("all", true), judge("preliminary", true)])).toBe("Choose one chair for the preliminary board of judges.");
   });
 
-  it("checks only the segment that's starting", () => {
+  it("checks only the segment that’s starting", () => {
     const judge = (panel: "all" | "preliminary" | "proper", isChair = false) => ({ panel, isChair });
     // The preliminary starts with its own board ready; pageant proper's can still change until it starts.
     expect(panelGap(["preliminary"], "preliminary")).toBeNull();
@@ -442,7 +442,7 @@ describe("deductions for violations", () => {
     });
   });
 
-  it("travel with the program, and stop it on the preliminary's step", () => {
+  it("travel with the program, and stop it on the preliminary’s step", () => {
     const program = { ...draft([round("Interview", "preliminary", "30"), round("Gown", "proper", "70", { cutSize: "1" })]), violations: [v("a", "Late", "1")] };
     const parsed = parsePageantDraft(JSON.stringify(program));
     expect(parsed?.violations).toEqual([v("a", "Late", "1")]);
@@ -454,12 +454,12 @@ describe("deductions for violations", () => {
   });
 });
 
-describe("judging at the judges' own pace", () => {
+describe("judging at the judges’ own pace", () => {
   const timed = blankScoring();
   const withPace = (extra: Partial<RoundDraft>) =>
     draft([round("Interview", "preliminary", "30", { scoring: timed, timer: "45", ...extra }), round("Gown", "proper", "70", { scoring: timed, cutSize: "3" })]);
 
-  it("comes only with a deliberation, and then has no timer, its parts' included", () => {
+  it("comes only with a deliberation, and then has no timer, its parts’ included", () => {
     const paced = checkPageant(withPace({ deliberate: true, ownPace: true }), 10, ids);
     expect(paced.ok).toBe(true);
     if (!paced.ok) return;
@@ -470,7 +470,7 @@ describe("judging at the judges' own pace", () => {
     expect(live.ok && live.rounds[0]).toMatchObject({ liveScoring: true, independentScoring: false, timerSeconds: 45 });
   });
 
-  it("drops the parts' timers too", () => {
+  it("drops the parts’ timers too", () => {
     const part = (key: string, weight: string): PartDraft => ({ key, name: key, weight, scoring: timed, timer: "30" });
     const paced = checkPageant(withPace({ deliberate: true, ownPace: true, parts: [part("Q&A", "15"), part("Advocacy", "15")] }), 10, ids);
     expect(paced.ok).toBe(true);
@@ -495,7 +495,7 @@ describe("scores out of 10 on the LED wall", () => {
     expect(parsePageantDraft(JSON.stringify(draftFromRounds(30, [saved])))?.rounds[0].ledOutOfTen).toBe(true);
   });
 
-  it("isn't kept after a deliberation, with simple scores, or with totals already scaled to 10", () => {
+  it("isn’t kept after a deliberation, with simple scores, or with totals already scaled to 10", () => {
     for (const extra of [{ deliberate: true }, { scoring: blankScoring() }, { scoring: { ...percent, display: "ten" as const } }]) {
       const result = checkPageant(withWall({ ledOutOfTen: true, ...extra }), 10, ids);
       expect(result.ok && result.rounds[0].ledOutOfTen).toBe(false);
@@ -526,7 +526,7 @@ describe("judging candidate by candidate", () => {
     expect(byPart.ok && byPart.rounds[0].candidateOrder).toBe(false);
   });
 
-  it("isn't kept without parts, in pageant proper, or at the judges' own pace", () => {
+  it("isn’t kept without parts, in pageant proper, or at the judges’ own pace", () => {
     const whole = checkPageant(withOrder({ byCandidate: true }), 10, ids);
     expect(whole.ok && whole.rounds[0]).toMatchObject({ candidateOrder: false, timerSeconds: 45 });
     const proper = checkPageant(withOrder({ parts, byCandidate: true }, "proper"), 10, ids);
@@ -543,7 +543,7 @@ describe("judging candidate by candidate", () => {
   });
 });
 
-describe("each part's results set on its own", () => {
+describe("each part’s results set on its own", () => {
   const criteria = [
     { key: 0, id: "", name: "Poise", max: "60", min: "", guide: "" },
     { key: 1, id: "", name: "Delivery", max: "40", min: "", guide: "" },
@@ -590,7 +590,7 @@ describe("each part's results set on its own", () => {
     expect([same.eachPart, same.deliberate]).toEqual([false, true]);
   });
 
-  it("in the editor, follows each part's choice, the sub-activity's coming from its parts", () => {
+  it("in the editor, follows each part’s choice, the sub-activity’s coming from its parts", () => {
     // Deliberated as a whole (a draft's parts say false, but follow it), then the Q&A made live.
     const whole = withParts([part("Number", { deliberate: false }), part("Q&A", { deliberate: false })], { deliberate: true, ownPace: true }).rounds[1];
     const mixed = { ...whole, ...partsWithResults(whole, whole.parts!, { key: "Q&A", deliberate: false }) };
@@ -618,7 +618,7 @@ describe("checkDeductionTypes", () => {
     return () => `d${++n}`;
   };
 
-  it("keeps an event's named deductions with how each counts, and none when none is named", () => {
+  it("keeps an event’s named deductions with how each counts, and none when none is named", () => {
     expect(checkDeductionTypes(null, ids())).toEqual({ ok: true, types: null });
     expect(checkDeductionTypes([{ name: "  ", perJudge: true }], ids())).toEqual({ ok: true, types: null });
     expect(checkDeductionTypes([{ name: " Over  time ", perJudge: true }, { name: "Late" }, { name: "" }], ids())).toEqual({

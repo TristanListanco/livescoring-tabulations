@@ -92,7 +92,7 @@ test.describe.serial("the chair", () => {
     await expectAccessible(page);
   });
 
-  test("in a pageant with separate boards, each board's chair is taken over by a judge on that board", async ({ page }) => {
+  test("in a pageant with separate boards, each board’s chair is taken over by a judge on that board", async ({ page }) => {
     await signInAsSuperAdmin(page);
     await page.goto(`/admin/${pageant.id}?tab=judges`);
     // Each board is its own section, in the order they judge, with its chair.
@@ -143,12 +143,12 @@ test.describe.serial("the chair", () => {
     // Even straight to the database, it refuses. (A database without migration 031 has only the app's check.)
     const late = await rest("rpc/set_judge_chair", { judge: judge.cora });
     const { code } = await late.json();
-    test.skip(code === "PGRST202", "This database doesn't have migration 031 yet.");
+    test.skip(code === "PGRST202", "This database doesn’t have migration 031 yet.");
     expect(code).toBe("55000");
     expect(await chairs(event.id)).toEqual(["Ben Torres"]);
   });
 
-  test("with live scoring there's no chair; turned off again, one is chosen before the session starts", async ({ page }) => {
+  test("with live scoring there’s no chair; turned off again, one is chosen before the session starts", async ({ page }) => {
     // A separate event, so the others' chairs stay as they are.
     const id = randomUUID();
     await restOk("activities", { id, name: `E2E Chair live ${RUN}`, public_id: randomBytes(5).toString("hex"), min_score: 1, max_score: 10, decimals: 2, kind: "event", live_scoring: false });

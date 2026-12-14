@@ -43,7 +43,7 @@ test.describe.serial("archived activities", () => {
     judgeCode = (await page.locator("p").filter({ hasText: /^Judge code [A-Z0-9]{6}$/ }).textContent())!.replace("Judge code ", "");
     await openJudgeLink(judge, judgeCode);
     const pairing = (await judge.locator("p").filter({ hasText: /^Pairing code [A-Z0-9]{4}$/ }).textContent())!.replace("Pairing code ", "");
-    await page.getByRole("button", { name: `Approve Ana Cruz's device ${pairing}` }).click();
+    await page.getByRole("button", { name: `Approve Ana Cruz’s device ${pairing}` }).click();
     await expect(judge.getByRole("heading", { level: 1 })).toHaveText("Waiting for the organizer to start", REALTIME);
 
     // Not ended yet, so the list doesn't offer to archive it.
@@ -59,7 +59,7 @@ test.describe.serial("archived activities", () => {
     await expect(dialog.getByRole("button", { name: "End session" })).toBeDisabled();
     await dialog.getByLabel("Your password").fill("not the password");
     await dialog.getByRole("button", { name: "End session" }).click();
-    await expect(dialog.getByRole("alert")).toHaveText("That password isn't right.");
+    await expect(dialog.getByRole("alert")).toHaveText("That password isn’t right.");
     await dialog.getByLabel("Your password").fill(ADMIN_PASSWORD);
     await dialog.getByRole("button", { name: "End session" }).click();
     await expect(page.getByRole("region", { name: "Judging has ended" })).toBeVisible(REALTIME);
@@ -90,13 +90,13 @@ test.describe.serial("archived activities", () => {
     const desk = page.getByRole("region", { name: "Judging has ended" });
     await desk.getByRole("button", { name: `Archive ${NAME}` }).click();
     const dialog = page.getByRole("dialog", { name: "Archive this activity?" });
-    await expect(dialog).toContainText("can't be reopened, deliberated again or changed");
+    await expect(dialog).toContainText("can’t be reopened, deliberated again or changed");
     await expect(dialog).toContainText("Judges are signed out and their codes stop working");
     // It can't be undone, so it takes the organizer's password, as ending the session does.
     await expect(dialog.getByRole("button", { name: "Archive" })).toBeDisabled();
     await dialog.getByLabel("Your password").fill("not the password");
     await dialog.getByRole("button", { name: "Archive" }).click();
-    await expect(dialog.getByRole("alert")).toHaveText("That password isn't right.");
+    await expect(dialog.getByRole("alert")).toHaveText("That password isn’t right.");
     await dialog.getByLabel("Your password").fill(ADMIN_PASSWORD);
     await dialog.getByRole("button", { name: "Archive" }).click();
     await expect(page.getByRole("main").getByText(/^Archived \w+ \d{1,2}, \d{4}$/)).toBeVisible(REALTIME);
@@ -147,7 +147,7 @@ test.describe.serial("archived activities", () => {
   test("once archived, the live results link no longer works", async ({ page }) => {
     const response = await page.goto(livePath);
     expect(response?.status()).toBe(404);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("This page doesn't exist");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("This page doesn’t exist");
     await expect(page.getByText(/^Ended · /)).toHaveCount(0);
   });
 

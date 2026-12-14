@@ -38,7 +38,7 @@ function LockedProgram({ board, segments = ["preliminary", "proper"] }: { board:
     <>
       {segments.length > 1 && (
         <p role="note" className="note mt-3">
-          {activity.sessionState === "ended" ? "Judging has ended" : "Pageant proper has started"}, so the program is final and can&apos;t be changed.
+          {activity.sessionState === "ended" ? "Judging has ended" : "Pageant proper has started"}, so the program is final and can’t be changed.
           {activity.sessionState === "live" && " To give judges more time while a candidate is up, use the session desk."}
         </p>
       )}
@@ -61,7 +61,7 @@ function LockedProgram({ board, segments = ["preliminary", "proper"] }: { board:
                       Results after a deliberation: its judges sign, then you sign it off.{r.independentScoring && " Judges score it at their own pace."}
                     </p>
                   )}
-                  {r.ledOutOfTen && <p className="hint">The LED wall shows {resultsByPart(board.rounds, r) ? "its live parts' scores" : "its scores"} out of 10.</p>}
+                  {r.ledOutOfTen && <p className="hint">The LED wall shows {resultsByPart(board.rounds, r) ? "its live parts’ scores" : "its scores"} out of 10.</p>}
                   {r.candidateOrder && <p className="hint">Judged candidate by candidate: each is scored on every part before the next, with no timer.</p>}
                   {partsOf(board.rounds, r.id).length === 0 ? (
                     <>
@@ -157,7 +157,7 @@ export function SegmentsTab({ board }: { board: Board }) {
       ) : (
         <>
           <p role="note" className="note mt-3">
-            The preliminary has started, so its part of the program is final. Pageant proper&apos;s can still change until it starts.
+            The preliminary has started, so its part of the program is final. Pageant proper’s can still change until it starts.
           </p>
           <LockedProgram board={board} segments={["preliminary"]} />
         </>

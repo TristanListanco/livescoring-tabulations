@@ -19,7 +19,7 @@ describe("judge codes at rest", () => {
     expect(vaultReady()).toBe(false);
   });
 
-  it("finds a code by a keyed hash that doesn't show it", () => {
+  it("finds a code by a keyed hash that doesn’t show it", () => {
     vi.stubEnv("DATA_KEY", KEY);
     const lookup = codeLookup("ABC234")!;
     expect(lookup).toMatch(/^[0-9a-f]{64}$/);
@@ -38,7 +38,7 @@ describe("judge codes at rest", () => {
     expect(openCode(sealed, "judge-1")).toBe("ABC234");
   });
 
-  it("won't open a code moved to another judge, tampered with, or sealed with another key", () => {
+  it("won’t open a code moved to another judge, tampered with, or sealed with another key", () => {
     vi.stubEnv("DATA_KEY", KEY);
     const sealed = sealCode("ABC234", "judge-1")!;
     expect(openCode(sealed, "judge-2")).toBeNull();

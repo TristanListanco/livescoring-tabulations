@@ -148,10 +148,10 @@ describe("pageantScoreRound", () => {
     expect(where(pageantScoreRound({ ...switched, previousRoundId: undefined }, rounds, "gown", "e1", movedAt + 3_000))).toBe("gown");
   });
 
-  it("a screen that doesn't say: only the candidate on screen, in the sub-activity on screen", () => {
+  it("a screen that doesn’t say: only the candidate on screen, in the sub-activity on screen", () => {
     expect(where(pageantScoreRound(on, rounds, undefined, "e2", movedAt + 1_000))).toBe("talent");
     expect(where(pageantScoreRound(on, rounds, undefined, "e1", movedAt + 1_000))).toMatch(/moved to another candidate/);
-    expect(where(pageantScoreRound({ ...on, currentRoundId: null }, rounds, undefined, "e2", movedAt))).toMatch(/isn't open/);
+    expect(where(pageantScoreRound({ ...on, currentRoundId: null }, rounds, undefined, "e2", movedAt))).toMatch(/isn’t open/);
   });
 
   it("at its own pace, any candidate; never once its deliberation has started", () => {
@@ -162,7 +162,7 @@ describe("pageantScoreRound", () => {
   });
 });
 
-describe("an event's scoring timer", () => {
+describe("an event’s scoring timer", () => {
   const entries = [{ id: "e1", name: "Agila", photoUrl: null, position: 0 }];
   const board = (over: Parameters<typeof activityFixture>[0]) => ({ activity: activityFixture(over), judges: [], entries, scores: [], rounds: [] });
   const now = Date.parse("2026-11-07T00:00:00Z");
@@ -175,7 +175,7 @@ describe("an event's scoring timer", () => {
     expect(showColumns(board({ timerSeconds: 30 }), null, now)).toEqual({ columns: { current_entry_id: null, scoring_closes_at: null } });
     expect(eventTimer(activityFixture({ timerSeconds: 30, scoringMode: "criteria" }))).toBe(30);
   });
-  it("doesn't run without one, or at judges' own pace", () => {
+  it("doesn’t run without one, or at judges’ own pace", () => {
     expect(showColumns(board({}), "e1", now)).toEqual({ columns: { current_entry_id: "e1", led_entry_id: "e1" } });
     expect(eventTimer(activityFixture({ timerSeconds: 30, liveScoring: false, independentScoring: true }))).toBeNull();
     expect(eventTimer(activityFixture({ timerSeconds: 30, kind: "pageant" }))).toBeNull();
@@ -201,14 +201,14 @@ describe("startReady", () => {
   ];
   const at = (extra: Parameters<typeof startReady>[0]) => extra;
 
-  it("starts an event's session once every judge is in", () => {
+  it("starts an event’s session once every judge is in", () => {
     const event = at({ kind: "event", sessionState: "draft", preliminaryEndedAt: null, properStartedAt: null });
     expect(startReady(event, judges, [approved("a"), approved("p")])).toBeNull();
     expect(startReady(event, judges, judges.map((j) => approved(j.id)))).toEqual({ what: "session", count: 3 });
     expect(startReady({ ...event, sessionState: "live" }, judges, judges.map((j) => approved(j.id)))).toBeNull();
   });
 
-  it("starts a pageant's preliminary once its board is in, pageant proper's own judges aside", () => {
+  it("starts a pageant’s preliminary once its board is in, pageant proper’s own judges aside", () => {
     const pageant = at({ kind: "pageant", sessionState: "draft", preliminaryEndedAt: null, properStartedAt: null });
     expect(startReady(pageant, judges, [approved("a")])).toBeNull();
     expect(startReady(pageant, judges, [approved("a"), approved("p")])).toEqual({ what: "preliminary", count: 2 });
@@ -238,14 +238,14 @@ describe("signInGap", () => {
     expect(signInGap(judges, judges.map((j) => approved(j.id)), "session")).toBeNull();
   });
 
-  it("counts a pageant segment's own board only", () => {
+  it("counts a pageant segment’s own board only", () => {
     expect(signInGap(judges, [approved("a"), approved("p")], "preliminary")).toBeNull();
     expect(signInGap(judges, [approved("a")], "preliminary")).toBe("Every judge signs in before the preliminary starts. Still to sign in: Ben Torres.");
     expect(signInGap(judges, [approved("a"), approved("p")], "proper")).toBe("Every judge signs in before pageant proper starts. Still to sign in: Cara Diaz.");
   });
 });
 
-describe("a pageant sub-activity at its judges' own pace", () => {
+describe("a pageant sub-activity at its judges’ own pace", () => {
   const round = roundFixture({ id: "r", segment: "preliminary", name: "Talent", liveScoring: false, independentScoring: true });
   const board = {
     activity: activityFixture({ kind: "pageant", sessionState: "live", currentRoundId: "r" }),

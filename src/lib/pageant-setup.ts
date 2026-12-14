@@ -333,7 +333,7 @@ export function shareScope(rounds: RoundDraft[], round: Pick<RoundDraft, "key" |
 
 /** "after the Top 5 cut", or before the cut has a size, "after Swimsuit's cut". */
 export function afterCut(cut: RoundDraft): string {
-  return /^\d+$/.test(cut.cutSize.trim()) ? `after the Top ${Number(cut.cutSize)} cut` : `after ${cut.name.trim() || "the"}${cut.name.trim() ? "'s" : ""} cut`;
+  return /^\d+$/.test(cut.cutSize.trim()) ? `after the Top ${Number(cut.cutSize)} cut` : `after ${cut.name.trim() || "the"}${cut.name.trim() ? "’s" : ""} cut`;
 }
 
 /**
@@ -469,7 +469,7 @@ export function checkViolations(
  */
 export function checkDeductionTypes(sent: unknown, newId: () => string): { ok: true; types: DeductionType[] | null } | { ok: false; error: string } {
   if (sent === null || sent === undefined) return { ok: true, types: null };
-  if (!Array.isArray(sent)) return { ok: false, error: "The deductions couldn't be read. Try again." };
+  if (!Array.isArray(sent)) return { ok: false, error: "The deductions couldn’t be read. Try again." };
   const rows = sent.filter((d): d is { name?: unknown; perJudge?: unknown } => typeof d === "object" && d !== null && typeof d.name === "string" && !!d.name.trim());
   if (rows.length > MAX_VIOLATIONS) return { ok: false, error: `List up to ${MAX_VIOLATIONS} deductions.` };
   const seen = new Set<string>();
@@ -601,7 +601,7 @@ export function checkPageant(
       const segmentName = segment === "preliminary" ? "preliminary" : "pageant proper";
       const which = stages.length > 1 ? " up to the first cut" : "";
       return fail(
-        `The ${segmentName} sub-activities${parts}${which} ${added}. They must add up to ${target}%, the ${segmentName}'s share of the overall score.`,
+        `The ${segmentName} sub-activities${parts}${which} ${added}. They must add up to ${target}%, the ${segmentName}’s share of the overall score.`,
         segment,
         share,
       );
@@ -627,7 +627,7 @@ export function checkPageant(
     if (left >= 2 && (final ? size > left : size >= left)) {
       return fail(
         final
-          ? `${target.name}: the final cut can't be more than the ${left} candidates left.`
+          ? `${target.name}: the final cut can’t be more than the ${left} candidates left.`
           : `${target.name}: the cut has to leave fewer than the ${left} candidates before it.`,
         "proper",
         cut,

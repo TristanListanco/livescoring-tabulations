@@ -141,5 +141,5 @@ export function ExportMenu({
 /** A sheet's results as a PDF, and (with `judges`) its judges' score sheets too. */
 export function sheetOptions(query: string, { judges = false, noun = "Results" }: { judges?: boolean; noun?: string } = {}): ExportOption[] {
   const and = query ? `${query}&` : "";
-  return [{ label: `${noun} (PDF)`, query }, ...(judges ? [{ label: "Judges' score sheets (PDF)", query: `${and}sheet=judges` }] : [])];
+  return [{ label: `${noun} (PDF)`, query }, ...(judges ? [{ label: "Judges’ score sheets (PDF)", query: `${and}sheet=judges` }] : [])];
 }

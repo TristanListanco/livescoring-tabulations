@@ -3,12 +3,12 @@ import { fullName, firstNames, isPersonName, listNames, nameParts, namesFromPast
 
 describe("person names", () => {
   it("accepts letters in any alphabet, with the punctuation names use", () => {
-    for (const name of ["Maria", "José", "Ñora", "Ma. Cristina", "Dela Cruz", "O'Neil", "D’Souza", "Jean-Luc", "Zoë", "李", "Jr."]) {
+    for (const name of ["Maria", "José", "Ñora", "Ma. Cristina", "Dela Cruz", "O’Neil", "D’Souza", "Jean-Luc", "Zoë", "李", "Jr."]) {
       expect(isPersonName(name), name).toBe(true);
     }
   });
 
-  it("refuses digits, symbols and names that don't start with a letter", () => {
+  it("refuses digits, symbols and names that don’t start with a letter", () => {
     for (const name of ["Judge 1", "R2D2", "@nna", "Ana!", "-Ana", ".Ana", "Ana_Cruz", "Ana/Ben", ""]) {
       expect(isPersonName(name), name).toBe(false);
     }
@@ -50,7 +50,7 @@ describe("names pasted as a list", () => {
     expect(namesFromPaste("Ayla Santos\n\n  Bea   Reyes \r\nCora Lim\n")).toEqual(["Ayla Santos", "Bea Reyes", "Cora Lim"]);
   });
 
-  it("drops a score sheet's running numbers and number-only spreadsheet cells", () => {
+  it("drops a score sheet’s running numbers and number-only spreadsheet cells", () => {
     expect(namesFromPaste("1. Ayla Santos\n2) Bea Reyes\nNo. 3 Cora Lim\n4 - Dina Cruz")).toEqual(["Ayla Santos", "Bea Reyes", "Cora Lim", "Dina Cruz"]);
     expect(namesFromPaste("1\tAyla\tSantos\n2\tBea\tReyes")).toEqual(["Ayla Santos", "Bea Reyes"]);
   });

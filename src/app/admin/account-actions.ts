@@ -26,13 +26,13 @@ const err = (error: string): ActionResult => ({ ok: false, error });
 /** A database failure the organizer can't fix from the panel: the details go to the server log, not the screen. */
 const dbErr = (error: { message: string; code?: string }): ActionResult => {
   log("error", "db_failed", { code: error.code, error: error.message });
-  return err("That didn't save. Check the connection and try again.");
+  return err("That didn’t save. Check the connection and try again.");
 };
 
 function readProfile(formData: FormData): { name: string; email: string } | { error: string } {
   const name = String(formData.get("name") ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  if (!name) return { error: "Enter the organizer's name." };
+  if (!name) return { error: "Enter the organizer’s name." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return { error: "Enter a valid email address." };
   return { name, email };
 }
@@ -137,7 +137,7 @@ export const updateOrganizer = traced("updateOrganizer", async function updateOr
  */
 export const changeOwnPassword = traced("changeOwnPassword", async function changeOwnPassword(_prev: FormResult, formData: FormData): Promise<FormResult> {
   const session = await requireAdmin();
-  if (session.kind !== "organizer") return err("The super admin's password is ADMIN_PASSWORD, where the app is hosted.");
+  if (session.kind !== "organizer") return err("The super admin’s password is ADMIN_PASSWORD, where the app is hosted.");
   // The same keys as signing in, so a wrong password here is one there too.
   const address = `admin-ip:${await clientAddress()}`;
   const accountKey = `admin:${session.admin.email}`;
@@ -145,8 +145,8 @@ export const changeOwnPassword = traced("changeOwnPassword", async function chan
   if (!counted) return err(TOO_MANY);
   const current = String(formData.get("current") ?? "");
   const account = await getAdminCredentials(session.admin.id);
-  if (!account) return err("Your account wasn't found. Sign in again.");
-  if (!current || current.length > MAX_PASSWORD_LENGTH || !(await verifyPassword(current, account.passwordHash))) return err("That isn't your current password.");
+  if (!account) return err("Your account wasn’t found. Sign in again.");
+  if (!current || current.length > MAX_PASSWORD_LENGTH || !(await verifyPassword(current, account.passwordHash))) return err("That isn’t your current password.");
   await counted.succeeded();
   const password = readPassword(formData, true);
   if (typeof password !== "string") return err(password?.error ?? "Enter a new password.");
@@ -165,8 +165,8 @@ export const changeOwnPassword = traced("changeOwnPassword", async function chan
 
 export const signOutOtherDevices = traced("signOutOtherDevices", async function signOutOtherDevices(sessionId: string | null): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (sessionId !== null && typeof sessionId !== "string") return err("That device isn't signed in.");
-  if (!(await endOtherAdminSessions(session, sessionId ?? undefined))) return err("That didn't go through. Try again.");
+  if (sessionId !== null && typeof sessionId !== "string") return err("That device isn’t signed in.");
+  if (!(await endOtherAdminSessions(session, sessionId ?? undefined))) return err("That didn’t go through. Try again.");
   refresh();
   return ok(sessionId ? "That device is signed out." : "Every other device is signed out.");
 });
@@ -235,7 +235,7 @@ export const deleteOrganizer = traced("deleteOrganizer", async function deleteOr
     return err(
       inUse.running
         ? `Their activity ${inUse.name} is running. Delete the organizer once it has ended.`
-        : `Judges are waiting on their activity ${inUse.name}. Delete the organizer once it has ended, or its judges' devices are signed out.`,
+        : `Judges are waiting on their activity ${inUse.name}. Delete the organizer once it has ended, or its judges’ devices are signed out.`,
     );
   }
   // It can't be undone: your own password again.

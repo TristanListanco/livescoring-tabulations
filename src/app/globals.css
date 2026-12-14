@@ -36,6 +36,18 @@
   --color-caution: #fbbf24;
   /* A signal red rather than a pink one, as a judge's whole screen takes it: still 5.3:1 under navy. */
   --color-stop: #fe6555;
+  /*
+   * The deep shades of the three a judge's whole screen takes (mint text 7:1 or more on each), and the operator's quiet
+   * timer on the desk.
+   */
+  --color-go-deep: oklch(0.33 0.07 155);
+  --color-caution-deep: oklch(0.38 0.075 70);
+  --color-stop-deep: oklch(0.34 0.09 25);
+
+  /* What floats casts a navy shadow, the page's own darkest colour, rather than a grey one. */
+  --shadow-lg: 0 10px 15px -3px rgb(11 37 69 / 0.14), 0 4px 6px -4px rgb(11 37 69 / 0.14);
+  --shadow-xl: 0 20px 25px -5px rgb(11 37 69 / 0.14), 0 8px 10px -6px rgb(11 37 69 / 0.14);
+  --shadow-2xl: 0 25px 50px -12px rgb(11 37 69 / 0.35);
 
   /* Inter everywhere, light at the large sizes, as in the panel's reference design. */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
@@ -98,6 +110,8 @@ body:has(.judge-screen, main.bg-prussian) {
 
 body {
   font-family: var(--font-sans);
+  /* Inherited: every underline sits clear of the g's and y's. */
+  text-underline-offset: 0.2em;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
@@ -118,6 +132,10 @@ html {
 
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+/* A paragraph that opens with a quotation mark hangs it in the margin, so its first letter lines up with the text above. */
+.hang-quote {
+  text-indent: -0.34em; /* the width of “ in Inter */
 }
 
 /*
@@ -478,6 +496,38 @@ dialog[open]:not(.sidebar-drawer)::backdrop {
 .assist-ring {
   animation: assist-ring 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
+/* A judge's submitted score on its card, settling in as a corrected one does (on a block, unlike .settle-in). */
+.pop-in {
+  animation: fade-in 200ms ease-out 120ms backwards;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: settle 440ms cubic-bezier(0.16, 1, 0.3, 1) 120ms backwards;
+  }
+}
+/* A control's new words (Saving…, Copied) fade in over the old ones. */
+.swap-in {
+  animation: fade-in 150ms ease-out;
+}
+/*
+ * A cleared signature dissolves rather than vanishing, and is removed when it's done (see SignaturePad): under reduced
+ * motion a fade alone, so it still ends.
+ */
+@keyframes dissolve {
+  to {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+.dissolve {
+  animation: fade-out 200ms ease-out forwards;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: dissolve 280ms ease-out forwards;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .stagger > *,
   .tally-draw path,
@@ -706,7 +756,7 @@ html:has(.share-ledger) {
   }
   /* Page titles, large and light: the weight is in the size, not the stroke. Bold is for what's acted on. */
   .title {
-    @apply text-[2rem] leading-[1.15] font-light tracking-[-0.01em] text-balance wrap-anywhere sm:text-[2.375rem];
+    @apply text-[clamp(2rem,1.5rem+1.5vw,2.375rem)] leading-[1.15] font-light tracking-[-0.01em] text-balance wrap-anywhere;
   }
   /* A card's or a section's title, in the same voice. */
   .title-sm {
@@ -745,7 +795,7 @@ html:has(.share-ledger) {
    * it. Light on navy, so the line under the title gets a little more leading than usual.
    */
   .judge-title {
-    @apply text-[1.75rem] leading-[1.15] font-light tracking-[-0.01em] text-balance md:text-4xl;
+    @apply text-[clamp(1.75rem,1rem+2.5vw,2.25rem)] leading-[1.15] font-light tracking-[-0.01em] text-balance;
   }
   /* A panel on the judges' navy screens: a hairline lighter than the page, as the session desk's cards. */
   .judge-card {
@@ -772,11 +822,49 @@ html:has(.share-ledger) {
     @apply mt-3 list-disc space-y-1.5 pl-5 leading-relaxed text-pretty;
   }
   .legal a {
-    @apply font-semibold text-regal underline underline-offset-2;
+    @apply font-semibold text-regal underline;
   }
   /* A quiet explanation of the current state, like why a list is locked. Give it role="note". */
   .note {
     @apply rounded-xl bg-wash px-4 py-3 text-[15px];
+  }
+  /*
+   * How far something has got (a judge's scores, the desk's scores in), as a hairline: a native <progress>. The track
+   * is the element itself; the fill is each engine's own pseudo-element, in rules of their own (one rule naming both is
+   * dropped). On navy, add .progress-on-navy.
+   */
+  .progress {
+    --progress-track: var(--color-line);
+    --progress-fill: var(--color-regal);
+    appearance: none;
+    border: 0 solid;
+    overflow: clip;
+    display: block;
+    inline-size: 100%;
+    block-size: 3px;
+    border-radius: 9999px;
+    background: var(--progress-track);
+  }
+  .progress-on-navy {
+    --progress-track: var(--color-oxford);
+    --progress-fill: var(--color-mint);
+  }
+  .progress::-webkit-progress-bar {
+    background: transparent;
+  }
+  .progress::-webkit-progress-value {
+    background: var(--progress-fill);
+    border-radius: 9999px;
+    transition: inline-size 0.4s cubic-bezier(0.2, 0, 0, 1);
+  }
+  .progress::-moz-progress-bar {
+    background: var(--progress-fill);
+    border-radius: 9999px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .progress::-webkit-progress-value {
+      transition: none;
+    }
   }
   /*
    * A radio option drawn as a card: the whole card is the target, and the chosen one fills with the accent.
@@ -881,13 +969,13 @@ html:has(.share-ledger) {
   }
   /* Mint text is 7:1 or more on each shade, and the quieter text 4.5:1 or more. */
   .judge-screen[data-timer="open"] {
-    --judge-screen: oklch(0.33 0.07 155);
+    --judge-screen: var(--color-go-deep);
   }
   .judge-screen[data-timer="closing"] {
-    --judge-screen: oklch(0.38 0.075 70);
+    --judge-screen: var(--color-caution-deep);
   }
   .judge-screen[data-timer="closed"] {
-    --judge-screen: oklch(0.34 0.09 25);
+    --judge-screen: var(--color-stop-deep);
   }
   .judge-screen[data-timer] dialog {
     --color-powder: #8da9c4;
@@ -1028,6 +1116,20 @@ dialog::backdrop {
 .toast-in {
   animation: toast-in 0.25s ease-out;
 }
+/*
+ * The judge's short message (a score saved, a vote cast): in as .toast-in, then fading out just before ToastKeeper
+ * removes it at 3.5s. Keep the two in step.
+ */
+.judge-toast {
+  animation:
+    fade-in 0.25s ease-out,
+    fade-out 0.2s ease-in 3.3s forwards;
+  @media (prefers-reduced-motion: no-preference) {
+    animation:
+      toast-in 0.25s ease-out,
+      fade-out 0.2s ease-in 3.3s forwards;
+  }
+}
 
 /*
  * The judge's top bar once judging is under way (see useBarOnTap): it floats over the screen, out of sight above it,
@@ -1136,7 +1238,15 @@ dialog::backdrop {
   }
   /* The full screen's ground: a soft stage light from above. */
   .led-stage {
-    background-image: radial-gradient(ellipse 80% 60% at 50% 0%, color-mix(in srgb, var(--color-regal) 45%, transparent), transparent);
+    /* Eased (smoothstep) rather than linear, so the light fades out with no edge where it ends. */
+    background-image: radial-gradient(
+      ellipse 80% 60% at 50% 0%,
+      color-mix(in oklab, var(--color-regal) 45%, transparent),
+      color-mix(in oklab, var(--color-regal) 38%, transparent) 25%,
+      color-mix(in oklab, var(--color-regal) 22.5%, transparent) 50%,
+      color-mix(in oklab, var(--color-regal) 7%, transparent) 75%,
+      transparent
+    );
   }
   /* Flat, chosen on the LED wall tab: the same panels in plain colour, the photos in a plain ring. */
   [data-led-finish="flat"] .led-glass {

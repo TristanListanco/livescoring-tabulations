@@ -65,7 +65,7 @@ test.afterAll(async () => {
   for (const id of [activity.id, criteria.id]) await fetch(`${api.url}/rest/v1/activities?id=eq.${id}`, { method: "DELETE", headers: api.headers });
 });
 
-test("an event's scoring timer closes scoring until the organizer gives more time", async ({ page, browser }) => {
+test("an event’s scoring timer closes scoring until the organizer gives more time", async ({ page, browser }) => {
   const phone = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
   await openJudgeLink(phone, code);
   await restOk(`judge_devices?judge_id=eq.${judge}`, { status: "approved" }, "PATCH");
@@ -98,7 +98,7 @@ test("with criteria too, the timer closes scoring until the organizer gives more
   await restOk(`judge_devices?judge_id=eq.${criteriaJudge}`, { status: "approved" }, "PATCH");
   await restOk(`judges?id=eq.${criteriaJudge}`, { devices_updated_at: new Date().toISOString() }, "PATCH");
   // Told the time limit while waiting for the entry.
-  await expect(phone.getByText("You have 0:05 to score each entry once it's shown.", { exact: false })).toBeVisible(REALTIME);
+  await expect(phone.getByText("You have 0:05 to score each entry once it’s shown.", { exact: false })).toBeVisible(REALTIME);
 
   await signInAsSuperAdmin(page);
   await page.goto(`/admin/${criteria.id}?tab=session`);

@@ -65,7 +65,7 @@ function tieChange(from: CutTieView, to: CutTieView): string {
   return [
     "A score correction changed the tie.",
     joined.length ? `${listNames(joined)} ${joined.length === 1 ? "is" : "are"} tied now too.` : "",
-    left.length ? `${listNames(left)} ${left.length === 1 ? "isn't" : "aren't"} tied any more.` : "",
+    left.length ? `${listNames(left)} ${left.length === 1 ? "isn’t" : "aren’t"} tied any more.` : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -84,7 +84,7 @@ export function TieSettled({ cut, onDone }: { cut: CutTieView; onDone: () => voi
         No tie {line} any more
       </h2>
       <p role="status" className="mt-2 text-pretty text-powder">
-        The scores no longer tie {line}, so there&apos;s nothing for you to break. The organizer confirms{" "}
+        The scores no longer tie {line}, so there’s nothing for you to break. The organizer confirms{" "}
         {cut.final ? "the final placements" : "the cut"}.
       </p>
       <button type="button" onClick={onDone} className={`${SECONDARY} mt-4 px-6`}>
@@ -121,7 +121,7 @@ function Outcome({ ties, picks, final }: { ties: Tie[]; picks: string[][]; final
       const c = tie.candidates.find((x) => x.id === id);
       return c ? [{ c, through: true, how: final ? placeTitle(tie.place + k) : "Goes through" }] : [];
     }),
-    ...tie.candidates.filter((c) => !picks[i].includes(c.id)).map((c) => ({ c, through: false, how: final ? "Doesn't place" : "Doesn't go through" })),
+    ...tie.candidates.filter((c) => !picks[i].includes(c.id)).map((c) => ({ c, through: false, how: final ? "Doesn’t place" : "Doesn’t go through" })),
   ]);
   return (
     <ul className="grid gap-3">
@@ -191,7 +191,7 @@ export function ChairBreaksTie({ cut, changedFrom = null }: { cut: CutTieView; c
     setPicks((all) => all.map((q, k) => (k === i ? after : q)));
   };
   const send = async () => {
-    const result = await breakCutTie(cut.roundId, picks).catch(() => ({ ok: false as const, error: "That didn't go through. Check your connection and try again." }));
+    const result = await breakCutTie(cut.roundId, picks).catch(() => ({ ok: false as const, error: "That didn’t go through. Check your connection and try again." }));
     if (result.ok) {
       setJustSent({ picks, over: pageSent });
       setChanging(false);
@@ -309,7 +309,7 @@ export function ChairBreaksTie({ cut, changedFrom = null }: { cut: CutTieView; c
                     const filled = picks[i].length === tie.places;
                     // In the final cut the order is the placement, named as the pageant announces it, on the line too.
                     // Once every place is filled, the rest are said to be out.
-                    const status = at >= 0 ? (cut.final ? placeTitle(tie.place + at) : "Goes through") : filled ? (cut.final ? "Doesn't place" : "Doesn't go through") : "";
+                    const status = at >= 0 ? (cut.final ? placeTitle(tie.place + at) : "Goes through") : filled ? (cut.final ? "Doesn’t place" : "Doesn’t go through") : "";
                     const statusId = `cut-tie-${i}-${c.id}`;
                     return (
                       <button
@@ -399,7 +399,7 @@ export function ChairBreaksTie({ cut, changedFrom = null }: { cut: CutTieView; c
           {/* A correction could change who's tied: nothing is sent until it's settled. */}
           {cut.correctionOpen && (
             <p role="status" className={`${NOTICE} mt-4 font-semibold text-mint`}>
-              A score correction is still waiting, and it may change who&apos;s tied. You can send once it&apos;s settled.
+              A score correction is still waiting, and it may change who’s tied. You can send once it’s settled.
             </p>
           )}
           <ConfirmDialog
@@ -425,7 +425,7 @@ export function ChairBreaksTie({ cut, changedFrom = null }: { cut: CutTieView; c
             )}
             {out.length > 0 && (
               <p className="mt-2 first:mt-0">
-                {listNames(out)} {out.length === 1 ? "doesn't" : "don't"} {cut.final ? "place" : "go through"}.
+                {listNames(out)} {out.length === 1 ? "doesn’t" : "don’t"} {cut.final ? "place" : "go through"}.
               </p>
             )}
             <p className="mt-2 first:mt-0">

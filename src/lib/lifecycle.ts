@@ -195,6 +195,6 @@ export function archiveBlocked(
   progress: { complete: boolean; submitted: number; possible: number },
 ): string | null {
   if (!progress.complete) return `${progress.possible - progress.submitted} of ${progress.possible} scores are missing`;
-  if (activity.kind === "event" && !activity.liveScoring && !activity.signedOffAt) return "the judges and you haven't signed them";
+  if (activity.kind === "event" && !activity.liveScoring && !activity.signedOffAt) return "the judges and you haven’t signed them";
   return null;
 }

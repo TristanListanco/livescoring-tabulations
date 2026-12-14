@@ -42,7 +42,7 @@ const TONE = { open: "bg-go", closing: "bg-caution", closed: "bg-stop" } as cons
  * .judge-screen) with mint text, the bright colour kept for the draining bar. Once scoring has closed it turns bright,
  * since then the operator has something to do.
  */
-const QUIET = { open: "bg-[oklch(0.33_0.07_155)] text-mint", closing: "bg-[oklch(0.38_0.075_70)] text-mint", closed: "bg-stop text-prussian" } as const;
+const QUIET = { open: "bg-go-deep text-mint", closing: "bg-caution-deep text-mint", closed: "bg-stop text-prussian" } as const;
 const LABEL = { open: "Scoring open", closing: "Closing soon", closed: "Scoring closed" } as const;
 
 type TimerBarProps = {

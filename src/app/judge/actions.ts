@@ -27,7 +27,7 @@ import { log } from "@/lib/log";
 
 export type CodeState = { error?: string; code?: string };
 
-const NOT_APPROVED = "This device isn't approved. Ask the organizer.";
+const NOT_APPROVED = "This device isn’t approved. Ask the organizer.";
 /** How many corrections a judge can ask for on one score, taken back or not: plenty for honest second thoughts. */
 const MAX_CORRECTIONS_PER_SCORE = 10;
 
@@ -50,7 +50,7 @@ export const enterCode = traced("enterCode", async function enterCode(_prev: Cod
   if (await signInByBot("judge")) return { error: BOT_REFUSED, code };
   const judgeId = await judgeForCode(code);
   if (judgeId === TOO_MANY) return { error: TOO_MANY, code };
-  if (!judgeId) return { error: "That code doesn't match any judge. Check it with the organizer.", code };
+  if (!judgeId) return { error: "That code doesn’t match any judge. Check it with the organizer.", code };
   const failed = await signInJudgeDevice(judgeId);
   if (failed) return { error: failed.error, code };
   redirect("/judge/score");
@@ -89,13 +89,13 @@ export const requestAssistance = traced("requestAssistance", async function requ
     .maybeSingle();
   const call = last as { created_at: string; answered_at: string | null; cancelled_at: string | null } | null;
   if (call && !call.answered_at && !call.cancelled_at) return { ok: true };
-  if (call && Date.now() - Date.parse(call.created_at) < ASSIST_GAP_MS) return { ok: false, error: "You've just called. Wait a few seconds, then try again." };
+  if (call && Date.now() - Date.parse(call.created_at) < ASSIST_GAP_MS) return { ok: false, error: "You’ve just called. Wait a few seconds, then try again." };
   const { error } = await db().from("assistance_requests").insert({ activity_id: judge.activityId, judge_id: judge.judgeId });
   // One waiting call per judge (assistance_one_open_idx): this one's already in.
   if (error && error.code !== "23505") {
     if (/assistance_requests/.test(error.message)) return { ok: false, error: NEEDS_HELP_UPDATE };
     log("error", "assistance_not_sent", { code: error.code, error: error.message });
-    return { ok: false, error: "Your call didn't go through. Check your connection, or wave to the organizer." };
+    return { ok: false, error: "Your call didn’t go through. Check your connection, or wave to the organizer." };
   }
   changed();
   return { ok: true };
@@ -111,7 +111,7 @@ export const cancelAssistance = traced("cancelAssistance", async function cancel
     .eq("judge_id", judge.judgeId)
     .is("answered_at", null)
     .is("cancelled_at", null);
-  if (error) return { ok: false, error: /assistance_requests/.test(error.message) ? NEEDS_HELP_UPDATE : "That didn't go through. Try again." };
+  if (error) return { ok: false, error: /assistance_requests/.test(error.message) ? NEEDS_HELP_UPDATE : "That didn’t go through. Try again." };
   changed();
   return { ok: true };
 });
@@ -154,17 +154,17 @@ export const moveToEntry = traced("moveToEntry", async function moveToEntry(entr
   if (!isUuid(entryId)) return { ok: false, error: "Entry not found." };
 
   const board = await getBoard(context.activityId);
-  if (!board || board.activity.sessionState !== "live") return { ok: false, error: "Judging isn't open right now." };
+  if (!board || board.activity.sessionState !== "live") return { ok: false, error: "Judging isn’t open right now." };
   if (!chairMovesEntries(board.activity)) return { ok: false, error: "With live scoring, only the organizer moves between entries." };
-  if (!board.entries.some((e) => e.id === entryId)) return { ok: false, error: "That entry isn't part of this activity." };
+  if (!board.entries.some((e) => e.id === entryId)) return { ok: false, error: "That entry isn’t part of this activity." };
   if (fromEntryId !== undefined && board.activity.currentEntryId !== (fromEntryId ?? null)) {
     // Tapped twice: the first already showed it.
     if (board.activity.currentEntryId === entryId) return { ok: true };
-    return { ok: false, error: "The organizer moved judges on meanwhile. Check who's on screen now." };
+    return { ok: false, error: "The organizer moved judges on meanwhile. Check who’s on screen now." };
   }
   // In a pageant, only a chair on the panel of the sub-activity being judged moves it.
   const round = board.rounds.find((r) => r.id === board.activity.currentRoundId);
-  if (round && !onPanel(context.judge, round)) return { ok: false, error: "You aren't judging this part of the pageant." };
+  if (round && !onPanel(context.judge, round)) return { ok: false, error: "You aren’t judging this part of the pageant." };
   // Judges move on together: the chair shows a later entry only once every judge has scored the one on screen. (The
   // organizer can move on without them, from the desk.)
   const order = showingBoard(board).board.entries.filter((e) => !isWithdrawn(e)).map((e) => e.id);
@@ -172,7 +172,7 @@ export const moveToEntry = traced("moveToEntry", async function moveToEntry(entr
   const waiting = here >= 0 && order.indexOf(entryId) > here ? stillToScore(board) : [];
   if (waiting.length) {
     const entry = board.entries.find((e) => e.id === board.activity.currentEntryId);
-    return { ok: false, error: `${listNames(waiting)} ${waiting.length === 1 ? "hasn't" : "haven't"} scored ${entry?.name ?? "this entry"} yet. Next opens once every judge has.` };
+    return { ok: false, error: `${listNames(waiting)} ${waiting.length === 1 ? "hasn’t" : "haven’t"} scored ${entry?.name ?? "this entry"} yet. Next opens once every judge has.` };
   }
   // In a pageant, only candidates in the sub-activity being judged; showing one starts its timer.
   const show = showColumns(board, entryId, Date.now());
@@ -186,15 +186,15 @@ export const moveToEntry = traced("moveToEntry", async function moveToEntry(entr
   const { error, count } = await (board.activity.kind === "pageant" ? asShown(write, board.activity) : currentRoundId ? write.eq("current_round_id", currentRoundId) : write);
   if (error) {
     log("error", "entry_not_shown", { code: error.code, error: error.message });
-    return { ok: false, error: "That didn't go through. Check your connection and try again." };
+    return { ok: false, error: "That didn’t go through. Check your connection and try again." };
   }
   changed(context.activity.publicId);
   if (!count) {
-    if (board.activity.kind !== "pageant" && !currentRoundId) return { ok: false, error: "Judging isn't open right now." };
+    if (board.activity.kind !== "pageant" && !currentRoundId) return { ok: false, error: "Judging isn’t open right now." };
     // Tapped twice: the first already showed it.
     const now = await getActivity(context.activityId);
     if (now?.sessionState === "live" && now.currentRoundId === board.activity.currentRoundId && now.currentEntryId === entryId) return { ok: true };
-    return { ok: false, error: "The organizer moved judges on meanwhile. Check who's on screen now." };
+    return { ok: false, error: "The organizer moved judges on meanwhile. Check who’s on screen now." };
   }
   return { ok: true };
 });
@@ -210,7 +210,7 @@ export const saveNote = traced("saveNote", async function saveNote(entryId: stri
   const { data: entry } = await db().from("entries").select("id").eq("id", entryId).eq("activity_id", context.activityId).maybeSingle();
   if (!entry) return { ok: false, error: "This entry was removed by the organizer." };
   // An archived activity is kept as it was.
-  if (context.activity.archivedAt) return { ok: false, error: "This activity is archived, so notes can't change." };
+  if (context.activity.archivedAt) return { ok: false, error: "This activity is archived, so notes can’t change." };
   if (context.activity.kind === "event" && context.activity.liveScoring) return { ok: false, error: "With live scoring there are no notes: each score is final as it goes in." };
 
   const text = cleanNote(body);
@@ -223,7 +223,7 @@ export const saveNote = traced("saveNote", async function saveNote(entryId: stri
     : await notes.delete().eq("judge_id", context.judge.id).eq("entry_id", entryId);
   if (error) {
     log("error", "note_not_saved", { code: error.code, error: error.message });
-    return { ok: false, error: "Your note didn't save. Check your connection." };
+    return { ok: false, error: "Your note didn’t save. Check your connection." };
   }
   return { ok: true };
 });
@@ -234,10 +234,10 @@ export const saveNote = traced("saveNote", async function saveNote(entryId: stri
  * never in one judges were moved to while it was on its way (see pageantScoreRound).
  */
 export const submitScore = traced("submitScore", async function submitScore(entryId: string, typed: string | Record<string, string>, roundId?: string | null): Promise<ActionResult> {
-  const context = await seat("This device isn't approved to score. Ask the organizer.");
+  const context = await seat("This device isn’t approved to score. Ask the organizer.");
   if ("error" in context) return context;
   if (!isUuid(entryId)) return { ok: false, error: "Pick an entry first." };
-  if (roundId !== undefined && roundId !== null && !isUuid(roundId)) return { ok: false, error: "Judging isn't open right now. Wait for the organizer." };
+  if (roundId !== undefined && roundId !== null && !isUuid(roundId)) return { ok: false, error: "Judging isn’t open right now. Wait for the organizer." };
 
   const { activity } = context;
   // Scored in a sub-activity (or part): a pageant's, or an event's judged in parts (see event-parts.ts), which always has
@@ -266,17 +266,17 @@ export const submitScore = traced("submitScore", async function submitScore(entr
 
   // The organizer decides what is judged: only the entry on screen (or, for a few seconds, the one they just moved on
   // from, for a score confirmed before the move), and only while the session is live. The database checks the session too.
-  if (activity.sessionState !== "live") return refuse("Judging isn't open right now. Wait for the organizer.");
+  if (activity.sessionState !== "live") return refuse("Judging isn’t open right now. Wait for the organizer.");
   const now = Date.now();
   if (!pageant && !scoreWindowOpen(activity, entryId, now)) return refuse("The organizer has moved to another entry. Score the one on your screen.");
 
   // An event with a timer scores only while it runs (and the few seconds a score can take to arrive).
   if (eventTimer(activity) && activity.scoringClosesAt && now > Date.parse(activity.scoringClosesAt) + SUBMIT_GRACE_MS) {
-    return refuse("Time's up, so scoring has closed for this entry. Ask the organizer to reopen it.");
+    return refuse("Time’s up, so scoring has closed for this entry. Ask the organizer to reopen it.");
   }
   // The entry judges were just moved on from keeps its own timer: a score it turned away isn't let in by the move.
   if (!pageant && !atOwnPace(activity) && lateAfterTimer(activity, entryId, now)) {
-    return refuse("Time's up, so scoring has closed for this entry. Ask the organizer to reopen it.");
+    return refuse("Time’s up, so scoring has closed for this entry. Ask the organizer to reopen it.");
   }
 
   // A pageant scores in the sub-activity it was given in, with its rules, and only while its timer runs.
@@ -287,7 +287,7 @@ export const submitScore = traced("submitScore", async function submitScore(entr
     if ("error" in target) return refuse(target.error);
     const { round, onScreen } = target;
     // The preliminary can have its own judges: only the sub-activity's panel scores it.
-    if (!onPanel(context.judge, round)) return { ok: false, error: "You aren't judging this part of the pageant. Wait for your part." };
+    if (!onPanel(context.judge, round)) return { ok: false, error: "You aren’t judging this part of the pageant. Wait for your part." };
     // Only the segment running now scores (the database holds to it too).
     const closed = segmentClosed(activity, round);
     if (closed) return refuse(`${closed} Wait for the organizer.`);
@@ -295,15 +295,15 @@ export const submitScore = traced("submitScore", async function submitScore(entr
     if (roundAtOwnPace(round)) {
       const board = await getBoard(activity.id);
       const pool = board ? roundPool(board, round.id) : null;
-      if (!pool || pool.blockedBy || !pool.entries.some((e) => e.id === entryId)) return { ok: false, error: `That candidate isn't in ${round.name}.` };
+      if (!pool || pool.blockedBy || !pool.entries.some((e) => e.id === entryId)) return { ok: false, error: `That candidate isn’t in ${round.name}.` };
     }
     // The timer on screen is the candidate on screen's; a score confirmed before judges were moved on was in time.
     if (onScreen && activity.currentEntryId === entryId && round.timerSeconds && activity.scoringClosesAt && now > Date.parse(activity.scoringClosesAt) + SUBMIT_GRACE_MS) {
-      return refuse("Time's up, so scoring has closed for this candidate. Ask the organizer to reopen it.");
+      return refuse("Time’s up, so scoring has closed for this candidate. Ask the organizer to reopen it.");
     }
     // The candidate moved on from keeps their own timer: a score it turned away isn't let in by the move.
     if (!roundAtOwnPace(round) && lateAfterTimer(activity, entryId, now)) {
-      return refuse("Time's up, so scoring has closed for this candidate. Ask the organizer to reopen it.");
+      return refuse("Time’s up, so scoring has closed for this candidate. Ask the organizer to reopen it.");
     }
     rules = withRoundRules(activity, round);
     scoredIn = round.id;
@@ -342,18 +342,18 @@ export const submitScore = traced("submitScore", async function submitScore(entr
       const { data } = await (scoredIn ? saved.eq("round_id", scoredIn) : saved.is("round_id", null)).maybeSingle();
       const row = data as { value: number | string; breakdown: Record<string, number> | null } | null;
       if (row && Number(row.value) === value && sameBreakdown(row.breakdown, breakdown)) return { ok: true };
-      return { ok: false, error: `You already scored this ${scoredIn ? "candidate here" : "entry"}. Submitted scores can't be changed.` };
+      return { ok: false, error: `You already scored this ${scoredIn ? "candidate here" : "entry"}. Submitted scores can’t be changed.` };
     }
     if (error.code === "23503") return { ok: false, error: "This entry was removed by the organizer." };
     // The organizer marked it withdrawn as the score arrived (migration 043): it isn't scored any more.
     if (error.code === "55000" && /withdrawn/.test(error.message)) {
-      return { ok: false, error: `This ${pageant ? "candidate" : "entry"} has withdrawn, so it isn't scored any more.` };
+      return { ok: false, error: `This ${pageant ? "candidate" : "entry"} has withdrawn, so it isn’t scored any more.` };
     }
     // The session ended (or the deliberation started) as the score arrived: the database turns it away (migration 028).
-    if (error.code === "55000") return { ok: false, error: "Judging isn't open right now. Wait for the organizer." };
+    if (error.code === "55000") return { ok: false, error: "Judging isn’t open right now. Wait for the organizer." };
     // The one write that matters most: why it failed goes to the log, beside the judge's own message.
     log("error", "score_not_saved", { activity: activity.id, entry: entryId, judge: context.judge.id, code: error.code, error: error.message });
-    return { ok: false, error: "The score didn't save. Check your connection and try again." };
+    return { ok: false, error: "The score didn’t save. Check your connection and try again." };
   }
 
   // With live scoring every score is final the moment it's in: the last one ends judging by itself.
@@ -412,10 +412,10 @@ export const requestCorrection = traced("requestCorrection", async function requ
   reason: string,
   sentRoundId?: string | null,
 ): Promise<ActionResult> {
-  const context = await seat("This device isn't approved to score. Ask the organizer.");
+  const context = await seat("This device isn’t approved to score. Ask the organizer.");
   if ("error" in context) return context;
   if (!isUuid(entryId)) return { ok: false, error: "Entry not found." };
-  if (sentRoundId !== undefined && sentRoundId !== null && !isUuid(sentRoundId)) return { ok: false, error: "You aren't judging this part of the pageant." };
+  if (sentRoundId !== undefined && sentRoundId !== null && !isUuid(sentRoundId)) return { ok: false, error: "You aren’t judging this part of the pageant." };
   const { activity } = context;
   let rules = activity;
   let roundId: string | null = null;
@@ -434,11 +434,11 @@ export const requestCorrection = traced("requestCorrection", async function requ
     const round = sent ?? onScreen;
     // A screen still on another sub-activity than the one on screen: its correction mustn't land on a score in this one.
     if (sentRoundId && round && round.id !== sentRoundId) return { ok: false, error: "Your screen is out of date. Reload it and try again." };
-    if (!round || !onPanel(context.judge, round)) return { ok: false, error: "You aren't judging this part of the pageant." };
+    if (!round || !onPanel(context.judge, round)) return { ok: false, error: "You aren’t judging this part of the pageant." };
     // A confirmed cut ranked by these scores went by them: they stay as they were (taking the cut back opens them again).
     const unit = unitOf(rounds, round);
     const cut = rounds.find((r) => r.cutEntryIds !== null && r.cutBasis.includes(unit.id));
-    if (cut) return { ok: false, error: `The Top ${cut.cutEntryIds!.length} cut counts these scores and is confirmed, so they're final.` };
+    if (cut) return { ok: false, error: `The Top ${cut.cutEntryIds!.length} cut counts these scores and is confirmed, so they’re final.` };
     rules = withRoundRules(activity, round);
     roundId = round.id;
     roundOwn = !round.liveScoring;
@@ -447,7 +447,7 @@ export const requestCorrection = traced("requestCorrection", async function requ
     if (roundDeliberating) {
       const signed = await getRoundSignatures(round.id);
       if (signed?.signoff) return { ok: false, error: "This part of the pageant is signed off, so its scores are final." };
-      if (signed?.signatures.some((s) => s.judgeId === context.judge.id)) return { ok: false, error: "You've signed your scores, so they can't change now." };
+      if (signed?.signatures.some((s) => s.judgeId === context.judge.id)) return { ok: false, error: "You’ve signed your scores, so they can’t change now." };
     }
   } else if (sentRoundId) {
     // An event judged in parts: the part whose score the judge's screen showed (see event-parts.ts).
@@ -460,7 +460,7 @@ export const requestCorrection = traced("requestCorrection", async function requ
   // judge otherwise asks the rest of their panel.
   const own = activity.kind === "event" || roundOwn;
   const why = cleanReason(reason);
-  if (!why) return { ok: false, error: own ? "Say why the score needs correcting: it's kept with the correction." : "Say why the score needs correcting, so the other judges can decide." };
+  if (!why) return { ok: false, error: own ? "Say why the score needs correcting: it’s kept with the correction." : "Say why the score needs correcting, so the other judges can decide." };
 
   if (activity.kind === "event" && activity.liveScoring) return { ok: false, error: "This event scores live, so submitted scores are final." };
   const deliberating = activity.sessionState === "deliberation";
@@ -488,9 +488,9 @@ export const requestCorrection = traced("requestCorrection", async function requ
   const scores = db().from("scores").select("value, breakdown").eq("judge_id", context.judge.id).eq("entry_id", entryId);
   const { data: given } = await (roundId ? scores.eq("round_id", roundId) : scores.is("round_id", null)).maybeSingle();
   const old = given as { value: number | string; breakdown: Record<string, number | string> | null } | null;
-  if (!old) return { ok: false, error: "You haven't scored this entry yet." };
+  if (!old) return { ok: false, error: "You haven’t scored this entry yet." };
   const oldBreakdown = old.breakdown ? Object.fromEntries(Object.entries(old.breakdown).map(([id, v]) => [id, Number(v)])) : null;
-  if (Number(old.value) === value && sameBreakdown(oldBreakdown, breakdown)) return { ok: false, error: "That's the score you already gave." };
+  if (Number(old.value) === value && sameBreakdown(oldBreakdown, breakdown)) return { ok: false, error: "That’s the score you already gave." };
 
   // Signed scores are the ones the judge stands by: they don't change after.
   // In the deliberation a tie is broken by a correction like this one: whether it ends one (kept with it, for the PDF),
@@ -499,7 +499,7 @@ export const requestCorrection = traced("requestCorrection", async function requ
   let stillTied: string | null = null;
   if (activity.kind === "event" && deliberating) {
     const [signatures, board] = await Promise.all([getSignatures(activity.id), getBoard(activity.id)]);
-    if (signatures?.some((s) => s.judgeId === context.judge.id)) return { ok: false, error: "You've signed your scores, so they can't change now." };
+    if (signatures?.some((s) => s.judgeId === context.judge.id)) return { ok: false, error: "You’ve signed your scores, so they can’t change now." };
     if (board) {
       // In parts, ties are of the totals over every part: this judge's for the entry, once this part's score changes.
       const ranked = combinedBoard(board);
@@ -518,7 +518,7 @@ export const requestCorrection = traced("requestCorrection", async function requ
   const asked = db().from("score_corrections").select("id", { count: "exact", head: true }).eq("judge_id", context.judge.id).eq("entry_id", entryId);
   const { count: askedBefore } = await (roundId ? asked.eq("round_id", roundId) : asked.is("round_id", null));
   if ((askedBefore ?? 0) >= MAX_CORRECTIONS_PER_SCORE) {
-    return { ok: false, error: "You've asked to correct this score too many times. Ask the organizer." };
+    return { ok: false, error: "You’ve asked to correct this score too many times. Ask the organizer." };
   }
 
   const { data: made, error } = await db()
@@ -540,13 +540,13 @@ export const requestCorrection = traced("requestCorrection", async function requ
     // An open one for this score: asked before the judges stopped voting on corrections, or in a pageant.
     if (error.code === "23505") return { ok: false, error: "A correction to this score is already waiting for the other judges. Wait for them, or withdraw it." };
     log("error", "correction_not_requested", { code: error.code, error: error.message });
-    return { ok: false, error: error.code === "42P01" || error.code === "PGRST205" ? CORRECTIONS_UNAVAILABLE : "That didn't go through. Check your connection and try again." };
+    return { ok: false, error: error.code === "42P01" || error.code === "PGRST205" ? CORRECTIONS_UNAVAILABLE : "That didn’t go through. Check your connection and try again." };
   }
   if (own) {
     const applied = await applyOwnCorrection((made as { id: string }).id);
     if (!applied.ok) {
       log("error", "correction_not_applied", { error: applied.error });
-      return { ok: false, error: /Unknown outcome/.test(applied.error) ? CORRECTIONS_UNAVAILABLE : "Your correction didn't go through. Check your connection and try again." };
+      return { ok: false, error: /Unknown outcome/.test(applied.error) ? CORRECTIONS_UNAVAILABLE : "Your correction didn’t go through. Check your connection and try again." };
     }
     if (broke) {
       // Before migration 036 there's nowhere to keep it: the tie is broken all the same, and the PDF doesn't say by which.
@@ -566,14 +566,14 @@ const RESCORE_UNAVAILABLE = "Changing a score before the deliberation needs an u
  * parts, the score in the part the judge's screen sent. The database allows it only then (migration 051).
  */
 export const rescore = traced("rescore", async function rescore(entryId: string, typed: string | Record<string, string>, sentRoundId?: string | null): Promise<ActionResult> {
-  const context = await seat("This device isn't approved to score. Ask the organizer.");
+  const context = await seat("This device isn’t approved to score. Ask the organizer.");
   if ("error" in context) return context;
   if (!isUuid(entryId)) return { ok: false, error: "Entry not found." };
   if (sentRoundId !== undefined && sentRoundId !== null && !isUuid(sentRoundId)) return { ok: false, error: "Your screen is out of date. Reload it and try again." };
   const { activity } = context;
-  if (activity.kind !== "event" || activity.liveScoring) return { ok: false, error: "Submitted scores can't be changed here." };
+  if (activity.kind !== "event" || activity.liveScoring) return { ok: false, error: "Submitted scores can’t be changed here." };
   if (activity.sessionState === "deliberation") return { ok: false, error: "The judges are deliberating now: correct it in your review, saying why." };
-  if (activity.sessionState !== "live") return { ok: false, error: "Judging isn't open right now." };
+  if (activity.sessionState !== "live") return { ok: false, error: "Judging isn’t open right now." };
 
   // In parts (an event's always has one on screen while it's live), the part the score was given in.
   let rules = activity;
@@ -603,9 +603,9 @@ export const rescore = traced("rescore", async function rescore(entryId: string,
   const scores = db().from("scores").select("value, breakdown").eq("judge_id", context.judge.id).eq("entry_id", entryId);
   const { data: given } = await (roundId ? scores.eq("round_id", roundId) : scores.is("round_id", null)).maybeSingle();
   const old = given as { value: number | string; breakdown: Record<string, number | string> | null } | null;
-  if (!old) return { ok: false, error: "You haven't scored this entry yet." };
+  if (!old) return { ok: false, error: "You haven’t scored this entry yet." };
   const oldBreakdown = old.breakdown ? Object.fromEntries(Object.entries(old.breakdown).map(([id, v]) => [id, Number(v)])) : null;
-  if (Number(old.value) === value && sameBreakdown(oldBreakdown, breakdown)) return { ok: false, error: "That's the score you already gave." };
+  if (Number(old.value) === value && sameBreakdown(oldBreakdown, breakdown)) return { ok: false, error: "That’s the score you already gave." };
 
   const update = db().from("scores").update({ value, breakdown }).eq("judge_id", context.judge.id).eq("entry_id", entryId);
   const { data: changedRows, error } = await (roundId ? update.eq("round_id", roundId) : update.is("round_id", null)).select("entry_id");
@@ -618,9 +618,9 @@ export const rescore = traced("rescore", async function rescore(entryId: string,
       return { ok: false, error: RESCORE_UNAVAILABLE };
     }
     log("error", "score_not_changed", { activity: activity.id, entry: entryId, judge: context.judge.id, code: error.code, error: error.message });
-    return { ok: false, error: "The score didn't change. Check your connection and try again." };
+    return { ok: false, error: "The score didn’t change. Check your connection and try again." };
   }
-  if (!changedRows?.length) return { ok: false, error: "You haven't scored this entry yet." };
+  if (!changedRows?.length) return { ok: false, error: "You haven’t scored this entry yet." };
   log("info", "score_changed_before_deliberation", { activity: activity.id, entry: entryId, judge: context.judge.id, round: roundId });
   changed(context.activity.publicId);
   return { ok: true };
@@ -661,12 +661,12 @@ export const voteOnCorrection = traced("voteOnCorrection", async function voteOn
   if (!board || !correction) return { ok: false, error: "That correction no longer exists." };
   // Settled meanwhile (another judge disagreed, or it was withdrawn): nothing left to vote on.
   if (correction.status !== "open") return { ok: true };
-  if (!correctionVoters(board, correction).some((j) => j.id === context.judge.id)) return { ok: false, error: "You don't vote on this correction." };
+  if (!correctionVoters(board, correction).some((j) => j.id === context.judge.id)) return { ok: false, error: "You don’t vote on this correction." };
 
   const { error } = await db().from("correction_votes").insert({ correction_id: correction.id, judge_id: context.judge.id, activity_id: board.activity.id, agree });
   if (error && error.code !== "23505") {
     log("error", "vote_not_saved", { code: error.code, error: error.message });
-    return { ok: false, error: "Your vote didn't go through. Check your connection and try again." };
+    return { ok: false, error: "Your vote didn’t go through. Check your connection and try again." };
   }
   // Settled from the votes as they stand now, read after this one went in: two judges voting at the same moment each
   // count the other's vote too, so the last vote always settles it (settling an already settled one changes nothing).
@@ -676,11 +676,11 @@ export const voteOnCorrection = traced("voteOnCorrection", async function voteOn
   return { ok: true };
 });
 
-const NOT_A_CUT = { ok: false as const, error: "That cut isn't part of this pageant." };
+const NOT_A_CUT = { ok: false as const, error: "That cut isn’t part of this pageant." };
 const CUT_CONFIRMED = { ok: false as const, error: "The organizer has confirmed this cut already." };
 // Before migration 048 the organizer breaks the tie on the desk and the chair's screen doesn't offer it: said only to a
 // screen that hadn't caught up.
-const CUT_TIES_HINT = "The organizer breaks this tie on their desk for now. Tell them which way you'd break it.";
+const CUT_TIES_HINT = "The organizer breaks this tie on their desk for now. Tell them which way you’d break it.";
 
 /**
  * The chair of the board of judges breaks the ties at a pageant's cut from their own screen, once every score it counts
@@ -697,14 +697,14 @@ export const breakCutTie = traced("breakCutTie", async function breakCutTie(roun
   const round = board?.rounds.find((r) => r.id === roundId);
   if (!board || board.activity.kind !== "pageant" || !round || round.cutSize === null) return NOT_A_CUT;
   if (cutChair(board, round)?.id !== context.judge.id) return { ok: false, error: "Only the chair of the board of judges breaks a tie at a cut." };
-  if (board.activity.sessionState !== "live") return { ok: false, error: "Judging isn't open right now." };
+  if (board.activity.sessionState !== "live") return { ok: false, error: "Judging isn’t open right now." };
   if (round.cutEntryIds !== null) return CUT_CONFIRMED;
   const plan = cutPlan(board, round);
   if (!plan.ready) return { ok: false, error: "Every score this cut counts has to be in, and signed off, first." };
-  if (!plan.ties.length) return { ok: false, error: "There's no tie at this cut any more." };
+  if (!plan.ties.length) return { ok: false, error: "There’s no tie at this cut any more." };
   // A correction still open could change who's tied: it's settled first, as before the organizer confirms the cut.
   if ((await getCorrections(context.activityId))?.some((c) => c.status === "open")) {
-    return { ok: false, error: "A score correction is still waiting. Break the tie once it's settled." };
+    return { ok: false, error: "A score correction is still waiting. Break the tie once it’s settled." };
   }
   const clean = Array.isArray(picks) ? picks.map((p) => (Array.isArray(p) ? p.map(String) : [])) : [];
   const result = cutResult(plan, clean);
@@ -713,7 +713,7 @@ export const breakCutTie = traced("breakCutTie", async function breakCutTie(roun
   const { error, count } = await db().from("rounds").update({ cut_ties: cutTies }, { count: "exact" }).eq("id", roundId).is("cut_entry_ids", null);
   if (error) {
     log("error", "cut_tie_not_saved", { code: error.code, error: error.message });
-    return { ok: false, error: /cut_ties/.test(error.message) ? CUT_TIES_HINT : "That didn't go through. Check your connection and try again." };
+    return { ok: false, error: /cut_ties/.test(error.message) ? CUT_TIES_HINT : "That didn’t go through. Check your connection and try again." };
   }
   if (!count) return CUT_CONFIRMED;
   changed(context.activity.publicId);
@@ -745,23 +745,23 @@ export const signOff = traced("signOff", async function signOff(drawing: string 
   if (activity.sessionState !== "deliberation") return { ok: false, error: "Signing opens during the deliberation." };
   if (signatures === null) return { ok: false, error: DELIBERATION_HINT };
   if (signatures.some((s) => s.judgeId === context.judge.id)) return { ok: true };
-  if (corrections?.some((c) => c.status === "open")) return { ok: false, error: "A score correction is still open. Sign once it's settled." };
+  if (corrections?.some((c) => c.status === "open")) return { ok: false, error: "A score correction is still open. Sign once it’s settled." };
   // The judges sign the order the results print: every tie in the ranking is broken first (by a corrected score).
   const board = await getBoard(context.activityId);
   const ranked = board && combinedBoard(board);
   if (ranked && unbrokenTies(rankEntries(ranked.entries, ranked.judges, ranked.scores, ranked.activity, eventDeductions(ranked)), ranked.tieBreaks ?? []).length) {
-    return { ok: false, error: "A tie in the ranking isn't broken yet. Sign once a judge has corrected a score to break it." };
+    return { ok: false, error: "A tie in the ranking isn’t broken yet. Sign once a judge has corrected a score to break it." };
   }
   // And in its special awards, on the points behind the scores.
   const awardTie = board?.activity.specialAwards.length ? awardTies(await withBreakdowns(board))[0] : undefined;
-  if (awardTie) return { ok: false, error: `A tie in ${awardTie.award} isn't broken yet. Sign once a judge has corrected a score to break it.` };
+  if (awardTie) return { ok: false, error: `A tie in ${awardTie.award} isn’t broken yet. Sign once a judge has corrected a score to break it.` };
 
   const { error } = await db()
     .from("judge_signatures")
     .insert({ judge_id: context.judge.id, activity_id: activity.id, method: path ? "drawn" : "checked", drawing: path });
   if (error && error.code !== "23505") {
     log("error", "signature_not_saved", { code: error.code, error: error.message });
-    return { ok: false, error: "Your signature didn't save. Check your connection and try again." };
+    return { ok: false, error: "Your signature didn’t save. Check your connection and try again." };
   }
   changed(context.activity.publicId);
   return { ok: true };
@@ -778,7 +778,7 @@ async function signRound(context: { judge: Judge; activity: Activity }, path: st
   if (activity.sessionState !== "live" || !round || round.liveScoring || !round.deliberationStartedAt) {
     return { ok: false, error: "Signing opens during the deliberation." };
   }
-  if (!onPanel(judge, round)) return { ok: false, error: "You aren't judging this part of the pageant." };
+  if (!onPanel(judge, round)) return { ok: false, error: "You aren’t judging this part of the pageant." };
   const signed = await getRoundSignatures(round.id);
   if (!signed) return { ok: false, error: DELIBERATION_HINT };
   if (signed.signatures.some((s) => s.judgeId === judge.id)) return { ok: true };
@@ -788,7 +788,7 @@ async function signRound(context: { judge: Judge; activity: Activity }, path: st
     .insert({ round_id: round.id, judge_id: judge.id, activity_id: activity.id, method: path ? "drawn" : "checked", drawing: path });
   if (error && error.code !== "23505") {
     log("error", "signature_not_saved", { code: error.code, error: error.message });
-    return { ok: false, error: "Your signature didn't save. Check your connection and try again." };
+    return { ok: false, error: "Your signature didn’t save. Check your connection and try again." };
   }
   changed(activity.publicId);
   return { ok: true };
@@ -807,7 +807,7 @@ export const withdrawCorrection = traced("withdrawCorrection", async function wi
     .eq("status", "open");
   if (error) {
     log("error", "correction_not_withdrawn", { code: error.code, error: error.message });
-    return { ok: false, error: "That didn't go through. Check your connection and try again." };
+    return { ok: false, error: "That didn’t go through. Check your connection and try again." };
   }
   changed(context.activity.publicId);
   return { ok: true };

@@ -95,7 +95,7 @@ export default async function ProfilePage() {
           {inUse && (
             <p role="note" className="note mb-4 max-w-2xl">
               Changing your password signs out your other devices. {inUse.running ? `${inUse.name} is running` : `Judges are waiting on ${inUse.name}`}: if
-              another device is running its desk, wait until it&apos;s over.
+              another device is running its desk, wait until it’s over.
             </p>
           )}
           <ChangePassword />

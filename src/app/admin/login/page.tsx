@@ -20,7 +20,7 @@ export default async function AdminLogin({ searchParams }: PageProps<"/admin/log
   const passkeys = await passkeysReady();
 
   return (
-    <main className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+    <main className="min-h-svh lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       {/* The brand's side, in the start page's navy: the name, and the tally gate drawing itself. A slim band on phones. */}
       <section className="flex items-center justify-between bg-prussian px-6 py-5 text-mint lg:flex-col lg:items-start lg:px-12 lg:py-12">
         <Link href="/" className="text-lg">

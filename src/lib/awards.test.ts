@@ -48,7 +48,7 @@ describe("special awards", () => {
     ]);
   });
 
-  it("add up each criterion's points averaged across the judges, and rank on that, ties sharing a rank", () => {
+  it("add up each criterion’s points averaged across the judges, and rank on that, ties sharing a rank", () => {
     const scores = [
       // A: Content (20 + 25) / 2 = 22.5, Visuals (10 + 15) / 2 = 12.5, so 35. Delivery doesn't count.
       points("A", "j1", "pres", { content: 20, delivery: 50 }),
@@ -76,7 +76,7 @@ describe("special awards", () => {
     ]);
   });
 
-  it("rounds once, half up, to the results' places, and says when points are still to come", () => {
+  it("rounds once, half up, to the results’ places, and says when points are still to come", () => {
     // Content 20 and 21 average 20.5, with a third judge's 21 pending: 20.5 + 0 Visuals so far. Not complete.
     const standing = awardStanding(
       board([points("A", "j1", "pres", { content: 20, delivery: 0 }), points("A", "j2", "pres", { content: 21, delivery: 0 })], {

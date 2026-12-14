@@ -14,7 +14,7 @@ export async function confirmPassword(session: AdminSession, password: unknown):
   const key = `confirm:${session.kind === "super" ? "super" : session.admin.id}`;
   const counted = await countedTry([[key, LIMITS.adminConfirm]]);
   if (!counted) return { ok: false, error: TOO_MANY };
-  if (typeof password !== "string" || !(await passwordMatches(session, password))) return { ok: false, error: "That password isn't right." };
+  if (typeof password !== "string" || !(await passwordMatches(session, password))) return { ok: false, error: "That password isn’t right." };
   await counted.succeeded();
   return null;
 }

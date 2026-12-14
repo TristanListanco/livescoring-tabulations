@@ -38,12 +38,12 @@ export function ArchiveButton({
       }}
     >
       <p>
-        <strong>{name}</strong> moves to Archived activities for good. It can&apos;t be reopened, deliberated again or changed after this.
+        <strong>{name}</strong> moves to Archived activities for good. It can’t be reopened, deliberated again or changed after this.
       </p>
       <p className="mt-2">Judges are signed out and their codes stop working, and the live results page and LED wall close.</p>
       {blocked ? (
         <p role="note" className="note mt-3 font-semibold">
-          Its results can&apos;t be downloaded: {blocked}. Once it&apos;s archived, they never can be.
+          Its results can’t be downloaded: {blocked}. Once it’s archived, they never can be.
         </p>
       ) : (
         <p className="mt-2">You can still open it to download its results and score sheets, or delete it.</p>
@@ -68,7 +68,7 @@ export function DeleteArchivedButton({ activityId, name, className = "btn btn-da
       passwordLabel="Your password"
       onConfirm={(password) => toastOnRedirect(deleteActivity(activityId, password), `${name} deleted`)}
     >
-      This permanently deletes <strong>{name}</strong> with its judges, entries, scores and photos. Its results can&apos;t be downloaded after this,
+      This permanently deletes <strong>{name}</strong> with its judges, entries, scores and photos. Its results can’t be downloaded after this,
       and the live results link stops working.
     </ConfirmDialog>
   );

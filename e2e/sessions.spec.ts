@@ -76,7 +76,7 @@ test("an admin signs their account out of another browser from their profile", a
   await laptop.context().close();
 });
 
-test("an organizer can't sign out while their show is running", async ({ page }) => {
+test("an organizer can’t sign out while their show is running", async ({ page }) => {
   await rest("activities", { id: SHOW.id, name: SHOW.name, public_id: randomBytes(5).toString("hex"), min_score: 1, max_score: 10, decimals: 2, owner_id: ORGANIZER.id });
   await rest(`activities?id=eq.${SHOW.id}`, { session_state: "live", session_started_at: new Date().toISOString() }, "PATCH");
   await signInAsOrganizer(page, ORGANIZER.email, ORGANIZER.password);
@@ -84,7 +84,7 @@ test("an organizer can't sign out while their show is running", async ({ page })
   const dialog = page.getByRole("dialog", { name: "Sign out?" });
   await dialog.getByRole("button", { name: "Sign out" }).click();
   // The desk would be left without them: the dialog says so, and they stay signed in.
-  await expect(dialog.getByRole("alert")).toHaveText(`${SHOW.name} is running, so you can't sign out now. End its session first.`);
+  await expect(dialog.getByRole("alert")).toHaveText(`${SHOW.name} is running, so you can’t sign out now. End its session first.`);
   await expect(page).toHaveURL(/\/admin$/);
 
   // Once it has ended, they can.
