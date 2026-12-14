@@ -309,11 +309,19 @@ const ToastContext = createContext<[PanelToast | null, (toast: PanelToast | null
 export function ToastKeeper({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<PanelToast | null>(null);
   // Each message stays a few seconds from when it's shown; a newer one starts the time again. Its fade out (.judge-toast)
-  // starts just before this removes it: keep the two in step.
+  // starts just before this removes it: keep the two in step. Away from the screen, it waits, and shows afresh on return.
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 3500);
-    return () => clearTimeout(timer);
+    const timer = document.hidden ? undefined : setTimeout(() => setToast(null), 3500);
+    const onVisibility = () => {
+      clearTimeout(timer);
+      if (!document.hidden) setToast((t) => t && { ...t, id: ++toastCount });
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [toast]);
   return <ToastContext value={[toast, setToast]}>{children}</ToastContext>;
 }
@@ -1971,7 +1979,7 @@ function KeypadKey({ label, onPress, ariaLabel, disabled = false }: { label: Rea
       onClick={onPress}
       aria-label={ariaLabel}
       disabled={disabled}
-      className="tabular h-[clamp(2.75rem,6.5vh,5.5rem)] rounded-2xl bg-oxford ring-1 ring-powder/15 ring-inset disabled:pointer-events-none disabled:opacity-40 md:h-[clamp(3.25rem,8.5vh,5.5rem)] lg:h-[clamp(3.75rem,9.5vh,6rem)] text-[clamp(1.75rem,4.5vh,2.5rem)] lg:text-[clamp(2rem,5vh,2.75rem)] font-semibold text-mint transition-colors select-none hover:bg-regal active:scale-[0.97] active:bg-regal"
+      className="tabular h-[clamp(2.75rem,6.5vh,5.5rem)] rounded-2xl bg-oxford ring-1 ring-powder/15 ring-inset disabled:pointer-events-none disabled:opacity-40 md:h-[clamp(3.25rem,8.5vh,5.5rem)] lg:h-[clamp(3.75rem,9.5vh,6rem)] text-[clamp(1.75rem,4.5vh,2.5rem)] lg:text-[clamp(2rem,5vh,2.75rem)] font-semibold text-mint select-none motion-safe:transition-[scale] hover:bg-regal active:scale-[0.97] active:bg-regal"
     >
       {label}
     </button>

@@ -409,7 +409,7 @@ export function SessionTab({
    * A pageant's, or a deliberated event's, is the private tally alone.
    */
   const segment =
-    "inline-flex h-10 items-center justify-center gap-1.5 px-4 text-sm font-semibold text-regal transition-colors hover:bg-wash max-sm:flex-1 pointer-coarse:h-11";
+    "inline-flex h-10 items-center justify-center gap-1.5 px-4 text-sm font-semibold text-regal hover:bg-wash max-sm:flex-1 pointer-coarse:h-11";
   const liveResultsCard = (now: string | null) =>
     tallyOnly ? (
       // A pageant's, or a deliberated event's: the private tally alone, until the show ends.

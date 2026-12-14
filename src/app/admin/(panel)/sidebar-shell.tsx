@@ -42,7 +42,7 @@ export function CollapseToggle() {
       aria-expanded={!collapsed}
       aria-label={label}
       title={label}
-      className="absolute top-6 -right-3.5 z-10 grid size-7 place-items-center rounded-full border border-line bg-white text-prussian/70 shadow-[0_1px_3px_rgb(11_37_69/0.1)] transition-colors after:absolute after:-inset-2 hover:border-field hover:text-prussian max-lg:hidden"
+      className="absolute top-6 -right-3.5 z-10 grid size-7 place-items-center rounded-full border border-line bg-white text-prussian/70 shadow-[0_1px_3px_rgb(11_37_69/0.1)] after:absolute after:-inset-2 hover:border-field hover:text-prussian max-lg:hidden"
     >
       <svg viewBox="0 0 16 16" className="sidebar-chevron size-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M9.75 4.5L6.25 8l3.5 3.5" />

@@ -325,6 +325,8 @@ How far something has got, drawn as a 3px hairline (`.progress`, a native `<prog
 ### Motion
 Short and quiet, there to say something happened, never to decorate. What arrives fades or rises in (pages, a judge's next entry, dialogs, toasts); a tick draws itself when something worked (a toast, Copy, a consent box); a submitted score settles onto its card; a refusal (a judge's refused score, a wrong password or code) nudges sideways once; a cleared signature dissolves; a link's arrow leans toward where it goes. Under reduced motion, nothing moves: fades stay, as they carry no movement.
 
+Interface motion takes 300ms or less on two curves: `--ease-out` for whatever arrives or leaves (a close starts at once, never easing in), `--ease-in-out` for whatever moves across the screen (the sidebar, the live board’s rows). The projected board and the LED wall take longer, so a room can follow. Nothing grows from nothing: a menu opens at 95% from its button, a tick or a radio’s dot fades in from half size. What’s used all day (buttons, the sidebar, tabs, the keypad) changes colour at once on hover; only a press moves it, in to 97%. A toast waits while it’s pointed at or the screen is hidden, so it’s never missed (a judge’s shows afresh on their return).
+
 ### Navigation
 The sidebar's rows are 40px (44px on touch), 12px corners, 15px. Idle rows are ink at 70%, lighting to white at 60% on hover; the open section sits on white with the resting hairline. The open activity's tabs nest under it with a 2px Regal bar marking the current one.
 
