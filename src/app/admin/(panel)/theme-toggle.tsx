@@ -40,11 +40,11 @@ export function ThemeToggle({ initial }: { initial: AdminTheme }) {
     <button type="button" onClick={toggle} aria-pressed={theme === "dark"} title="Dark mode" className={`${SIDEBAR_ROW} ${SIDEBAR_IDLE}`}>
       <span data-dark={theme === "dark" || undefined} className="theme-icon relative size-5 shrink-0">
         <svg viewBox="0 0 20 20" className="theme-sun absolute inset-0" aria-hidden>
-          <circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          <circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" strokeWidth="1.5" />
           <path
             d="M10 1.8v2.2M10 16v2.2M1.8 10H4M16 10h2.2M4.2 4.2l1.6 1.6M14.2 14.2l1.6 1.6M4.2 15.8l1.6-1.6M14.2 5.8l1.6-1.6"
             stroke="currentColor"
-            strokeWidth="1.6"
+            strokeWidth="1.5"
             strokeLinecap="round"
           />
         </svg>

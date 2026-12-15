@@ -91,7 +91,7 @@ export function ExportMenu({
         Export
         {context && <span className="sr-only"> {context}</span>}
         <svg viewBox="0 0 16 16" className={`ml-1.5 inline size-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden>
-          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
       <div
@@ -109,7 +109,8 @@ export function ExportMenu({
                 {context && <span className="sr-only"> for {context}</span>}
               </>
             );
-            const itemClass = "block rounded-lg px-3 py-2.5 hover:bg-wash";
+            // Its corners follow the menu's: 12px less the 6px padding.
+            const itemClass = "block rounded-md px-3 py-2.5 hover:bg-wash";
             return (
               <li key={option.query}>
                 {hold && option.held !== false ? (

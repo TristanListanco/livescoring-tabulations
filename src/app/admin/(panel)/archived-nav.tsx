@@ -71,13 +71,13 @@ export function ArchivedNav() {
         title="Archived"
         className={`${SIDEBAR_ROW} ${here ? SIDEBAR_OPEN : SIDEBAR_IDLE}`}
       >
-        <svg viewBox="0 0 20 20" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg viewBox="0 0 20 20" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M3 4.5h14v3H3zM4 7.5v7a1 1 0 001 1h10a1 1 0 001-1v-7M8 10.5h4" />
         </svg>
         <span className="sidebar-label flex flex-1 items-center justify-between">
           Archived
           <svg viewBox="0 0 16 16" className={`size-4 transition-transform ${expanded ? "rotate-90" : ""}`} aria-hidden>
-            <path d="M6 3.5l4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M6 3.5l4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </span>
       </button>

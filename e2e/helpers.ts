@@ -118,10 +118,15 @@ export function boardOrder(page: Page) {
   return page.locator("li[data-entry]").evaluateAll((rows) => rows.map((row) => row.querySelector("p")?.textContent?.trim()));
 }
 
-/** Wait for one-off animations (a fade, a row sliding to its new rank) to settle. Endless ones are ignored. */
+/**
+ * Wait for one-off animations (a fade, a row sliding to its new rank) to settle. Endless ones are ignored, and so are
+ * scroll-driven ones (a chip row's fades), which follow scrolling rather than time and so never end.
+ */
 export async function settle(page: Page) {
   await page.waitForFunction(() =>
-    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity || a.playState !== "running"),
+    document
+      .getAnimations()
+      .every((a) => a.effect?.getTiming().iterations === Infinity || a.playState !== "running" || !(a.timeline instanceof DocumentTimeline)),
   );
 }
 
