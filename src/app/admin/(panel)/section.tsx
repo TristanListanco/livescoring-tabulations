@@ -79,7 +79,7 @@ export function SectionIndex({ sections }: { sections: IndexedSection[] }) {
         aria-label="Sections of the form"
         className="sticky top-0 z-20 -mx-4 border-b border-line bg-mint px-4 py-2 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10 xl:hidden"
       >
-        <ol className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+        <ol className="scroll-fade flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
           {sections.map((section) => (
             <li key={section.id} className="shrink-0">
               <a

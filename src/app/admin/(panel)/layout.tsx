@@ -45,7 +45,7 @@ export default async function AdminLayout({ children, nav }: LayoutProps<"/admin
             {superPhoto ? (
               <Avatar name="Super admin" src={superPhoto} size={24} className="shrink-0" />
             ) : (
-              <svg viewBox="0 0 20 20" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+              <svg viewBox="0 0 20 20" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
                 <circle cx="10" cy="7" r="3" />
                 <path d="M4 16.5c.7-3 3-4.6 6-4.6s5.3 1.6 6 4.6" />
               </svg>

@@ -249,7 +249,7 @@ export function ActivitySkeleton() {
         <div className="skeleton h-4 w-36 max-w-[40%]" />
       </div>
       <div className="page-tabs mt-6 lg:hidden">
-        <div className="grid grid-cols-6 gap-1 rounded-[1.375rem] bg-wash p-1 md:flex md:w-max md:rounded-full">
+        <div className="grid grid-cols-6 gap-1 rounded-[1.375rem] bg-wash p-1 pointer-coarse:max-md:rounded-[1.625rem] md:flex md:w-max md:rounded-full">
           {[2, 2, 2, 3, 3].map((span, i) => (
             <div key={i} className={`flex h-9 items-center justify-center px-2 pointer-coarse:h-11 md:w-24 ${span === 2 ? "col-span-2" : "col-span-3"}`}>
               <div className="skeleton h-3.5 w-14 rounded-full" />

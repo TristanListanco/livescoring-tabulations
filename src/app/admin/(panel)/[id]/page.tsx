@@ -195,7 +195,7 @@ export default async function ActivityPage({ params, searchParams }: PageProps<"
       */}
       {tabs.length > 1 && (
         <nav aria-label="Activity sections" className="activity-tabs page-tabs mt-6 lg:hidden">
-          <ul className="grid grid-cols-6 gap-1 rounded-[1.375rem] bg-wash p-1 md:flex md:w-max md:max-w-full md:flex-wrap md:rounded-full">
+          <ul className="grid grid-cols-6 gap-1 rounded-[1.375rem] bg-wash p-1 pointer-coarse:max-md:rounded-[1.625rem] md:flex md:w-max md:max-w-full md:flex-wrap md:rounded-full">
             {tabs.map((t) => (
               <li key={t.id} className={span.get(t.id)}>
                 <TabLink look="pill" href={`/admin/${activity.id}?tab=${t.id}`} tab={t.id} active={t.id === tab}>

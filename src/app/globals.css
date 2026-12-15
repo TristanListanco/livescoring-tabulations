@@ -6,8 +6,9 @@
   --color-regal: #134074;
   --color-powder: #8da9c4;
   --color-mint: #eef4ed;
-  /* Hairlines and quiet fills derived from powder blue for the light admin surfaces. */
-  --color-line: #c8d6e2;
+  /* Hairlines and quiet fills derived from powder blue for the light admin surfaces. A hairline is translucent powder
+     (#c8d6e2 over white), so it sits the same on a card, the page or a fill. */
+  --color-line: rgb(141 169 196 / 0.48);
   /* Form control outlines: 3.5:1 on white, the minimum for identifying a field (WCAG 1.4.11). */
   --color-field: #718cac;
   /* Placeholder text: 5:1 on white. */
@@ -73,7 +74,7 @@
   --color-powder: #6f8fb3;
   --color-mint: #0b1728;
   --color-white: #12233a;
-  --color-line: #2a4060;
+  --color-line: rgb(138 180 248 / 0.2);
   --color-field: #6e8bb0;
   --color-placeholder: #93a7bf;
   --color-wash: #19304d;
@@ -90,13 +91,22 @@
   --color-powder: #8da9c4;
   --color-mint: #eef4ed;
   --color-white: #fff;
-  --color-line: #c8d6e2;
+  --color-line: rgb(141 169 196 / 0.48);
   --color-field: #718cac;
   --color-placeholder: #607186;
   --color-wash: #e2ebe9;
   --color-danger: #b3261e;
   --color-danger-ink: #8c1d17;
   --color-tally: #e5484d;
+}
+/*
+ * In dark mode a shadow barely shows, so what floats over the page (a dialog, a menu) is lighter than the cards under it
+ * instead. Its quieter text and its hover fill step up with it, keeping their contrast (powder 5:1).
+ */
+[data-theme="dark"] :is(dialog:not(.sidebar-drawer), [popover]:not(.keep-light *, .field-tip)) {
+  --color-mint: #172b45;
+  --color-wash: #213a5c;
+  --color-powder: #7d9cc1;
 }
 /* The navy session desk sits on a nearly-as-dark page in dark mode: a hairline keeps them apart. */
 [data-theme="dark"] .admin-desk {
@@ -181,7 +191,7 @@ html {
 .theme-moon,
 .theme-icon[data-dark] .theme-sun {
   opacity: 0;
-  filter: blur(2px);
+  filter: blur(4px);
   transform: rotate(-90deg) scale(0.4);
 }
 .theme-icon[data-dark] .theme-sun {
@@ -693,6 +703,47 @@ dialog[open]:not(.sidebar-drawer)::backdrop {
   html:has(nav[aria-label="Sections of the form"]) {
     scroll-behavior: smooth;
   }
+}
+
+/*
+ * A row of chips that scrolls sideways (a form's sections, a judge's parts) fades out at whichever end has more, and not
+ * at all when everything fits: the fades grow with the scroll position. Where scroll-driven animations aren't supported,
+ * no fade, as before.
+ */
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes reveal-fade-start {
+  to {
+    --fade-start: var(--fade-size);
+  }
+}
+@keyframes hide-fade-end {
+  from {
+    --fade-end: var(--fade-size);
+  }
+}
+.scroll-fade {
+  --fade-size: 2rem;
+  scroll-padding-inline: var(--fade-size);
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to right, black, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip,
+    linear-gradient(to right, transparent, black) 100% 0 / var(--fade-end) 100% no-repeat no-clip;
+  animation:
+    reveal-fade-start linear both,
+    hide-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  animation-range:
+    0 var(--fade-size),
+    calc(100% - var(--fade-size)) 100%;
 }
 
 /* While a share total is pinned to the bottom of the screen, a field scrolled into view stops above it. */

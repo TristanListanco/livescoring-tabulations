@@ -38,7 +38,7 @@ export function AdminNav({ isSuper, archived, children }: { isSuper: boolean; ar
         title={label}
         className={`${SIDEBAR_ROW} ${active ? SIDEBAR_OPEN : SIDEBAR_IDLE}`}
       >
-        <svg viewBox="0 0 20 20" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg viewBox="0 0 20 20" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           {ICONS[id]}
         </svg>
         <span className="sidebar-label">{label}</span>

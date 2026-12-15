@@ -8,7 +8,7 @@ colors:
   powder: "#8da9c4"
   mint: "#eef4ed"
   white: "#ffffff"
-  line: "#c8d6e2"
+  line: "rgb(141 169 196 / 0.48)"
   field: "#718cac"
   placeholder: "#607186"
   wash: "#e2ebe9"
@@ -25,7 +25,7 @@ colors:
   night-card: "#12233a"
   night-ink: "#e3ebf3"
   night-accent: "#9fc2ea"
-  night-line: "#2a4060"
+  night-line: "rgb(138 180 248 / 0.2)"
   print-muted: "#4b5f78"
   print-podium: "#e3ebf2"
 typography:
@@ -207,7 +207,7 @@ A cool navy-to-mint family that reads as one voice in daylight and on stage, wit
 - **Powder** (`powder`): secondary text on navy (ledes, labels, quiet figures) and the faint ring on keypad keys.
 - **Mint** (`mint`): the admin page and dialog ground, text on navy, and the fill of the main action on a navy surface.
 - **White** (`white`): cards, fields and the active sidebar row on the mint page.
-- **Line** (`line`): every hairline: card borders, table rules, dividers, skeleton blocks.
+- **Line** (`line`): every hairline: card borders, table rules, dividers, skeleton blocks. Translucent powder (#c8d6e2 over white), so a hairline sits the same on a card, the page or a fill.
 - **Field** (`field`): form control outlines, at the 3:1 a field needs to be found.
 - **Placeholder** (`placeholder`): placeholder text, 5:1 on white.
 - **Wash** (`wash`): notes, disabled fields and quiet tinted panels.
@@ -286,9 +286,15 @@ Flat by default. Surfaces sit on the page with hairline borders and tonal fills 
 ### Named Rules
 **The Only-Floating-Lifts Rule.** A shadow is reserved for what floats over the page. Cards, panels and rows stay flat; depth at rest comes from tone and hairlines.
 
+**The Night Lift Rule.** In dark mode a shadow barely shows, so what floats (a dialog, a menu) is lighter than the cards under it (`#172b45` over `#12233a`), with its quieter text and hover fill a step lighter too; its fields sit darker, set into it.
+
 ## Shapes
 
-Soft, consistent curvature that grows with the size of the thing: pills for every button, badge and avatar; small 6px corners for checkboxes and tiny chips; gently rounded fields, notes and choices (12px); 16px for dialogs, toasts and keypad keys; 20px for cards and the session desk. Borders are single hairlines in Line on light surfaces and faint Powder rings on navy. Every photo is cropped square before it's stored: judges show round in the panel and square on the LED wall, entries square in lists and round above the lower third.
+Soft, consistent curvature that grows with the size of the thing: pills for every button, badge and avatar; small 6px corners for checkboxes and tiny chips; gently rounded fields, notes and choices (12px); 16px for dialogs, toasts and keypad keys; 20px for cards and the session desk. Borders are single hairlines in Line on light surfaces and faint Powder rings on navy. Every photo is cropped square before it’s stored: judges show round in the panel and square on the LED wall, entries square in lists and round above the lower third.
+
+A rounded thing inside another follows its corners: the inner radius is the outer one less the padding between them (an Export menu’s 6px items in its 12px corners and 6px padding; a phone’s tab pills in their grid).
+
+An icon’s stroke matches the weight of the words beside it (Inter’s stem is about 0.09em at 400 and 0.13em at 600): 1.5px beside the sidebar’s 15px labels, about 1.8px beside a semibold button’s.
 
 ## Components
 
@@ -325,7 +331,7 @@ How far something has got, drawn as a 3px hairline (`.progress`, a native `<prog
 ### Motion
 Short and quiet, there to say something happened, never to decorate. What arrives fades or rises in (pages, a judge's next entry, dialogs, toasts); a tick draws itself when something worked (a toast, Copy, a consent box); a submitted score settles onto its card; a refusal (a judge's refused score, a wrong password or code) nudges sideways once; a cleared signature dissolves; a link's arrow leans toward where it goes. Under reduced motion, nothing moves: fades stay, as they carry no movement.
 
-Interface motion takes 300ms or less on two curves: `--ease-out` for whatever arrives or leaves (a close starts at once, never easing in), `--ease-in-out` for whatever moves across the screen (the sidebar, the live board’s rows). The projected board and the LED wall take longer, so a room can follow. Nothing grows from nothing: a menu opens at 95% from its button, a tick or a radio’s dot fades in from half size. What’s used all day (buttons, the sidebar, tabs, the keypad) changes colour at once on hover; only a press moves it, in to 97%. A toast waits while it’s pointed at or the screen is hidden, so it’s never missed (a judge’s shows afresh on their return).
+Interface motion takes 300ms or less on two curves: `--ease-out` for whatever arrives or leaves (a close starts at once, never easing in), `--ease-in-out` for whatever moves across the screen (the sidebar, the live board’s rows). The projected board and the LED wall take longer, so a room can follow. Nothing grows from nothing: a menu opens at 95% from its button, a tick or a radio’s dot fades in from half size. What’s used all day (buttons, the sidebar, tabs, the keypad) changes colour at once on hover; only a press moves it, in to 97%. A row of chips that scrolls sideways fades out at whichever end has more. A toast waits while it’s pointed at or the screen is hidden, so it’s never missed (a judge’s shows afresh on their return).
 
 ### Navigation
 The sidebar's rows are 40px (44px on touch), 12px corners, 15px. Idle rows are ink at 70%, lighting to white at 60% on hover; the open section sits on white with the resting hairline. The open activity's tabs nest under it with a 2px Regal bar marking the current one.

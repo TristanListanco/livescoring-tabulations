@@ -31,7 +31,7 @@ export type CutTieView = {
  * photo or beside it. Picked, it takes a mint outline and tint, leaving solid mint for Send alone.
  */
 const ROW =
-  "relative flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-colors sm:flex-col sm:items-stretch sm:p-3";
+  "relative flex w-full items-center gap-3 rounded-3xl border px-3 py-2.5 text-left transition-colors sm:flex-col sm:items-stretch sm:p-3";
 
 /** The card's secondary actions (Change, OK, a swap): outlined, the same strength as an unpicked row's border. */
 const SECONDARY = "btn h-auto min-h-12 rounded-[1.75rem] border border-powder/80 px-5 text-mint hover:bg-oxford";

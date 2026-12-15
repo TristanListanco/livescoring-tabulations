@@ -93,7 +93,7 @@ type Props = {
 function ReviewPartsStrip({ parts }: { parts: NonNullable<Props["reviewParts"]> }) {
   return (
     <nav aria-label="Parts" className="mb-4 w-full">
-      <ul className="flex gap-2 overflow-x-auto">
+      <ul className="scroll-fade flex gap-2 overflow-x-auto">
         {parts.list.map((p) => (
           <li key={p.id} className="shrink-0">
             <Link
@@ -122,7 +122,7 @@ function PartsStrip({ parts, current }: { parts: NonNullable<Props["parts"]>; cu
       <p className="text-sm text-powder">
         Part <span className="tabular">{at + 1}</span> of <span className="tabular">{parts.list.length}</span>
       </p>
-      <ul className="mt-1.5 flex gap-2 overflow-x-auto">
+      <ul className="scroll-fade mt-1.5 flex gap-2 overflow-x-auto">
         {parts.list.map((p) => (
           <li key={p.id} className="shrink-0">
             <Link
