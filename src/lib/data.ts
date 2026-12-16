@@ -121,7 +121,15 @@ type JudgeRow = {
   panel?: string;
   part_ids?: string[] | null;
 };
-type EntryRow = { id: string; name: string; photo_path?: string | null; position: number; withdrawn_at?: string | null; withdrawn_reason?: string | null };
+type EntryRow = {
+  id: string;
+  name: string;
+  photo_path?: string | null;
+  position: number;
+  withdrawn_at?: string | null;
+  withdrawn_reason?: string | null;
+  team_id?: string | null;
+};
 type ScoreRow = { entry_id: string; judge_id: string; value: number | string; round_id?: string | null };
 type DeductionRow = { id: string; entry_id: string; points: number | string; reason: string; created_at: string; per_judge?: boolean };
 
@@ -301,6 +309,8 @@ const toEntry = (row: EntryRow): Entry => ({
   // Null on databases without migration 043.
   withdrawnAt: row.withdrawn_at ?? null,
   withdrawnReason: row.withdrawn_reason ?? null,
+  // Null on databases without migration 056.
+  teamId: row.team_id ?? null,
 });
 const toScore = (row: ScoreRow): Score => ({ entryId: row.entry_id, judgeId: row.judge_id, value: Number(row.value), roundId: row.round_id ?? null });
 
@@ -1214,4 +1224,78 @@ export async function getDraft(id: string, ownerId: string | null): Promise<Acti
   const { data, error } = await (ownerId ? query.eq("owner_id", ownerId) : query.is("owner_id", null)).maybeSingle();
   if (error || !data) return null;
   return toDraft(data as DraftRow);
+}
+
+// Overalls ----------------------------------------------------------------------------------
+
+/** Before migration 056: no overalls table, or no column for an entry's team. */
+export const lacksOveralls = (error: { code?: string } | null) => !!error && ["PGRST205", "PGRST204", "42P01", "42703"].includes(error.code ?? "");
+
+/** An overall as the activities list shows it: its quests and teams counted, and how many quests are final. */
+export type OverallSummary = { id: string; name: string; questCount: number; finalCount: number; teamCount: number };
+
+/** The overalls an admin manages, newest first: an organizer's own, or with null the super admin's. Null before migration 056. */
+export async function listOveralls(ownerId: string | null): Promise<OverallSummary[] | null> {
+  await connection();
+  const query = db()
+    .from("overalls")
+    .select("id, name, activities(session_state, live_scoring, signed_off_at), overall_teams(count)")
+    .order("created_at", { ascending: false });
+  const { data, error } = await (ownerId ? query.eq("owner_id", ownerId) : query.is("owner_id", null));
+  if (lacksOveralls(error)) return null;
+  fail(error);
+  type Row = {
+    id: string;
+    name: string;
+    activities: { session_state: string; live_scoring: boolean; signed_off_at: string | null }[];
+    overall_teams: { count: number }[];
+  };
+  return (data as Row[]).map((r) => ({
+    id: r.id,
+    name: r.name,
+    questCount: r.activities.length,
+    finalCount: r.activities.filter((a) => a.session_state === "ended" && (a.live_scoring || a.signed_off_at !== null)).length,
+    teamCount: r.overall_teams[0]?.count ?? 0,
+  }));
+}
+
+/** An overall with its teams and quests (each its board), and the owner's events that could join it. */
+export type Overall = {
+  id: string;
+  name: string;
+  ownerId: string | null;
+  teams: { id: string; name: string }[];
+  quests: { board: Board; weight: number }[];
+  /** The owner's events in no overall, not archived: what Add a quest offers. */
+  open: { id: string; name: string }[];
+};
+
+/** An overall (see overall.ts), or null when there's none, or before migration 056. */
+export async function getOverall(id: string): Promise<Overall | null> {
+  await connection();
+  if (!isUuid(id)) return null;
+  const [overall, teams, quests] = await Promise.all([
+    db().from("overalls").select("id, name, owner_id").eq("id", id).maybeSingle(),
+    db().from("overall_teams").select("id, name").eq("overall_id", id).order("position").order("id"),
+    db().from("activities").select("id, overall_weight").eq("overall_id", id).order("created_at"),
+  ]);
+  if (lacksOveralls(overall.error) || !overall.data) return null;
+  fail(overall.error);
+  fail(teams.error);
+  fail(quests.error);
+  const row = overall.data as { id: string; name: string; owner_id: string | null };
+  const open = db().from("activities").select("id, name").eq("kind", "event").is("overall_id", null).is("archived_at", null).order("created_at");
+  const [boards, others] = await Promise.all([
+    Promise.all((quests.data as { id: string; overall_weight: number | string | null }[]).map(async (q) => ({ board: await getBoard(q.id), weight: Number(q.overall_weight ?? 0) }))),
+    row.owner_id ? open.eq("owner_id", row.owner_id) : open.is("owner_id", null),
+  ]);
+  fail(others.error);
+  return {
+    id: row.id,
+    name: row.name,
+    ownerId: row.owner_id,
+    teams: teams.data as { id: string; name: string }[],
+    quests: boards.filter((q): q is { board: Board; weight: number } => q.board !== null),
+    open: others.data as { id: string; name: string }[],
+  };
 }

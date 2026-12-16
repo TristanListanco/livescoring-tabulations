@@ -3,8 +3,8 @@ import { correctionView, type Correction, type CorrectionView } from "./correcti
 import { getActivityNotes, getActivitySignatories, getAdmin, getCorrections, getEntryDetails, getRoundSignatures, getSignatures, withBreakdowns } from "./data";
 import { awaitingSignoff, cutChair, cutPlan, finalCutRound, judgesForRounds, partsOf, partWeights, programOrder, roundBoard, roundLabel, roundPool, roundProgress, roundReleased, standings, standingsBy, type StandingRow } from "./pageant";
 // Drawn on a worker thread, so a big PDF doesn't hold up other requests to this server (see pdf.ts).
-import { pdfDrawnOn, renderJudgeSheetsPdf, renderNotesPdf, renderResultsPdf, renderStandingsPdf } from "./pdf";
-import type { ReportOrganizer, StandingsSheet } from "./results-pdf";
+import { pdfDrawnOn, renderJudgeSheetsPdf, renderNotesPdf, renderOverallPdf, renderResultsPdf, renderStandingsPdf } from "./pdf";
+import type { OverallSheet, ReportOrganizer, StandingsSheet } from "./results-pdf";
 import { formatBound, scoreProgress } from "./scoring";
 import { asSigned, signedOffOf } from "./withdrawn";
 import { combinedBoard, eventParts, judgeTotals, partPoints } from "./event-parts";
@@ -304,3 +304,16 @@ export async function exportResponse(board: Board, search: URLSearchParams): Pro
   });
 }
 
+
+/** An overall's standings as a PDF (see overall.ts): provisional until every quest is final, and says so. */
+export async function overallResponse(sheet: OverallSheet, ownerId: string | null, search: URLSearchParams): Promise<Response> {
+  const pdf = await renderOverallPdf(sheet, { timeZone: search.get("tz") ?? undefined, organizer: await reportOrganizer(ownerId) });
+  return new Response(new Uint8Array(pdf), {
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="${base(sheet.name)}-overall-standings.pdf"`,
+      "Cache-Control": "no-store",
+      "Server-Timing": `pdf;desc=${pdfDrawnOn()}`,
+    },
+  });
+}

@@ -763,6 +763,55 @@ export function renderStandingsPdf(
   return renderToBuffer(<StandingsDocument board={board} sheet={sheet} info={{ generatedAt: generatedAt(timeZone), organizer, signatories }} />);
 }
 
+/** An overall's standings (see overall.ts), as the PDF lists them: each team's points in each quest, in quest order. */
+export type OverallSheet = {
+  name: string;
+  quests: { name: string; weight: number }[];
+  rows: { team: string; rank: number | null; points: (number | null)[]; total: number }[];
+  /** "Final", or "Provisional: 1 of 3 quests final". */
+  status: string;
+};
+
+function OverallDocument({ sheet, info }: { sheet: OverallSheet; info: ReportInfo }) {
+  const points = (n: number | null) => (n === null ? "—" : n.toFixed(2));
+  const meta = `${sheet.status}. A team’s points in a quest: its weight × the team’s entry’s result ÷ the quest’s maximum.`;
+  return (
+    <Document title={`${sheet.name}, overall standings`} author="Tabulous" creator="Tabulous">
+      <Page size="A4" orientation={sheet.quests.length > 4 ? "landscape" : "portrait"} style={s.page}>
+        <Header info={info} title={sheet.name} subtitle="Overall standings" meta={meta} />
+        <View style={s.table}>
+          <View style={s.headRow} fixed>
+            <Text style={[s.cell, s.rank]}>Rank</Text>
+            <Text style={[s.cell, s.entry]}>Team</Text>
+            {sheet.quests.map((q, i) => (
+              <Text key={i} style={[s.cell, s.judge]}>
+                {`${q.name} (${formatBound(q.weight)}%)`}
+              </Text>
+            ))}
+            <Text style={[s.cell, s.average]}>Total</Text>
+          </View>
+          {sheet.rows.map((row, i) => (
+            <View key={i} style={s.row} wrap={false}>
+              <Text style={[s.cell, s.rank]}>{row.rank === null ? "—" : String(row.rank)}</Text>
+              <Text style={[s.cell, s.entry]}>{row.team}</Text>
+              {row.points.map((p, j) => (
+                <Text key={j} style={[s.cell, s.judge]}>
+                  {points(p)}
+                </Text>
+              ))}
+              <Text style={[s.cell, s.average]}>{points(row.total)}</Text>
+            </View>
+          ))}
+        </View>
+      </Page>
+    </Document>
+  );
+}
+
+export function renderOverallPdf(sheet: OverallSheet, { timeZone, organizer }: { timeZone?: string; organizer: ReportOrganizer | null }): Promise<Buffer> {
+  return renderToBuffer(<OverallDocument sheet={sheet} info={{ generatedAt: generatedAt(timeZone), organizer }} />);
+}
+
 /** Results as a PDF: an event's, or (with `part`, its name) one pageant sub-activity's. */
 /** `corrections`: the applied corrections to this sheet's scores; null before migration 019. */
 export function renderResultsPdf(

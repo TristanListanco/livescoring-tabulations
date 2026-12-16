@@ -1,8 +1,8 @@
 import { parentPort } from "node:worker_threads";
-import { renderJudgeSheetsPdf, renderNotesPdf, renderResultsPdf, renderStandingsPdf } from "./results-pdf";
+import { renderJudgeSheetsPdf, renderNotesPdf, renderOverallPdf, renderResultsPdf, renderStandingsPdf } from "./results-pdf";
 
 /** The PDF worker (see pdf.ts): draws each PDF it's sent and sends it back. */
-const RENDERERS = { renderResultsPdf, renderJudgeSheetsPdf, renderStandingsPdf, renderNotesPdf };
+const RENDERERS = { renderResultsPdf, renderJudgeSheetsPdf, renderStandingsPdf, renderNotesPdf, renderOverallPdf };
 export type PdfKind = keyof typeof RENDERERS;
 export type PdfJob = { id: number; kind: PdfKind; args: unknown[] };
 export type PdfReply = { id: number; pdf: Uint8Array } | { id: number; error: string };

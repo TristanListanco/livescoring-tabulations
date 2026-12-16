@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { listActivities, listArchivedActivities, listAttention, listDrafts, listOrganizerActivities, type ActivitySummary, type Attention } from "@/lib/data";
+import { listActivities, listArchivedActivities, listAttention, listDrafts, listOrganizerActivities, listOveralls, type ActivitySummary, type Attention } from "@/lib/data";
 import { formatBound } from "@/lib/scoring";
 import { requireAdmin } from "@/lib/session";
 import type { Activity } from "@/lib/types";
@@ -121,10 +121,12 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/admin
   // A later page of organizers' activities: those created before this.
   const before = isSuper ? (await searchParams).before : undefined;
   const later = typeof before === "string";
-  const [current, organizers, drafts] = await Promise.all([
+  const [current, organizers, drafts, overalls] = await Promise.all([
     listActivities(isSuper ? null : session.admin.id),
     isSuper ? listOrganizerActivities(later ? before : undefined) : { live: [], activities: [], older: null },
     listDrafts(isSuper ? null : session.admin.id),
+    // Null before migration 056: no overalls, and nothing offers one.
+    listOveralls(isSuper ? null : session.admin.id),
   ]);
   // Live shows first, then the newest (or the next page of older ones).
   const organizerActivities = [...organizers.live, ...organizers.activities];
@@ -150,16 +152,44 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/admin
         <h1 className="title">Activities</h1>
         {/* An empty list offers it under its title instead (see EmptyList). */}
         {!empty && (
-          <Link href="/admin/new" className="btn btn-primary">
-            New activity
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            {overalls && (
+              <Link href="/admin/overall/new" className="btn btn-quiet">
+                New overall
+              </Link>
+            )}
+            <Link href="/admin/new" className="btn btn-primary">
+              New activity
+            </Link>
+          </div>
         )}
       </div>
-
 
       {/* Nothing yet, or everything archived (the archived ones are in the sidebar). */}
       {empty && (
         <EmptyList title={allArchived ? "No current activities" : "No activities yet"} action={allArchived ? "New activity" : "Create an activity"} href="/admin/new" />
+      )}
+
+      {/* Teams ranked across several events, each a weighted quest (see overall.ts). */}
+      {overalls && overalls.length > 0 && (
+        <section aria-labelledby="overalls" className="mt-10">
+          <h2 id="overalls" className="title-sm">
+            Overalls
+          </h2>
+          <ul className="card stagger mt-4 divide-y divide-line">
+            {overalls.map((o) => (
+              <li key={o.id} className="group relative flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-3.5 hover:bg-mint/60">
+                <Link href={`/admin/overall/${o.id}`} className="min-w-0 font-semibold text-regal wrap-anywhere after:absolute after:inset-0 group-hover:underline">
+                  {o.name}
+                </Link>
+                <p className="hint tabular">
+                  {o.questCount} {o.questCount === 1 ? "quest" : "quests"} · {o.teamCount} {o.teamCount === 1 ? "team" : "teams"} ·{" "}
+                  {o.questCount > 0 && o.finalCount === o.questCount ? "Final" : `${o.finalCount} of ${o.questCount} final`}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {drafts.length > 0 && (
