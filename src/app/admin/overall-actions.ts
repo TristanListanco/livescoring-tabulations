@@ -177,10 +177,15 @@ export const removeTeam = traced("removeTeam", async function removeTeam(teamId:
 export const setEntryTeam = traced("setEntryTeam", async function setEntryTeam(entryId: string, teamId: string | null): Promise<ActionResult> {
   await requireAdmin();
   if (typeof entryId !== "string" || !isUuid(entryId)) return NOT_FOUND;
-  const { data: entry } = await db().from("entries").select("name, activity:activities(overall_id)").eq("id", entryId).maybeSingle();
-  const found = entry as { name: string; activity: { overall_id?: string | null } | null } | null;
-  const overallId = found?.activity?.overall_id;
-  if (!found || !overallId || !(await manageOverall(overallId))) return NOT_FOUND;
+  // Two lookups: entries and activities are linked more than one way (an activity's current entry), so no embed.
+  const { data: entry, error: entryError } = await db().from("entries").select("name, activity_id").eq("id", entryId).maybeSingle();
+  if (entryError) return failed(entryError);
+  const found = entry as { name: string; activity_id: string } | null;
+  if (!found) return NOT_FOUND;
+  const { data: quest, error: questError } = await db().from("activities").select("overall_id").eq("id", found.activity_id).maybeSingle();
+  if (questError) return failed(questError);
+  const overallId = (quest as { overall_id: string | null } | null)?.overall_id;
+  if (!overallId || !(await manageOverall(overallId))) return NOT_FOUND;
   let teamName: string | null = null;
   if (teamId !== null) {
     if (typeof teamId !== "string" || !isUuid(teamId)) return NOT_FOUND;

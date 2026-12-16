@@ -93,9 +93,11 @@ test("an overall ranks teams across quests, each its own event, on score × weig
     ["Cora", "Team B"],
     ["Dan", "Team A"],
   ]) {
-    await page.getByLabel(`${entry}’s team`).selectOption({ label: team });
-    await expect(page.getByLabel(`${entry}’s team`)).toHaveValue(/[0-9a-f-]{36}/);
-    await expect(page.getByLabel(`${entry}’s team`)).toBeEnabled();
+    const select = page.getByLabel(`${entry}’s team`);
+    await select.selectOption({ label: team });
+    // Saved, not just picked: a refused save puts the picker back.
+    await expect(select).toBeEnabled();
+    await expect(select.locator("option:checked")).toHaveText(team);
   }
   await expect(page.getByText("Every participant has a team.")).toBeVisible();
 
