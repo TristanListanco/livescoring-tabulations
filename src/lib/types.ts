@@ -300,6 +300,8 @@ export type Entry = {
   withdrawnAt?: string | null;
   /** Why, as the organizer gave it. Only the organizer's pages carry it, never the audience's. */
   withdrawnReason?: string | null;
+  /** The team it represents in an overall (see overall.ts), or null. Migration 056. */
+  teamId?: string | null;
 };
 
 /** A pageant violation set up in advance, e.g. "Late for call time", 1 point. */

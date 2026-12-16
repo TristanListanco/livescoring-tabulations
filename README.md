@@ -62,6 +62,10 @@ Use two Supabase projects, each set up with `schema.sql`: one for the live site,
 6. Use **Reset scores** after a rehearsal to start clean, from **Settings > Test site tools**. It also deletes the judges' notes, signs every judge's device out (judges sign in again with their codes, and you approve the new devices) and puts the session back to not started. Neither is on the live (production) site, nor in any other production build (a Vercel preview, or `npm start` on a laptop) unless `TEST_TOOLS=on` says it uses a testing database.
 7. After the last entry, end the session. The Session tab then shows **Download results PDF**.
 
+### Overall standings across events
+
+When several events (quests) count towards one champion team, each with its own participants and judges, make an **overall** from the activities list (**New overall**). Add each event as a quest with its weight (35%, 30%, …), add the teams, and give each quest's entries their team. A team's points in a quest are the weight times its entry's result over the event's maximum (85 of 100 in a 35% quest is 29.75), and the overall ranks the teams on their totals. It's provisional until every quest's results are final (ended, and signed off if deliberated). **Download PDF** on the overall's page gives the standings. Each quest is still run, judged and exported as its own event.
+
 ### Many activities at once (breakout sessions)
 
 Fourteen activities live at once with three judges each (42 judges' devices, a desk and an LED wall per room) were load tested on the testing project: all their screens stayed connected and scores kept arriving, with room to spare, at many times the pace of a real show. Two things decide whether a long day holds up:

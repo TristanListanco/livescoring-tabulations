@@ -1065,6 +1065,34 @@ create index if not exists assistance_open_idx on public.assistance_requests (ac
 -- A judge's calls, newest first: their screen reads the latest on every render (migration 049).
 create index if not exists assistance_judge_idx on public.assistance_requests (judge_id, created_at desc);
 
+-- Overalls ---------------------------------------------------------------------
+-- An overall (migration 056): several events, its quests, each with its own entries and judges and a weight, and the
+-- teams their entries represent. Teams are ranked on each quest's result for their entry times its weight.
+create table if not exists public.overalls (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null check (length(btrim(name)) > 0),
+  -- The organizer who owns it, as an activity's owner_id: null means only the super admin manages it.
+  owner_id   uuid references public.admins (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists overalls_owner_idx on public.overalls (owner_id);
+create table if not exists public.overall_teams (
+  id         uuid primary key default gen_random_uuid(),
+  overall_id uuid not null references public.overalls (id) on delete cascade,
+  name       text not null check (length(btrim(name)) > 0),
+  position   integer not null default 0
+);
+create index if not exists overall_teams_overall_idx on public.overall_teams (overall_id);
+-- A quest: an event in an overall, and its weight there.
+alter table public.activities add column if not exists overall_id uuid references public.overalls (id) on delete set null;
+alter table public.activities add column if not exists overall_weight numeric(5, 2);
+alter table public.activities drop constraint if exists activities_overall_weight_check;
+alter table public.activities add constraint activities_overall_weight_check check (overall_weight is null or (overall_weight > 0 and overall_weight <= 100));
+create index if not exists activities_overall_idx on public.activities (overall_id) where overall_id is not null;
+-- The team an entry represents; a team has at most one entry in each quest.
+alter table public.entries add column if not exists team_id uuid references public.overall_teams (id) on delete set null;
+create unique index if not exists entries_one_per_team_idx on public.entries (activity_id, team_id) where team_id is not null;
+
 -- Row level security ---------------------------------------------------------
 -- None of these tables has a policy, so only the secret key (the server) can read or write them. The public key
 -- reads only activity_changes (see Realtime below).
@@ -1087,6 +1115,8 @@ alter table public.activity_signoffs enable row level security;
 alter table public.round_signatures enable row level security;
 alter table public.round_signoffs enable row level security;
 alter table public.entries      enable row level security;
+alter table public.overalls     enable row level security;
+alter table public.overall_teams enable row level security;
 alter table public.scores       enable row level security;
 alter table public.rounds       enable row level security;
 alter table public.activity_drafts enable row level security;

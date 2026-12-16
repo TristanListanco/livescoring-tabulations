@@ -280,3 +280,16 @@ From then on it isn't ranked anywhere (`rankEntries`, `standingsBy`: last, no av
 | Withdrawn or reinstated only when it can't undo what's decided | **S** `withdrawGap`, `reinstateGap` |
 | The reason stays the organizer's | **S** `loadPublicBoard` |
 | Names and details don't change under judges' signatures: not in an event's deliberation once a judge has signed, nor in a pageant for a candidate ranked by a sub-activity being deliberated or signed off | **S** `relabelGap` (`renameEntry`, `setEntryFields`) |
+
+## 17. Overall
+
+**Lives in:** `overalls`, `overall_teams`, `activities.overall_id` and `overall_weight`, `entries.team_id` (migration 056). The rules are in `overall.ts`.
+
+An overall has no phases of its own: its standings follow its quests'. A team's points in a quest count once its entry is scored by every judge (`overallStandings`); the overall is final once every quest is (`questFinal`: ended, and signed off if deliberated). Adding or removing a quest, its weight, the teams and which entry is whose can change at any time, and change only the overall, never a quest's own results.
+
+| Guard | Where |
+|-------|-------|
+| A quest is one of the overall's owner's events, not archived, in no other overall | **S** `addQuest` |
+| A team has at most one entry in each quest | **D** `entries_one_per_team_idx`; **U** a team already given one isn’t offered |
+| A weight is more than 0 and at most 100 | **D** `activities_overall_weight_check`; **S** `readWeight` |
+| Only the overall's owner (the super admin when it has none) sees or changes it | **S** `manageOverall`, `canManageActivity` |

@@ -129,3 +129,4 @@ export const renderResultsPdf: typeof here.renderResultsPdf = (...args) => draw(
 export const renderJudgeSheetsPdf: typeof here.renderJudgeSheetsPdf = (...args) => draw("renderJudgeSheetsPdf", args);
 export const renderStandingsPdf: typeof here.renderStandingsPdf = (...args) => draw("renderStandingsPdf", args);
 export const renderNotesPdf: typeof here.renderNotesPdf = (...args) => draw("renderNotesPdf", args);
+export const renderOverallPdf: typeof here.renderOverallPdf = (...args) => draw("renderOverallPdf", args);
