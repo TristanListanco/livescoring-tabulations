@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useActionState, useOptimistic, useRef, useState, useTransition } from "react";
 import { Avatar } from "@/components/avatar";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PhotoPicker } from "@/components/photo-picker";
@@ -71,6 +71,8 @@ export function PartJudges({
   const [on, setOn] = useState(set);
   const [result, setResult] = useState<ActionResult | null>(null);
   const [pending, start] = useTransition();
+  // A tick shows at once, while it saves; the saved parts come back with the page.
+  const [shown, pick] = useOptimistic(judges, (now, { id, ids }: { id: string; ids: string[] }) => now.map((j) => (j.id === id ? { ...j, parts: ids } : j)));
   if (locked && !set) return null;
   const partsOf = (judge: Judge) => judge.parts ?? parts.map((p) => p.id);
   const toggle = (next: boolean) => {
@@ -86,11 +88,12 @@ export function PartJudges({
     const ids = ticked ? [...partsOf(judge), partId] : partsOf(judge).filter((id) => id !== partId);
     const names = parts.filter((p) => ids.includes(p.id));
     start(async () => {
+      pick({ id: judge.id, ids });
       const r = await reach(() => setJudgeParts(judge.id, ids));
       setResult(toastSaved(r, `${judge.name}: ${names.length === parts.length ? "every part" : listNames(names)}`));
     });
   };
-  const nobody = parts.filter((p) => !judges.some((j) => partsOf(j).includes(p.id)));
+  const nobody = parts.filter((p) => !shown.some((j) => partsOf(j).includes(p.id)));
   return (
     <section aria-labelledby="part-judges" className="card mt-6 space-y-2 p-5">
       <div className="flex items-center gap-4">
@@ -105,7 +108,7 @@ export function PartJudges({
       </p>
       {on && (
         <ul className="divide-y divide-line pl-16">
-          {judges.map((judge) => {
+          {shown.map((judge) => {
             const mine = partsOf(judge);
             return (
               <li key={judge.id} role="group" aria-labelledby={`${judge.id}-parts`} className="flex flex-wrap items-center gap-x-5 gap-y-2 py-3">

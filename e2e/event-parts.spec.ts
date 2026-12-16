@@ -351,16 +351,24 @@ test.describe.serial("an event whose parts have their own judges", () => {
       await rest(`judges?id=eq.${id}`, { devices_updated_at: new Date().toISOString() }, "PATCH");
       return p;
     };
+    // A score in, on the judge's screen and in the database.
+    const scoreOwn = async (p: Page, judgeId: string, entryId: string, value: string) => {
+      await tapScore(p, value);
+      await p.getByRole("button", { name: "Submit score" }).click();
+      await p.getByRole("dialog").getByRole("button", { name: "Submit", exact: true }).click();
+      await expect.poll(async () => (await read<unknown[]>(`scores?judge_id=eq.${judgeId}&entry_id=eq.${entryId}&select=value`)).length, REALTIME).toBe(1);
+    };
     const benPhone = await phone("B", ben);
     const anaPhone = await phone("A", ana);
     // Ben scores Agila on Other matter only: no parts to pick between.
     await expect(benPhone.getByRole("heading", { level: 1 })).toHaveText("Agila", REALTIME);
     await expect(benPhone.getByText("Other matter").first()).toBeVisible();
     await expect(benPhone.getByRole("navigation", { name: "Parts" })).toHaveCount(0);
-    await submitScore(benPhone, "Agila", "7");
+    await scoreOwn(benPhone, ben, agila, "7");
+    await expect(benPhone.getByText("Wait for the next entry. It shows here once every judge has scored.")).toBeVisible(REALTIME);
     // Ana scores it on Presentation at the same time.
     await expect(anaPhone.getByRole("heading", { level: 1 })).toHaveText("Agila", REALTIME);
-    await submitScore(anaPhone, "Agila", "8");
+    await scoreOwn(anaPhone, ana, agila, "8");
 
     // The database refuses a score on a part that isn't the judge's.
     const refused = await send("scores", { activity_id: own.id, judge_id: ben, entry_id: agila, round_id: part.presentation, value: 5 });

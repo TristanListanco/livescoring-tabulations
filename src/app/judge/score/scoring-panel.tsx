@@ -1432,7 +1432,7 @@ function WaitingCard({
           : view.kind === "scored" && partsLeft
             ? partsLeft.length
               ? { title: "Your score is in", body: `Next, score ${view.entry.name} in ${partsLeft[0].name}.` }
-              : { title: "You’ve scored every part", body: "Wait for the next candidate. The organizer shows them once every judge has scored." }
+              : { title: "You’ve scored every part", body: `Wait for the next ${noun}. It shows here once every judge has scored.` }
             : reopened && view.kind === "scored"
               ? { title: "Your score is in", body: "You can change it until the deliberation." }
               : ((ownPace ? ownPaceCopy[view.kind] : undefined) ?? (movesEntries ? tabulatorCopy[view.kind] : undefined) ?? copy[view.kind]);
