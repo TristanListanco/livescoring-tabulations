@@ -131,3 +131,114 @@ test.describe.serial("judges at their own pace", () => {
     await benPhone.context().close();
   });
 });
+
+// An event judged in parts at its judges' own pace, as a deliberated pageant sub-activity in parts can be: set in
+// Settings, Presentation 80% and Other matter 20%, set up entry by entry (which own pace turns off). No entry or part
+// is shown: each judge picks the part from the row above their screen, and the entry.
+test.describe.serial("judges at their own pace, in parts", () => {
+  const parted = { id: randomUUID(), publicId: randomBytes(5).toString("hex") };
+  const round = { parts: randomUUID(), presentation: randomUUID(), other: randomUUID() };
+  const cara = randomUUID();
+  const dan = randomUUID();
+  const partsNav = (p: Page) => p.getByRole("navigation", { name: "Parts" });
+
+  test.beforeAll(async () => {
+    await restOk("activities", { id: parted.id, name: `E2E Own pace in parts ${RUN}`, public_id: parted.publicId, min_score: 0, max_score: 100, decimals: 2, live_scoring: false });
+    const row = (id: string, name: string, position: number, weight: number, parent: string | null) => ({
+      id,
+      activity_id: parted.id,
+      segment: "preliminary",
+      name,
+      position,
+      weight,
+      cut_size: null,
+      cut_basis: [],
+      scoring_mode: "simple",
+      min_score: 1,
+      max_score: 10,
+      decimals: 2,
+      criteria: [],
+      criteria_display: "percent",
+      timer_seconds: null,
+      live_scoring: false,
+      candidate_order: parent === null,
+      parent_id: parent,
+    });
+    await restOk("rounds", [row(round.parts, "Parts", 0, 100, null)]);
+    await restOk("rounds", [row(round.presentation, "Presentation", 0, 80, round.parts), row(round.other, "Other matter", 1, 20, round.parts)]);
+    await restOk("judges", [
+      { id: cara, activity_id: parted.id, name: "Cara Lim", first_name: "Cara", last_name: "Lim", position: 0, is_chair: true },
+      { id: dan, activity_id: parted.id, name: "Dan Reyes", first_name: "Dan", last_name: "Reyes", position: 1, is_chair: false },
+    ]);
+    await restOk("judge_access", [
+      { judge_id: cara, code: code("C") },
+      { judge_id: dan, code: code("D") },
+    ]);
+    await restOk("entries", ["Agila", "Bagwis"].map((name, position) => ({ activity_id: parted.id, name, position })));
+  });
+
+  test.afterAll(async () => {
+    await rest(`activities?id=eq.${parted.id}`, undefined, "DELETE");
+  });
+
+  test("Settings turns it on, and the parts follow", async ({ page }) => {
+    await signInAsSuperAdmin(page);
+    await page.goto(`/admin/${parted.id}?tab=settings`);
+    await expect(page.getByText("Entry by entry, each scored on every part")).toBeVisible();
+    await page.getByRole("switch", { name: "Judges score at their own pace" }).click();
+    await expect(page.getByText("At the judges’ own pace: each picks the part and the entry")).toBeVisible(REALTIME);
+    const rounds = (await (await rest(`rounds?activity_id=eq.${parted.id}&select=independent_scoring,candidate_order`)).json()) as {
+      independent_scoring: boolean;
+      candidate_order: boolean;
+    }[];
+    expect(rounds).toEqual(Array(3).fill({ independent_scoring: true, candidate_order: false }));
+  });
+
+  test("each judge picks the part and the entry, and the chair starts the deliberation once every part is in", async ({ browser, page }) => {
+    const caraPhone = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
+    const danPhone = await (await browser.newContext({ ...devices["Pixel 7"] })).newPage();
+    await judgePhone(caraPhone, code("C"), cara);
+    await judgePhone(danPhone, code("D"), dan);
+    await expect(caraPhone.getByRole("heading", { level: 1 })).toHaveText("Waiting for the organizer to start", REALTIME);
+
+    // The desk starts it: no part to put on judges' screens, only how many part scores are in.
+    await signInAsSuperAdmin(page);
+    await page.goto(`/admin/${parted.id}?tab=session`);
+    await page.getByRole("button", { name: "Start session" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Start session" }).click();
+    await expect(page.getByText("Judges score at their own pace")).toBeVisible(REALTIME);
+    await expect(page.getByText("0 of 8 part scores in")).toBeVisible();
+    await expect(partsNav(page)).toHaveCount(0);
+
+    // Cara starts on the first part and, once she's scored both entries in it, is moved on to the next.
+    await expect(partsNav(caraPhone).locator('[aria-current="page"]')).toHaveText("Presentation", REALTIME);
+    await score(caraPhone, "Agila", "8");
+    await score(caraPhone, "Bagwis", "7");
+    await expect(partsNav(caraPhone).locator('[aria-current="page"]')).toHaveText("Other matter", REALTIME);
+    await expect(partsNav(caraPhone).getByRole("link", { name: "Presentation scored" })).toBeVisible();
+    await score(caraPhone, "Agila", "6");
+    await score(caraPhone, "Bagwis", "9");
+    await expect(caraPhone.getByRole("heading", { level: 1 })).toHaveText("You’ve scored every entry");
+    await expect(caraPhone.getByText("You start the deliberation here once every judge has scored every entry.")).toBeVisible();
+    await expectAccessible(caraPhone);
+    await expect(page.getByText("4 of 8 part scores in")).toBeVisible(REALTIME);
+
+    // Dan picks the other part first: done with it, he stays on it until he goes on.
+    await partsNav(danPhone).getByRole("link", { name: "Other matter" }).click();
+    await expect(partsNav(danPhone).locator('[aria-current="page"]')).toHaveText("Other matter", REALTIME);
+    await score(danPhone, "Agila", "7");
+    await score(danPhone, "Bagwis", "8");
+    await expect(danPhone.getByRole("heading", { level: 1 })).toHaveText("You’ve scored every entry in Other matter");
+    await danPhone.getByRole("link", { name: "Next: Presentation" }).click();
+    await score(danPhone, "Agila", "9");
+    await score(danPhone, "Bagwis", "6");
+    await expect(page.getByText("8 of 8 part scores in")).toBeVisible(REALTIME);
+
+    // Every part is in: the chair starts the deliberation from her screen.
+    await caraPhone.getByRole("button", { name: "Start deliberation" }).click({ timeout: REALTIME.timeout });
+    await caraPhone.getByRole("dialog", { name: "Start the deliberation?" }).getByRole("button", { name: "Start deliberation" }).click();
+    await expect(caraPhone.getByRole("heading", { level: 1 })).toHaveText("Deliberation", REALTIME);
+    await caraPhone.context().close();
+    await danPhone.context().close();
+  });
+});

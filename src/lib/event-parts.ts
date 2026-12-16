@@ -1,4 +1,4 @@
-import { partsOf, partWeights, standingsBy, type StandingRow, type Weight } from "./pageant";
+import { judgesFor, partsOf, partWeights, standingsBy, type StandingRow, type Weight } from "./pageant";
 import { eventDeductions, isWithdrawn, rankEntries } from "./scoring";
 import type { Board, Round, Score } from "./types";
 
@@ -16,6 +16,19 @@ export function eventParts(board: Pick<Board, "activity" | "rounds">): Round[] {
   return container ? partsOf(board.rounds, container.id) : [];
 }
 
+/**
+ * Whether an event's parts have their own judges: some judge scores only some of its parts (Judge.parts, see onPanel),
+ * so no judge has a total of their own and its total is each part's average over its own judges. Only after a
+ * deliberation (see setJudgeParts).
+ */
+export const ownJudges = (board: Pick<Board, "activity" | "rounds" | "judges">) => hasEventParts(board) && board.judges.some((j) => !!j.parts);
+
+/** Why an event's parts can't be judged yet: one with nobody to judge it (see ownJudges). Null when each has a judge. */
+export function partGap(board: Pick<Board, "activity" | "rounds" | "judges">): string | null {
+  const empty = eventParts(board).find((p) => judgesFor(board, p).length === 0);
+  return empty ? `Nobody judges ${empty.name}. Choose its judges on the Judges tab.` : null;
+}
+
 /** An event's part that holds the others: what's on judges' screens when they're judged entry by entry. */
 export const partsContainer = (board: Pick<Board, "activity" | "rounds">): Round | null =>
   hasEventParts(board) ? (board.rounds.find((r) => r.parentId === null) ?? null) : null;
@@ -25,11 +38,14 @@ export const partsContainer = (board: Pick<Board, "activity" | "rounds">): Round
  * each part counting for its share (its score as a share of its highest, times its weight), out of 100. A judge counts
  * for an entry only once they've scored it on every part. The average of these is the parts' averages weighted, so
  * the ranking, its ties, the deliberation and every results sheet work on it as they do for an event judged as a
- * whole. Its rounds are left out, so it's worked out once; an event judged as a whole comes back as it is.
+ * whole. Its rounds are left out, so it's worked out once; an event judged as a whole comes back as it is. Parts with
+ * their own judges: see panelTotals.
  */
 export function combinedBoard(board: Board): Board {
   const parts = eventParts(board);
   if (!parts.length) return board;
+  const activity = { ...board.activity, scoringMode: "simple" as const, criteria: [], min: 0, max: 100 };
+  if (ownJudges(board)) return { ...board, activity, rounds: [], ...panelTotals(board, parts) };
   const byPart = new Map(parts.map((p) => [p.id, p]));
   const given = new Map<string, Map<string, number>>();
   for (const s of board.scores) {
@@ -50,13 +66,37 @@ export function combinedBoard(board: Board): Board {
   }
   // Held back (see withheldScores): a judge counts as having scored once they've scored every part.
   const scored = board.scored ? combinedMarks(board.scored, parts) : undefined;
-  return {
-    ...board,
-    activity: { ...board.activity, scoringMode: "simple", criteria: [], min: 0, max: 100 },
-    rounds: [],
-    scores,
-    ...(scored ? { scored } : {}),
-  };
+  return { ...board, activity, rounds: [], scores, ...(scored ? { scored } : {}) };
+}
+
+/**
+ * Parts with their own judges (see ownJudges): an entry's total once every part's judges have all scored it, each part
+ * its average over its own judges at its share, out of 100. Every judge carries that total, so their average is it and
+ * an entry counts as every judge's at once; held back, a mark for every judge then. Before that, nothing.
+ */
+function panelTotals(board: Board, parts: Round[]): Pick<Board, "scores" | "scored"> {
+  const panels = parts.map((part) => ({ part, judges: judgesFor(board, part).map((j) => j.id) }));
+  const key = (roundId: string | null | undefined, entryId: string, judgeId: string) => `${roundId}|${entryId}|${judgeId}`;
+  const values = new Map(board.scores.map((s) => [key(s.roundId, s.entryId, s.judgeId), s.value]));
+  const marked = new Set([...(board.scored ?? []), ...board.scores].map((s) => key(s.roundId, s.entryId, s.judgeId)));
+  const complete = (entryId: string, has: (k: string) => boolean) =>
+    panels.every(({ part, judges }) => judges.length > 0 && judges.every((j) => has(key(part.id, entryId, j))));
+  const scores = board.entries.flatMap((entry) => {
+    if (!complete(entry.id, (k) => values.has(k))) return [];
+    let total = 0;
+    for (const { part, judges } of panels) {
+      const average = judges.reduce((n, j) => n + values.get(key(part.id, entry.id, j))!, 0) / judges.length;
+      total += (part.weight * average) / (part.max > 0 ? part.max : 1);
+    }
+    // Rounded past any decimals shown, as combinedBoard's are.
+    const value = Math.round(total * 1e6) / 1e6;
+    return board.judges.map((j) => ({ entryId: entry.id, judgeId: j.id, value, roundId: null }));
+  });
+  if (!board.scored) return { scores };
+  const scored = board.entries
+    .filter((e) => complete(e.id, (k) => marked.has(k)))
+    .flatMap((e) => board.judges.map((j) => ({ entryId: e.id, judgeId: j.id, roundId: null })));
+  return { scores, scored };
 }
 
 /**
@@ -87,7 +127,8 @@ export function partPoints(board: Board): { weights: Weight[]; rows: StandingRow
  */
 export function judgeTotals(board: Board): { weights: Weight[]; byJudge: Map<string, StandingRow[]> } | null {
   const container = partsContainer(board);
-  if (!container) return null;
+  // Parts with their own judges: no judge has a total (see ownJudges).
+  if (!container || ownJudges(board)) return null;
   const weights = partWeights(board.rounds, container);
   const byJudge = new Map<string, StandingRow[]>();
   for (const judge of board.judges) {
@@ -108,18 +149,18 @@ export function partsAddUp(rows: StandingRow[], places: number): boolean {
 }
 
 /**
- * How many of an event's part scores are in, out of every judge's on every part for every entry still in: a count that
+ * How many of an event's part scores are in, out of each part's judges' on it for every entry still in: a count that
  * moves with each score, where combinedBoard's counts an entry only once a judge has scored it on every part. Held
  * back, the marks of who has scored. Nothing for an event judged as a whole.
  */
 export function partProgress(board: Board): { submitted: number; possible: number } | null {
   const parts = eventParts(board);
   if (!parts.length) return null;
-  const ids = new Set(parts.map((p) => p.id));
-  const judges = new Set(board.judges.map((j) => j.id));
+  // Each part's own judges (see onPanel): every judge's, unless the parts have their own.
+  const panels = new Map(parts.map((p) => [p.id, new Set(judgesFor(board, p).map((j) => j.id))]));
   const still = new Set(board.entries.filter((e) => !isWithdrawn(e)).map((e) => e.id));
-  const given = (board.scored ?? board.scores).filter((s) => !!s.roundId && ids.has(s.roundId) && judges.has(s.judgeId) && still.has(s.entryId));
-  return { submitted: given.length, possible: judges.size * still.size * parts.length };
+  const given = (board.scored ?? board.scores).filter((s) => !!s.roundId && !!panels.get(s.roundId)?.has(s.judgeId) && still.has(s.entryId));
+  return { submitted: given.length, possible: [...panels.values()].reduce((n, judges) => n + judges.size * still.size, 0) };
 }
 
 function combinedMarks(marks: NonNullable<Board["scored"]>, parts: Round[]): NonNullable<Board["scored"]> {

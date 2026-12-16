@@ -5,12 +5,12 @@ import { correctionView, withoutValues, type Correction } from "@/lib/correction
 import { activityChangedAt, getActivityAccessCodes, getActivityNotes, getActivitySignatories, getAdminBoard, getBoard, getCorrections, getEntryDetails, getRoundSignatures, getSignatures, listActivityDevices, listAdmins, resultsReleased, withBreakdowns, withEntryDetails } from "@/lib/data";
 import { awardStandings, awardTies } from "@/lib/awards";
 import { deliberationResults } from "@/lib/deliberation";
-import { combinedBoard } from "@/lib/event-parts";
+import { combinedBoard, eventParts } from "@/lib/event-parts";
 import { chairMovesEntries, judgesLocked, startReady } from "@/lib/judging";
 import { testToolsAllowed } from "@/lib/environment";
 import { siteOrigin } from "@/lib/origin";
 import { qrSvg } from "@/lib/qr";
-import { deliberatingRound, expectedScores, programProgress, roundReleased, withheldRounds } from "@/lib/pageant";
+import { deliberatingRound, expectedScores, onPanel, programProgress, roundReleased, withheldRounds } from "@/lib/pageant";
 import { scoreProgress, withheldScores } from "@/lib/scoring";
 import { canManageActivity, currentAdmin, requireAdmin, type AdminSession } from "@/lib/session";
 import type { Board } from "@/lib/types";
@@ -72,6 +72,7 @@ export default async function ActivityPage({ params, searchParams }: PageProps<"
   if (!canSee(session, board)) notFound();
 
   const { activity, judges, entries, scores } = board;
+  const parts = eventParts(board);
   // Before judging starts the organizer needs the judges' codes; once it's live, the session controls.
   const pageant = activity.kind === "pageant";
   const archived = activity.archivedAt !== null;
@@ -223,8 +224,17 @@ export default async function ActivityPage({ params, searchParams }: PageProps<"
               codes={codes}
               scoredBy={scoredBy}
               entryCount={entries.length}
-              // A pageant judge scores each candidate once per sub-activity (or part) on their panel.
-              expected={pageant ? Object.fromEntries(judges.map((j) => [j.id, expectedScores(board, j)])) : undefined}
+              // A pageant judge scores each candidate once per sub-activity (or part) on their panel; an event's, each
+              // entry once per part they judge.
+              expected={
+                pageant
+                  ? Object.fromEntries(judges.map((j) => [j.id, expectedScores(board, j)]))
+                  : parts.length
+                    ? Object.fromEntries(judges.map((j) => [j.id, entries.length * parts.filter((p) => onPanel(j, p)).length]))
+                    : undefined
+              }
+              // Parts with their own judges come with a deliberation (see ownJudges).
+              parts={!activity.liveScoring && parts.length ? parts.map(({ id, name }) => ({ id, name })) : undefined}
               locked={judgesLocked(activity)}
               // While the preliminary runs, pageant proper's own judges can still change, until it starts.
               properOpen={pageant && judgesLocked(activity) && editable(activity, "judges", "proper")}

@@ -111,6 +111,8 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
   const [parts, setParts] = useState<PartDraft[]>(start.parts);
   const [partOrder, setPartOrder] = useState(start.partOrder);
   const [deductions, setDeductions] = useState<DeductionDraft[] | null>(start.deductions);
+  // Judges score at their own pace (without live scoring): in parts, each picks the part and the entry, with no timer.
+  const ownPace = liveScoring === false && independentScoring;
   // The parts as the pageant form's parts editor takes them: one sub-activity worth the whole score.
   const partsRound: RoundDraft = {
     key: "event",
@@ -123,7 +125,8 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
     cutSize: "",
     cutBasis: null,
     parts,
-    byCandidate: partOrder === "entry",
+    byCandidate: partOrder === "entry" && !ownPace,
+    ownPace,
   };
   // Row keys count up within this form (never a module-wide counter, which the server would keep across requests).
   const nextKey = useRef(start.judges.length);
@@ -249,7 +252,7 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
 
   // Where each section stands, for the index beside the form on a wide screen.
   const scoringOk = inParts
-    ? checkEventParts(parts, { byEntry: partOrder === "entry", liveScoring: liveScoring ?? true, ownPace: false }, () => "check").ok
+    ? checkEventParts(parts, { byEntry: partOrder === "entry", liveScoring: liveScoring ?? true, ownPace }, () => "check").ok
     : !("error" in checkScoring({ ...scoring, criteria: criteriaForCheck(scoring.criteria) }, () => "check", { maxDecimals: 3 }));
   const judgesNamed = judges.every((j) => j.first.trim() && j.last.trim());
   const sections = [
@@ -312,19 +315,23 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
         {inParts ? (
           <>
             <input type="hidden" name="parts" value={JSON.stringify(parts)} />
-            <fieldset>
-              <legend className="label">Judging order</legend>
-              <div className="flex flex-col gap-2">
-                <label className="flex items-center gap-2.5">
-                  <input type="radio" name="part_order" value="entry" checked={partOrder === "entry"} onChange={() => setPartOrder("entry")} className="size-5" />
-                  Entry by entry: each entry is scored on every part before the next
-                </label>
-                <label className="flex items-center gap-2.5">
-                  <input type="radio" name="part_order" value="part" checked={partOrder === "part"} onChange={() => setPartOrder("part")} className="size-5" />
-                  Part by part: each part goes through every entry, then the next part
-                </label>
-              </div>
-            </fieldset>
+            {ownPace ? (
+              <p className="hint">Judging order: at the judges’ own pace (set under When results go out), each judge picks the part and the entry.</p>
+            ) : (
+              <fieldset>
+                <legend className="label">Judging order</legend>
+                <div className="flex flex-col gap-2">
+                  <label className="flex items-center gap-2.5">
+                    <input type="radio" name="part_order" value="entry" checked={partOrder === "entry"} onChange={() => setPartOrder("entry")} className="size-5" />
+                    Entry by entry: each entry is scored on every part before the next
+                  </label>
+                  <label className="flex items-center gap-2.5">
+                    <input type="radio" name="part_order" value="part" checked={partOrder === "part"} onChange={() => setPartOrder("part")} className="size-5" />
+                    Part by part: each part goes through every entry, then the next part
+                  </label>
+                </div>
+              </fieldset>
+            )}
             <PartsEditor
               round={partsRound}
               name={name.trim() || "the event"}
@@ -349,7 +356,7 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
               onChoose={(what) => setChosen((c) => ({ ...c, [what]: true }))}
             />
             {/* A time limit for each entry, as a pageant's sub-activities have, with either scoring method. */}
-            <TimerField value={timer} onChange={setTimer} ownPace={liveScoring === false && independentScoring} />
+            <TimerField value={timer} onChange={setTimer} ownPace={ownPace} />
           </>
         )}
         <input type="hidden" name="deductions" value={sentDeductions(deductions)} />
@@ -369,19 +376,16 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
             <h3 id="deliberation-options" className="mb-3 font-semibold">
               Deliberation
             </h3>
-            {/* In parts, judges score as each entry (or part) is shown: never at their own pace. */}
-            <input type="hidden" name="independent_scoring" value={independentScoring && !inParts ? "on" : "off"} />
-            {!inParts && (
-              <label className="mb-3 flex max-w-xl items-center gap-3">
-                <input
-                  type="checkbox"
-                  checked={independentScoring}
-                  onChange={(e) => setIndependentScoring(e.target.checked)}
-                  className="size-5 shrink-0 accent-regal"
-                />
-                <span>Judges score at their own pace</span>
-              </label>
-            )}
+            <input type="hidden" name="independent_scoring" value={independentScoring ? "on" : "off"} />
+            <label className="mb-3 flex max-w-xl items-center gap-3">
+              <input
+                type="checkbox"
+                checked={independentScoring}
+                onChange={(e) => setIndependentScoring(e.target.checked)}
+                className="size-5 shrink-0 accent-regal"
+              />
+              <span>Judges score at their own pace</span>
+            </label>
             <input type="hidden" name="judges_see_ranking" value={judgesSeeRanking ? "on" : "off"} />
             <label className="flex max-w-xl items-center gap-3">
               <input

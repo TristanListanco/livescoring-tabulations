@@ -4,7 +4,7 @@ import { correctionView, correctionVoters, withoutValues } from "@/lib/correctio
 import { getAdminBoard, getBoard, getCorrections, getJudgeNotes, getJudgeSeat, getOwnBreakdown, getOwnBreakdowns, getRoundSignatures, getSignatures, withBreakdowns } from "@/lib/data";
 import { awardTies } from "@/lib/awards";
 import { deliberationGap } from "@/lib/deliberation";
-import { byCandidate, chairPicks, cutChair, cutPlan, onPanel, partsOf, programOrder, roundBoard, roundDeliberating, showingBoard, stillToScore, unitOf } from "@/lib/pageant";
+import { byCandidate, chairPicks, cutChair, cutPlan, judgesFor, onPanel, partsOf, programOrder, roundBoard, roundDeliberating, showingBoard, stillToScore, unitOf } from "@/lib/pageant";
 import { combinedBoard, eventParts } from "@/lib/event-parts";
 import { runningSegment, segmentPhase } from "@/lib/lifecycle";
 import { atOwnPace, chairMovesEntries } from "@/lib/judging";
@@ -60,15 +60,20 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
   // back to (?part=), while that candidate is still shown (&for=).
   const asked = await searchParams;
   const pin = typeof asked.part === "string" && typeof asked.for === "string" && asked.for === onScreen ? asked.part : null;
-  // An event judged in parts, under review: each judge goes through their scores a part at a time (?part=, the first
-  // unless asked), while the ranking and its ties count every part (see combinedBoard).
-  const reviewParts = board.activity.kind === "event" && deliberating ? eventParts(board) : [];
-  const reviewPart = reviewParts.find((p) => p.id === asked.part) ?? reviewParts[0] ?? null;
+  // An event judged in parts, at its judges' own pace or under review: each judge goes through it a part at a time
+  // (?part=; unless asked, at their own pace the first they haven't scored every entry in, under review the first),
+  // while the ranking and its ties count every part (see combinedBoard).
+  // Only the parts they judge, where the parts have their own judges (see onPanel).
+  const reviewParts = board.activity.kind === "event" && (deliberating || eventOwnPace) ? eventParts(board).filter((p) => onPanel(context.judge, p)) : [];
+  const partFinished = (partId: string) =>
+    board.entries.every((e) => isWithdrawn(e) || board.scores.some((s) => s.roundId === partId && s.judgeId === context.judge.id && s.entryId === e.id));
+  const reviewPart =
+    reviewParts.find((p) => p.id === asked.part) ?? (eventOwnPace ? reviewParts.find((p) => !partFinished(p.id)) : undefined) ?? reviewParts[0] ?? null;
   const { board: showing, round: inHand, onScreen: onScreenRound } = reviewPart
     ? { board: roundBoard(board, reviewPart), round: reviewPart, onScreen: null }
     : showingBoard(board, context.judge.id, pin);
   // The points behind each of this judge's scores in the part under review.
-  const partBreakdowns = reviewPart?.scoringMode === "criteria" && gate.status === "approved" ? await getOwnBreakdowns(context.judge.id, reviewPart.id) : null;
+  const partBreakdowns = deliberating && reviewPart?.scoringMode === "criteria" && gate.status === "approved" ? await getOwnBreakdowns(context.judge.id, reviewPart.id) : null;
   // Ranked as the results are: an event in parts over every part.
   const ranked = combinedBoard(board);
   const wholeUnit = onScreenRound && byCandidate(board.rounds, onScreenRound) ? onScreenRound : null;
@@ -276,28 +281,32 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
     wholeUnit && onScreen && gate.status === "approved" && !offPanel
       ? {
           entryId: onScreen,
-          list: partsOf(board.rounds, wholeUnit.id).map((p) => ({
-            id: p.id,
-            name: p.name,
-            scored: board.scores.some((s) => s.roundId === p.id && s.judgeId === context.judge.id && s.entryId === onScreen),
-          })),
+          list: partsOf(board.rounds, wholeUnit.id)
+            .filter((p) => onPanel(context.judge, p))
+            .map((p) => ({
+              id: p.id,
+              name: p.name,
+              scored: board.scores.some((s) => s.roundId === p.id && s.judgeId === context.judge.id && s.entryId === onScreen),
+            })),
         }
       : null;
 
   // The chair of the board of judges sees who has scored the entry on screen (never the scores themselves): they move on
   // once everyone has. With live scoring only the organizer moves on, so the chair judges as the others do.
   const waitingOn =
-    // Not at a sub-activity's own pace: nothing is shown to move between, and the organizer starts its deliberation.
-    gate.status === "approved" && context.judge.isChair && !offPanel && chairMovesEntries(activity) && !(round && ownPace)
+    // Not at a pageant sub-activity's own pace: nothing is shown to move between, and the organizer starts its deliberation.
+    gate.status === "approved" && context.judge.isChair && !offPanel && chairMovesEntries(activity) && !(activity.kind === "pageant" && round && ownPace)
       ? new Set(stillToScore(board).map((j) => j.id))
       : null;
-  const panel = waitingOn && showing.judges.map((j) => ({ id: j.id, name: j.name, photoUrl: j.photoUrl, scored: !waitingOn.has(j.id) }));
+  // Candidate by candidate, everyone on it, whichever parts they judge.
+  const panel = waitingOn && (wholeUnit ? judgesFor(board, wholeUnit) : showing.judges).map((j) => ({ id: j.id, name: j.name, photoUrl: j.photoUrl, scored: !waitingOn.has(j.id) }));
   // Where the chair moves everyone from entry to entry, each judge is told so as judging gets under way, once a session.
   const chairMoves =
     gate.status === "approved" && !offPanel && !ownPace && chairMovesEntries(activity)
       ? {
           me: context.judge.isChair,
-          name: showing.judges.find((j) => j.isChair)?.name ?? null,
+          // An event's one chair, whichever parts they judge.
+          name: (activity.kind === "pageant" ? showing.judges : board.judges).find((j) => j.isChair)?.name ?? null,
           key: `${activity.id}:${context.judge.id}:${activity.sessionStartedAt ?? ""}`,
         }
       : null;
@@ -379,7 +388,7 @@ export default async function ScorePage({ searchParams }: PageProps<"/judge/scor
         assistance={assistance}
         ownBreakdowns={reopens ? ((round ? roundBreakdowns : breakdowns) ?? {}) : null}
         parts={parts}
-        reviewParts={reviewPart ? { list: reviewParts.map((p) => ({ id: p.id, name: p.name })), current: reviewPart.id } : null}
+        reviewParts={reviewPart ? { list: reviewParts.map((p) => ({ id: p.id, name: p.name, done: eventOwnPace && partFinished(p.id) })), current: reviewPart.id } : null}
         cutTie={cutTie}
         // The timer counts down on the server's clock. A Server Component renders once per request, so this is the request time.
         // eslint-disable-next-line react-hooks/purity

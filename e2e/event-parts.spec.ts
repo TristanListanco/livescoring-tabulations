@@ -211,11 +211,11 @@ test.describe.serial("an event judged in parts part by part, with a deliberation
     await expect.poll(async () => (await shown())[0].current_entry_id, REALTIME).toBe(entry.agila);
     expect((await shown())[0].scoring_closes_at).not.toBeNull();
 
-    // Settings lists each part's scoring, and offers no timer or own pace of the event's own.
+    // Settings lists each part's scoring, and offers no timer of the event's own; own pace is locked once judging has started.
     await page.goto(`/admin/${byPart.id}?tab=settings`);
     await expect(page.getByText("Presentation · 80%", { exact: true })).toBeVisible();
     await expect(page.getByText("Simple, scores from 1 to 10; 60 seconds per entry")).toBeVisible();
-    await expect(page.getByText("Judges score at their own pace")).toHaveCount(0);
+    await expect(page.getByRole("switch", { name: "Judges score at their own pace" })).toBeDisabled();
     await expect(page.getByText("Time limit for scoring")).toHaveCount(0);
     await expectNoSideScroll(page);
   });
@@ -260,5 +260,144 @@ test.describe.serial("an event judged in parts part by part, with a deliberation
     await expect(results.getByRole("row").filter({ hasText: "Agila" })).toHaveText(/^1\s*1\s*Agila\s*64\.00\s*18\.00\s*82\.00$/, REALTIME);
     await expect(results.getByRole("row").filter({ hasText: "Bagwis" })).toHaveText(/^2\s*2\s*Bagwis\s*56\.00\s*18\.00\s*74\.00$/);
     await snap(page, "tally by part");
+  });
+});
+
+// Its parts with their own judges, judged at the same time (migration 055): Ana (the chair) and Cara judge
+// Presentation, Ben Other matter, entry by entry. An entry's total is each part's average over its own judges at its
+// share: Agila 8 and 9 make 68, 7 makes 14, 82 in all.
+test.describe.serial("an event whose parts have their own judges", () => {
+  const own = { id: randomUUID(), publicId: randomBytes(5).toString("hex"), name: `E2E Event parts own judges ${RUN}` };
+  const part = { parts: randomUUID(), presentation: randomUUID(), other: randomUUID() };
+  const [ana, ben, cara] = [randomUUID(), randomUUID(), randomUUID()];
+  const [agila, bagwis] = [randomUUID(), randomUUID()];
+  const code = (letter: string) => `${letter}${CODE.slice(1)}`;
+  const send = (path: string, body: unknown, method = "POST") =>
+    fetch(`${api.url}/rest/v1/${path}`, { method, headers: { ...api.headers, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(body) });
+
+  test.beforeAll(async () => {
+    const probe = await fetch(`${api.url}/rest/v1/judges?select=part_ids&limit=1`, { headers: api.headers });
+    test.skip(!probe.ok, "This database doesn’t have migration 055 yet.");
+    await rest("activities", { id: own.id, name: own.name, public_id: own.publicId, min_score: 0, max_score: 100, decimals: 2, live_scoring: false });
+    const row = (id: string, name: string, position: number, weight: number, parent: string | null) => ({
+      id,
+      activity_id: own.id,
+      segment: "preliminary",
+      name,
+      position,
+      weight,
+      cut_size: null,
+      cut_basis: [],
+      scoring_mode: "simple",
+      min_score: 1,
+      max_score: 10,
+      decimals: 2,
+      criteria: [],
+      criteria_display: "percent",
+      timer_seconds: null,
+      live_scoring: false,
+      candidate_order: parent === null,
+      parent_id: parent,
+    });
+    await rest("rounds", [row(part.parts, "Parts", 0, 100, null)]);
+    await rest("rounds", [row(part.presentation, "Presentation", 0, 80, part.parts), row(part.other, "Other matter", 1, 20, part.parts)]);
+    await rest("judges", [
+      { id: ana, activity_id: own.id, name: "Ana Cruz", first_name: "Ana", last_name: "Cruz", position: 0, is_chair: true },
+      { id: ben, activity_id: own.id, name: "Ben Torres", first_name: "Ben", last_name: "Torres", position: 1, is_chair: false },
+      { id: cara, activity_id: own.id, name: "Cara Lim", first_name: "Cara", last_name: "Lim", position: 2, is_chair: false },
+    ]);
+    await rest("judge_access", [
+      { judge_id: ana, code: code("A") },
+      { judge_id: ben, code: code("B") },
+      { judge_id: cara, code: code("C") },
+    ]);
+    await rest("entries", [
+      { id: agila, activity_id: own.id, name: "Agila", position: 0 },
+      { id: bagwis, activity_id: own.id, name: "Bagwis", position: 1 },
+    ]);
+  });
+
+  test.afterAll(async () => {
+    await fetch(`${api.url}/rest/v1/activities?id=eq.${own.id}`, { method: "DELETE", headers: api.headers });
+  });
+
+  test("the Judges tab gives each part its own judges", async ({ page }) => {
+    await signInAsSuperAdmin(page);
+    await page.goto(`/admin/${own.id}?tab=judges`);
+    await page.getByRole("switch", { name: "Each part has its own judges" }).click();
+    const tick = (judge: string, name: string) => page.getByRole("group", { name: judge }).getByRole("checkbox", { name });
+    await expect(tick("Ana Cruz", "Other matter")).toBeChecked();
+    await tick("Ana Cruz", "Other matter").uncheck();
+    await expect(page.getByText("Ana Cruz: Presentation")).toBeVisible(REALTIME);
+    // Her one part left can't be unticked.
+    await expect(tick("Ana Cruz", "Presentation")).toBeDisabled();
+    await tick("Cara Lim", "Other matter").uncheck();
+    await expect(page.getByText("Cara Lim: Presentation")).toBeVisible(REALTIME);
+    await tick("Ben Torres", "Presentation").uncheck();
+    await expect(page.getByText("Ben Torres: Other matter")).toBeVisible(REALTIME);
+    const judges = await read<{ id: string; part_ids: string[] | null }[]>(`judges?activity_id=eq.${own.id}&select=id,part_ids`);
+    expect(Object.fromEntries(judges.map((j) => [j.id, j.part_ids]))).toEqual({ [ana]: [part.presentation], [ben]: [part.other], [cara]: [part.presentation] });
+    // Each judge's count is their parts' scores: 2 entries on 1 part.
+    await snap(page, "part judges");
+  });
+
+  test("each judge scores the entry shown on their own part, and the total is each part's average", async ({ browser, page }) => {
+    test.slow();
+    await rest(`activities?id=eq.${own.id}`, { session_state: "live", current_round_id: part.parts, current_entry_id: agila }, "PATCH");
+    const phone = async (letter: string, id: string) => {
+      const p = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage();
+      await openJudgeLink(p, code(letter));
+      await rest(`judge_devices?judge_id=eq.${id}`, { status: "approved" }, "PATCH");
+      await rest(`judges?id=eq.${id}`, { devices_updated_at: new Date().toISOString() }, "PATCH");
+      return p;
+    };
+    // A score in, on the judge's screen and in the database.
+    const scoreOwn = async (p: Page, judgeId: string, entryId: string, value: string) => {
+      await tapScore(p, value);
+      await p.getByRole("button", { name: "Submit score" }).click();
+      await p.getByRole("dialog").getByRole("button", { name: "Submit", exact: true }).click();
+      await expect.poll(async () => (await read<unknown[]>(`scores?judge_id=eq.${judgeId}&entry_id=eq.${entryId}&select=value`)).length, REALTIME).toBe(1);
+    };
+    const benPhone = await phone("B", ben);
+    const anaPhone = await phone("A", ana);
+    // Ben scores Agila on Other matter only: no parts to pick between.
+    await expect(benPhone.getByRole("heading", { level: 1 })).toHaveText("Agila", REALTIME);
+    await expect(benPhone.getByText("Other matter").first()).toBeVisible();
+    await expect(benPhone.getByRole("navigation", { name: "Parts" })).toHaveCount(0);
+    await scoreOwn(benPhone, ben, agila, "7");
+    await expect(benPhone.getByText("Wait for the next entry. It shows here once every judge has scored.")).toBeVisible(REALTIME);
+    // Ana scores it on Presentation at the same time.
+    await expect(anaPhone.getByRole("heading", { level: 1 })).toHaveText("Agila", REALTIME);
+    await scoreOwn(anaPhone, ana, agila, "8");
+
+    // The database refuses a score on a part that isn't the judge's.
+    const refused = await send("scores", { activity_id: own.id, judge_id: ben, entry_id: agila, round_id: part.presentation, value: 5 });
+    expect(refused.ok).toBe(false);
+    expect(await refused.text()).toContain("This judge doesn't judge Presentation");
+
+    // The rest by hand: the deliberation waits for every judge's parts, not every part.
+    await rest("scores", { activity_id: own.id, judge_id: cara, entry_id: agila, round_id: part.presentation, value: 9 });
+    await rest("scores", [
+      { activity_id: own.id, judge_id: ana, entry_id: bagwis, round_id: part.presentation, value: 7 },
+      { activity_id: own.id, judge_id: cara, entry_id: bagwis, round_id: part.presentation, value: 7 },
+    ]);
+    const early = await send(`activities?id=eq.${own.id}`, { session_state: "deliberation" }, "PATCH");
+    expect(early.ok).toBe(false);
+    await rest("scores", { activity_id: own.id, judge_id: ben, entry_id: bagwis, round_id: part.other, value: 9 });
+    await rest(`activities?id=eq.${own.id}`, { session_state: "deliberation" }, "PATCH");
+    await anaPhone.context().close();
+    await benPhone.context().close();
+
+    // Each part is its own judges' average at its share: Agila 8 and 9 make 68, 7 makes 14; Bagwis 56 and 18. No judge
+    // has a total of their own.
+    await signInAsSuperAdmin(page);
+    await page.goto(`/admin/${own.id}/tally`);
+    await page.getByLabel("Super admin password").fill(ADMIN_PASSWORD);
+    await page.getByRole("button", { name: "Open the tally" }).click();
+    const results = page.getByRole("region", { name: "Results by part" });
+    await expect(results.getByRole("row").filter({ hasText: "Agila" })).toHaveText(/^1\s*1\s*Agila\s*68\.00\s*14\.00\s*82\.00$/, REALTIME);
+    await expect(results.getByRole("row").filter({ hasText: "Bagwis" })).toHaveText(/^2\s*2\s*Bagwis\s*56\.00\s*18\.00\s*74\.00$/);
+    await expect(page.getByText("6 of 6 scores in")).toBeVisible();
+    await snap(page, "tally own judges");
   });
 });

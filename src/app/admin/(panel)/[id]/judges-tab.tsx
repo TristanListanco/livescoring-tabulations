@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useActionState, useOptimistic, useRef, useState, useTransition } from "react";
 import { Avatar } from "@/components/avatar";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PhotoPicker } from "@/components/photo-picker";
@@ -9,7 +9,9 @@ import type { Judge } from "@/lib/types";
 import { nameParts } from "@/lib/names";
 import { reach } from "@/lib/reach";
 import type { ActionResult, JudgePanel } from "@/lib/types";
-import { addJudge, removeJudge, renameJudge, setChair, setJudgePanel, setJudgePhoto, type FormResult } from "../../actions";
+import { addJudge, everyJudgeEveryPart, removeJudge, renameJudge, setChair, setJudgePanel, setJudgeParts, setJudgePhoto, type FormResult } from "../../actions";
+import { listNames } from "@/lib/names";
+import { Switch } from "../switch";
 import { PANEL_OPTIONS } from "../new/judges-fields";
 import { FormMessage } from "../form-message";
 import { toast, toastSaved } from "../toaster";
@@ -46,6 +48,101 @@ function PanelSelect({ judge }: { judge: Judge }) {
       </select>
       <FormMessage state={result?.ok ? null : result} small />
     </div>
+  );
+}
+
+/**
+ * An event judged in parts, with a deliberation: which parts each judge scores, when its parts have their own judges
+ * judging at the same time (see ownJudges). Off, every judge scores every part. It changes until judging starts, and
+ * after shows only while it's on.
+ */
+export function PartJudges({
+  activityId,
+  judges,
+  parts,
+  locked,
+}: {
+  activityId: string;
+  judges: Judge[];
+  parts: { id: string; name: string }[];
+  locked: boolean;
+}) {
+  const set = judges.some((j) => !!j.parts);
+  const [on, setOn] = useState(set);
+  const [result, setResult] = useState<ActionResult | null>(null);
+  const [pending, start] = useTransition();
+  // A tick shows at once, while it saves; the saved parts come back with the page.
+  const [shown, pick] = useOptimistic(judges, (now, { id, ids }: { id: string; ids: string[] }) => now.map((j) => (j.id === id ? { ...j, parts: ids } : j)));
+  if (locked && !set) return null;
+  const partsOf = (judge: Judge) => judge.parts ?? parts.map((p) => p.id);
+  const toggle = (next: boolean) => {
+    // On, nothing changes until a part is unticked: every judge still scores every part.
+    if (next) return setOn(true);
+    start(async () => {
+      const r = toastSaved(await reach(() => everyJudgeEveryPart(activityId)));
+      setResult(r);
+      if (r.ok) setOn(false);
+    });
+  };
+  const choose = (judge: Judge, partId: string, ticked: boolean) => {
+    const ids = ticked ? [...partsOf(judge), partId] : partsOf(judge).filter((id) => id !== partId);
+    const names = parts.filter((p) => ids.includes(p.id));
+    start(async () => {
+      pick({ id: judge.id, ids });
+      const r = await reach(() => setJudgeParts(judge.id, ids));
+      setResult(toastSaved(r, `${judge.name}: ${names.length === parts.length ? "every part" : listNames(names)}`));
+    });
+  };
+  const nobody = parts.filter((p) => !shown.some((j) => partsOf(j).includes(p.id)));
+  return (
+    <section aria-labelledby="part-judges" className="card mt-6 space-y-2 p-5">
+      <div className="flex items-center gap-4">
+        <Switch checked={on} onChange={toggle} labelledBy="part-judges" disabled={pending || locked} />
+        <h3 id="part-judges" className="font-semibold">
+          Each part has its own judges
+        </h3>
+        {locked && <span className="ml-auto shrink-0 text-sm text-prussian/70">Locked</span>}
+      </div>
+      <p className="hint pl-16">
+        Judges score only the parts ticked for them, all at the same time. A part’s score is the average of its own judges’.
+      </p>
+      {on && (
+        <ul className="divide-y divide-line pl-16">
+          {shown.map((judge) => {
+            const mine = partsOf(judge);
+            return (
+              <li key={judge.id} role="group" aria-labelledby={`${judge.id}-parts`} className="flex flex-wrap items-center gap-x-5 gap-y-2 py-3">
+                <p id={`${judge.id}-parts`} className="w-40 min-w-0 truncate font-semibold">
+                  {judge.name}
+                </p>
+                {parts.map((part) => {
+                  const ticked = mine.includes(part.id);
+                  return (
+                    <label key={part.id} className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        className="size-5 shrink-0"
+                        checked={ticked}
+                        // A judge scores at least one part.
+                        disabled={pending || locked || (ticked && mine.length === 1)}
+                        onChange={(e) => choose(judge, part.id, e.target.checked)}
+                      />
+                      {part.name}
+                    </label>
+                  );
+                })}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {on && nobody.length > 0 && (
+        <p role="note" className="note ml-16">
+          Nobody judges {listNames(nobody)} yet. Tick it for at least one judge before the session starts.
+        </p>
+      )}
+      <FormMessage state={result?.ok ? null : result} small className="pl-16" />
+    </section>
   );
 }
 

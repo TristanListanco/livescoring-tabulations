@@ -3,7 +3,7 @@ import { MIN_PROPER_JUDGES } from "@/lib/pageant-setup";
 import { qrSvg } from "@/lib/qr";
 import type { Judge, JudgeDevice } from "@/lib/types";
 import { DeviceApproval, LiveRefresh } from "./judge-devices";
-import { AddJudgeForm, JudgeEditor, JudgeIdentity, RemoveJudge } from "./judges-tab";
+import { AddJudgeForm, JudgeEditor, JudgeIdentity, PartJudges, RemoveJudge } from "./judges-tab";
 
 /**
  * A judge's row in three columns once the card is wide enough (the card is the container): who they are, how they sign
@@ -33,7 +33,10 @@ export async function JudgesTab({
   reset,
   preliminaryDone = false,
   properLater = false,
+  parts,
 }: {
+  /** An event judged in parts, with a deliberation: its parts, which can have their own judges (see PartJudges). */
+  parts?: { id: string; name: string }[];
   /** A pageant whose preliminary has ended: its own judges are done, greyed, with no sign-in to hand out. */
   preliminaryDone?: boolean;
   /** A pageant not started (or reset): pageant proper's own judges sign in once the preliminary starts, greyed until then. */
@@ -51,7 +54,7 @@ export async function JudgesTab({
   codes: Map<string, string>;
   scoredBy: Map<string, number>;
   entryCount: number;
-  /** Pageants: how many scores each judge gives, which depends on the segments they judge. */
+  /** Pageants (and events in parts): how many scores each judge gives, which depends on the segments (parts) they judge. */
   expected?: Record<string, number>;
   /** The session has started, or did before its scores were reset: the panel can't change (see judgesLocked). */
   locked: boolean;
@@ -180,6 +183,7 @@ export async function JudgesTab({
       <p role="status" className={`mt-6 font-semibold ${waiting ? "text-regal" : "sr-only"}`}>
         {waiting ? `${waiting} ${waiting === 1 ? "device is" : "devices are"} waiting for approval.` : "No devices are waiting for approval."}
       </p>
+      {parts && judges.length > 0 && <PartJudges activityId={activityId} judges={judges} parts={parts} locked={locked} />}
       {separate ? (
         <>
           {groups.map((group) => {

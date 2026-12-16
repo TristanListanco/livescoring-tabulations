@@ -309,17 +309,22 @@ export function ResultsDocument({
   parts?: { weights: { round: Round; weight: number }[]; rows: StandingRow[] } | null;
 }) {
   const { activity, judges } = board;
+  // Parts with their own judges (see ownJudges): no judge has a total of their own, so no judges' columns.
+  const own = !!parts && judges.some((j) => !!j.parts);
+  const columnJudges = own ? [] : judges;
   const fields = details?.fields ?? [];
   const pointsOf = new Map((parts?.rows ?? []).map((r) => [r.entry.id, r.points]));
   // An event's deductions, a column before the average and listed with what they were for under the table.
   const deductions = eventDeductions(board) ?? [];
-  const columns = (parts?.weights.length ?? 0) + judges.length + (deductions.length ? 1 : 0);
+  const columns = (parts?.weights.length ?? 0) + columnJudges.length + (deductions.length ? 1 : 0);
   // Each part is rounded on its own; the total adds up the exact values. A judge's column is their total over every part.
   const meta =
     [
-      parts
-        ? "Each part’s column is its points toward the total, averaged across the judges and rounded on its own, so a row’s parts may not add up exactly to its total. Each judge’s column is their own total, out of 100."
-        : "",
+      own
+        ? "Each part’s column is its points toward the total, averaged across its own judges and rounded on its own, so a row’s parts may not add up exactly to its total."
+        : parts
+          ? "Each part’s column is its points toward the total, averaged across the judges and rounded on its own, so a row’s parts may not add up exactly to its total. Each judge’s column is their own total, out of 100."
+          : "",
       deductions.length
         ? `Deductions come off the judges’ scores before the ${parts ? "total" : "average"}: one off the total raw score loses its points shared across the judges, one off each judge’s score all of them. Each is rounded on its own.`
         : "",
@@ -359,7 +364,7 @@ export function ResultsDocument({
                 {shareLabel(w)}
               </Text>
             ))}
-            {judges.map((j) => (
+            {columnJudges.map((j) => (
               <Text key={j.id} style={[s.cell, s.judge]}>
                 {j.name}
               </Text>
@@ -382,7 +387,7 @@ export function ResultsDocument({
                   {pointsText(pointsOf.get(row.entry.id)?.get(w.round.id), activity.resultDecimals)}
                 </Text>
               ))}
-              {judges.map((j) => {
+              {columnJudges.map((j) => {
                 const v = row.scores.get(j.id);
                 return (
                   <Text key={j.id} style={[s.cell, s.judge]}>

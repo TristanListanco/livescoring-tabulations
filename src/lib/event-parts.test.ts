@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { combinedBoard, eventParts, hasEventParts, partPoints, judgeTotals, partProgress, partsAddUp, partsContainer } from "./event-parts";
+import { combinedBoard, eventParts, hasEventParts, ownJudges, partGap, partPoints, judgeTotals, partProgress, partsAddUp, partsContainer } from "./event-parts";
 import { ledScene, wallBoard } from "./led";
-import { partWeights, standingsBy } from "./pageant";
+import { candidateMarks, judgesFor, partFor, partWeights, standingsBy } from "./pageant";
 import { rankEntries, withheldScores } from "./scoring";
 import { activityFixture, roundFixture } from "./test-fixtures";
 import type { Board, Score } from "./types";
@@ -195,5 +195,58 @@ describe("an event judged in parts on the LED wall", () => {
     expect(round?.name).toBe(presentation.name);
     const scene = ledScene(wall);
     expect(scene.kind === "entry" && scene.tiles[0].value).toBe(9);
+  });
+});
+
+describe("an event whose parts have their own judges", () => {
+  // j1 and j2 judge Presentation, j3 Other matter.
+  const panels = (scores: Score[]): Board => ({
+    ...board(scores),
+    judges: [
+      { ...judge("j1"), parts: ["presentation"] },
+      { ...judge("j2"), parts: ["presentation"] },
+      { ...judge("j3"), parts: ["other"] },
+    ],
+  });
+  const allIn = [score("A", "j1", "presentation", 8), score("A", "j2", "presentation", 9), score("A", "j3", "other", 60)];
+
+  it("knows it, and each part’s judges", () => {
+    expect(ownJudges(panels([]))).toBe(true);
+    expect(ownJudges(board([]))).toBe(false);
+    expect(judgesFor(panels([]), presentation).map((j) => j.id)).toEqual(["j1", "j2"]);
+    expect(judgesFor(panels([]), other).map((j) => j.id)).toEqual(["j3"]);
+    // The container is everyone's.
+    expect(judgesFor(panels([]), container)).toHaveLength(3);
+    expect(partGap(panels([]))).toBeNull();
+    expect(partGap({ ...panels([]), judges: panels([]).judges.slice(0, 2) })).toBe("Nobody judges other. Choose its judges on the Judges tab.");
+  });
+
+  it("totals each part’s average over its own judges, once every part’s judges are in, and every judge carries it", () => {
+    // 80 × 8.5/10 + 20 × 60/100 = 68 + 12.
+    const combined = combinedBoard(panels(allIn));
+    expect(combined.scores).toEqual(["j1", "j2", "j3"].map((judgeId) => ({ entryId: "A", judgeId, value: 80, roundId: null })));
+    expect(rankEntries(combined.entries, combined.judges, combined.scores, combined.activity)[0]).toMatchObject({ average: 80 });
+    // Nothing until Other matter's judge is in too.
+    expect(combinedBoard(panels(allIn.slice(0, 2))).scores).toEqual([]);
+    // Held back, a mark for every judge at the same moment.
+    const held = combinedBoard({ ...panels([]), scored: allIn.map(({ entryId, judgeId, roundId }) => ({ entryId, judgeId, roundId: roundId ?? null })) });
+    expect(held.scored).toHaveLength(3);
+  });
+
+  it("matches the usual total when every judge scores every part", () => {
+    const everyPart = [...allIn, score("A", "j1", "other", 60), score("A", "j2", "other", 60), score("A", "j3", "presentation", 8.5)];
+    const usual = combinedBoard({ ...board(everyPart), judges: ["j1", "j2", "j3"].map(judge) });
+    const average = (b: Board) => rankEntries(b.entries, b.judges, b.scores, b.activity)[0].average;
+    expect(average(usual)).toBeCloseTo(average(combinedBoard(panels(allIn)))!, 6);
+  });
+
+  it("counts each judge’s scores on their own parts", () => {
+    expect(partProgress(panels(allIn))).toEqual({ submitted: 3, possible: 6 });
+    expect(judgeTotals(panels(allIn))).toBeNull();
+    // j1 is done with A after one part, j3 too; candidate by candidate, j1's next part is theirs.
+    const marks = candidateMarks(panels(allIn.slice(0, 1).concat(allIn.slice(2))), container);
+    expect(marks.map((m) => m.judgeId).sort()).toEqual(["j1", "j3"]);
+    const onScreen = { ...panels([]), activity: { ...panels([]).activity, currentEntryId: "A" } };
+    expect(partFor(onScreen, container, "j3").id).toBe("other");
   });
 });

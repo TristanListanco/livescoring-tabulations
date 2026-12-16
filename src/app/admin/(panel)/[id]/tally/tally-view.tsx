@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ShowStatus } from "@/components/show-status";
 import { cutPlan, finalCutRound, judgingOrder, partsOf, programOrder, programProgress, roundBoard, roundLabel, roundPool, roundProgress, roundReleased, standings, type StandingRow } from "@/lib/pageant";
-import { combinedBoard, eventParts, PARTS_ROUNDING_NOTE, partPoints } from "@/lib/event-parts";
+import { combinedBoard, eventParts, ownJudges, PARTS_ROUNDING_NOTE, partPoints, partProgress } from "@/lib/event-parts";
 import { segmentLabel } from "@/lib/pageant-setup";
 import { eventDeductions, formatBound, formatScore, isWithdrawn, judgeSheet, rankEntries, rowAverageText, scoreProgress, scoreText } from "@/lib/scoring";
 import { PRELIMINARY, type Board, type Round } from "@/lib/types";
@@ -62,8 +62,11 @@ export function TallyView({ board, notes = null, viewer, until }: { board: Board
 
   const { activity } = board;
   const pageant = activity.kind === "pageant";
-  const { submitted, possible } = pageant ? programProgress(board) : scoreProgress(combinedBoard(board));
-  // An event judged in parts: its totals over every part, then each part's scores (see combinedBoard).
+  // Parts with their own judges: each part score (see partProgress), since an entry's total waits for every part's.
+  const own = !pageant && ownJudges(board);
+  const { submitted, possible } = pageant ? programProgress(board) : own ? partProgress(board)! : scoreProgress(combinedBoard(board));
+  // An event judged in parts: its totals over every part, then each part's scores (see combinedBoard). With their own
+  // judges, no judge has a total, so no judges' totals.
   const parts = eventParts(board);
   const results = partPoints(board);
   // Official once the judges have signed (which ends the session); a correction after that voids their signatures. A
@@ -110,7 +113,7 @@ export function TallyView({ board, notes = null, viewer, until }: { board: Board
                   <p className="hint mt-2 text-sm">{PARTS_ROUNDING_NOTE}</p>
                 </section>
               )}
-              <EntryTally board={combinedBoard(board)} official={official} noun="Entry" />
+              {!own && <EntryTally board={combinedBoard(board)} official={official} noun="Entry" />}
               {parts.map((part) => (
                 <section key={part.id} aria-label={part.name}>
                   <h2 className="title-sm mb-4">

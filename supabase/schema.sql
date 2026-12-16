@@ -87,6 +87,9 @@ alter table public.judges add column if not exists last_name text;
 alter table public.judges add column if not exists is_chair boolean not null default false;
 -- Pageants: which segments the judge judges. all (the default), or only the preliminary or pageant proper.
 alter table public.judges add column if not exists panel text not null default 'all';
+-- Events judged in parts whose parts have their own judges: the parts (rounds) a judge scores; null, every part
+-- (migration 055).
+alter table public.judges add column if not exists part_ids uuid[];
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'judges_panel_check') then
@@ -291,6 +294,8 @@ begin
           select 1 from public.rounds r
           where r.activity_id = new.id
             and not exists (select 1 from public.rounds p where p.parent_id = r.id)
+            -- Only the parts the judge judges, where the parts have their own judges (migration 055).
+            and (j.part_ids is null or r.id = any(j.part_ids))
             and not exists (select 1 from public.scores s where s.entry_id = e.id and s.judge_id = j.id and s.round_id = r.id)
         )
         or (
@@ -501,6 +506,7 @@ declare
   a public.activities%rowtype;
   e public.entries%rowtype;
   r public.rounds%rowtype;
+  judge_parts uuid[];
   lo numeric;
   hi numeric;
   places smallint;
@@ -522,7 +528,8 @@ begin
   if tg_op = 'INSERT' and e.withdrawn_at is not null then
     raise exception 'This entry has withdrawn' using errcode = '55000';
   end if;
-  if not exists (select 1 from public.judges where id = new.judge_id and activity_id = new.activity_id) then
+  select j.part_ids into judge_parts from public.judges j where j.id = new.judge_id and j.activity_id = new.activity_id;
+  if not found then
     raise exception 'Judge does not belong to this activity';
   end if;
   lo := a.min_score;
@@ -540,6 +547,10 @@ begin
     end if;
     if tg_op = 'INSERT' and r.segment = 'proper' and a.proper_started_at is null then
       raise exception 'Pageant proper has not started' using errcode = '55000';
+    end if;
+    -- An event whose parts have their own judges (migration 055): a judge scores only their own parts.
+    if tg_op = 'INSERT' and r.parent_id is not null and judge_parts is not null and not (r.id = any(judge_parts)) then
+      raise exception 'This judge doesn''t judge %', r.name using errcode = '55000';
     end if;
     lo := r.min_score;
     hi := r.max_score;

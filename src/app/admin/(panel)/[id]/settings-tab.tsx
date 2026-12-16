@@ -6,6 +6,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { reach } from "@/lib/reach";
 import type { ActionResult, Activity, CriteriaDisplay, Round, Signatory } from "@/lib/types";
 import { editable, scoresGoOutLive } from "@/lib/lifecycle";
+import { atOwnPace } from "@/lib/judging";
 import { formatBound, rangeLabel } from "@/lib/scoring";
 import { MAX_GUIDE } from "@/lib/scoring-rules";
 import { deleteActivity, setActivityOption, setActivityOwner, setEventTimer, setLedOptions, setLiveScoring, setRoundScoring, setScoringPlaces, updateCriterionGuides, updateSettings, type FormResult } from "../../actions";
@@ -36,7 +37,9 @@ function ScoringSummary({ activity, rounds }: { activity: Activity; rounds: Roun
   const timeLimit: [string, React.ReactNode][] = open ? [] : [["Time limit", activity.timerSeconds ? `${activity.timerSeconds} seconds per entry` : "None"]];
   // An event judged in parts (see event-parts.ts): each part's scoring, set when it was created.
   const parts = eventParts({ activity, rounds });
-  const perEntry = (seconds: number | null) => (seconds ? `; ${seconds} seconds per entry` : "");
+  // At the judges' own pace no timer runs (see eventTimer).
+  const paced = atOwnPace(activity);
+  const perEntry = (seconds: number | null) => (seconds && !paced ? `; ${seconds} seconds per entry` : "");
   const rows: [string, React.ReactNode][] = activity.kind === "pageant"
     ? [
         ["Method", "Pageant: each sub-activity has its own scoring, below"],
@@ -55,7 +58,14 @@ function ScoringSummary({ activity, rounds }: { activity: Activity; rounds: Roun
             `Simple, scores from ${rangeLabel(p)}${perEntry(p.timerSeconds)}`
           ),
         ]),
-        ["Judging order", partsContainer({ activity, rounds })?.candidateOrder ? "Entry by entry, each scored on every part" : "Part by part"],
+        [
+          "Judging order",
+          paced
+            ? "At the judges’ own pace: each picks the part and the entry"
+            : partsContainer({ activity, rounds })?.candidateOrder
+              ? "Entry by entry, each scored on every part"
+              : "Part by part",
+        ],
         ["Results show", places(activity.resultDecimals)],
       ]
     : criteria
@@ -596,16 +606,17 @@ export function SettingsTab({
           )}
           {activity.kind === "event" && !activity.liveScoring && (
             <>
-              {/* In parts, judges score as each entry (or part) is shown. */}
-              {!inParts && (
-                <OptionSwitch
-                  activity={activity}
-                  option="independentScoring"
-                  label="Judges score at their own pace"
-                  hint="No entry is shown: each judge scores the entries in any order. The deliberation starts once every score is in."
-                  editable={editable(activity, "rules")}
-                />
-              )}
+              <OptionSwitch
+                activity={activity}
+                option="independentScoring"
+                label="Judges score at their own pace"
+                hint={
+                  inParts
+                    ? "No entry or part is shown: each judge picks the part and the entry, in any order. The deliberation starts once every score is in."
+                    : "No entry is shown: each judge scores the entries in any order. The deliberation starts once every score is in."
+                }
+                editable={editable(activity, "rules")}
+              />
               <OptionSwitch
                 activity={activity}
                 option="judgesSeeRanking"

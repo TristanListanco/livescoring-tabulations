@@ -5,6 +5,7 @@ import {
   chairGap,
   aloneAfterCut,
   checkDeductionTypes,
+  checkEventParts,
   checkPageant,
   checkViolations,
   criteriaForCheck,
@@ -635,5 +636,19 @@ describe("checkDeductionTypes", () => {
     expect(checkDeductionTypes([{ name: "x".repeat(81) }], ids())).toMatchObject({ ok: false });
     expect(checkDeductionTypes(Array.from({ length: 21 }, (_, i) => ({ name: `D${i}` })), ids())).toMatchObject({ ok: false, error: "List up to 20 deductions." });
     expect(checkDeductionTypes("nope", ids())).toMatchObject({ ok: false });
+  });
+});
+
+describe("checkEventParts", () => {
+  const part = (name: string, weight: string): PartDraft => ({ key: name, name, weight, scoring: blankScoring(), timer: "60" });
+  const parts = [part("Presentation", "80"), part("Other matter", "20")];
+  const ids = () => crypto.randomUUID();
+  const shape = (checked: ReturnType<typeof checkEventParts>) =>
+    checked.ok ? [checked.round.independentScoring, checked.round.candidateOrder, ...checked.round.parts.map((p) => p.timerSeconds)] : checked.error;
+
+  it("at the judges’ own pace, has no timer and no entry-by-entry order: each judge picks the part and the entry", () => {
+    expect(shape(checkEventParts(parts, { byEntry: true, liveScoring: false, ownPace: true }, ids))).toEqual([true, false, null, null]);
+    expect(shape(checkEventParts(parts, { byEntry: false, liveScoring: false, ownPace: false }, ids))).toEqual([false, false, 60, 60]);
+    expect(shape(checkEventParts(parts, { byEntry: true, liveScoring: false, ownPace: false }, ids))).toEqual([false, true, null, null]);
   });
 });

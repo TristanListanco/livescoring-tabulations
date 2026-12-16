@@ -270,6 +270,11 @@ export type Judge = {
   isChair: boolean;
   /** Pageants: which segments they judge. Always "all" for events. */
   panel: JudgePanel;
+  /**
+   * An event judged in parts whose parts have their own judges: the parts (rounds) they score. Null or missing: every
+   * part (see onPanel). Migration 055.
+   */
+  parts?: string[] | null;
 };
 
 export type Entry = {
