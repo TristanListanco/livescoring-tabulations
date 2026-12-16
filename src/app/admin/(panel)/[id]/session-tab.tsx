@@ -12,7 +12,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import type { CorrectionView } from "@/lib/corrections";
 import { atOwnPace, entryNeighbors, eventTimer, signInGap } from "@/lib/judging";
 import { listNames } from "@/lib/names";
-import { byCandidate, candidateMarks, deductionsOpen, finalCutRound, judgesFor, nextUp, placeTitle, preliminaryEndGap, roundDeliberating, roundLabel, roundProgress, showingBoard, unitOf } from "@/lib/pageant";
+import { byCandidate, candidateMarks, deductionsOpen, finalCutRound, judgesFor, nextUp, onPanel, placeTitle, preliminaryEndGap, roundDeliberating, roundLabel, roundProgress, showingBoard, unitOf } from "@/lib/pageant";
 import { reach } from "@/lib/reach";
 import { averageText, eventDeductions, isWithdrawn, liveStandings, rankEntries, rowAverageText } from "@/lib/scoring";
 import { unsignedJudges, type DeliberationResults } from "@/lib/deliberation";
@@ -21,7 +21,7 @@ import { applyTieBreaks, breakFor, ordinal } from "@/lib/ties";
 import type { ActionResult, AwardStanding, Board, Entry, Judge, JudgeDevice, JudgeSignature } from "@/lib/types";
 import { JUDGING_OVER, useLiveRefresh, type LiveStatus } from "@/lib/use-live-refresh";
 import { moveSegment, setCurrentEntry, setCurrentRound, setSessionState } from "../../actions";
-import { combinedBoard, eventParts, partProgress } from "@/lib/event-parts";
+import { combinedBoard, eventParts, partProgress, partsContainer } from "@/lib/event-parts";
 import { AwardsPanel } from "./awards-panel";
 import { ArchiveButton, DeleteArchivedButton } from "../archive-controls";
 import { archiveBlocked, pausedPageant, runningSegment, type SegmentMove } from "@/lib/lifecycle";
@@ -289,15 +289,19 @@ export function SessionTab({
   // part (see candidateMarks). The LED wall and live results follow the part in hand.
   const whole = onScreen && byCandidate(board.rounds, onScreen) ? onScreen : null;
   const round = whole ?? inHand;
-  // What the desk calls it: an event's part by name, an event judged entry by entry in parts nothing (it's the event).
-  const roundTitle = !pageant && whole ? null : (round?.name ?? null);
   const between = pageant && !round;
   // A pageant sub-activity (or part) whose judges are deliberating it: the desk shows who has signed, then its sign-off.
   const underReview = round && roundDeliberating(round) ? round : null;
   const { activity, judges, entries, scores } = between ? { ...board, scores: [] } : shown;
+  // Judges scoring at their own pace (see atOwnPace): no entry to show, only how far they've got, then the deliberation.
+  // An event in parts too: each judge picks the part.
+  const ownPace = atOwnPace(activity);
+  // What the desk calls it: an event's part by name, an event judged entry by entry or at its judges' own pace in parts
+  // nothing (it's the event).
+  const roundTitle = !pageant && (whole || ownPace) ? null : (round?.name ?? null);
   const noun = pageant ? "candidate" : "entry";
   // An event judged in parts, part by part (see event-parts.ts): the desk puts one part on judges' screens at a time.
-  const partList = pageant || whole ? [] : eventParts(board);
+  const partList = pageant || whole || ownPace ? [] : eventParts(board);
   const [partPending, startPartMove] = useTransition();
   const partPicker = partList.length > 0 && board.activity.sessionState === "live" && (
     <nav aria-label="Parts" className="flex flex-wrap gap-2 border-b border-oxford px-6 py-3">
@@ -509,15 +513,23 @@ export function SessionTab({
   );
 
   const { index, entry, previous, next } = entryNeighbors(entries, current);
-  // Who has scored what, from the scores, or while they're withheld from which judge has scored which entry.
-  const marks: { entryId: string; judgeId: string }[] = between ? [] : whole ? candidateMarks(board, whole) : [...(shown.scored ?? []), ...scores];
+  // Who has scored what, from the scores, or while they're withheld from which judge has scored which entry. In parts
+  // entry by entry, or at their own pace, a judge has scored an entry once they've scored it on each part they judge.
+  const container = pageant ? null : partsContainer(board);
+  const marks: { entryId: string; judgeId: string }[] = between
+    ? []
+    : whole
+      ? candidateMarks(board, whole)
+      : container && ownPace
+        ? candidateMarks(board, container)
+        : [...(shown.scored ?? []), ...scores];
   const scoredBy = new Set(marks.filter((s) => s.entryId === entry?.id).map((s) => s.judgeId));
   const stillScoring = judges.filter((j) => !scoredBy.has(j.id));
   // An event judged entry by entry in parts: the parts a judge hasn't yet scored an entry on.
   const entryParts = !pageant && whole ? eventParts(board) : [];
-  const partsLeft = (judgeId: string, entryId: string) => {
-    const given = new Set([...(board.scored ?? []), ...board.scores].filter((s) => s.judgeId === judgeId && s.entryId === entryId).map((s) => s.roundId));
-    return entryParts.filter((p) => !given.has(p.id));
+  const partsLeft = (judge: Judge, entryId: string) => {
+    const given = new Set([...(board.scored ?? []), ...board.scores].filter((s) => s.judgeId === judge.id && s.entryId === entryId).map((s) => s.roundId));
+    return entryParts.filter((p) => onPanel(judge, p) && !given.has(p.id));
   };
   const allIn = entry !== null && judges.length > 0 && stillScoring.length === 0;
   const state = activity.sessionState;
@@ -551,9 +563,10 @@ export function SessionTab({
   const missing = partScores ? partScores.possible - partScores.submitted : progress.possible - progress.submitted;
   const missingLine = `${missing} ${partScores ? "part " : ""}${missing === 1 ? "score is" : "scores are"} missing`;
   // Ending with scores missing: said in the end's own dialog, with who hasn't scored every entry (an event's).
-  // In parts, a judge has scored an entry once they've scored it on every part (see combinedBoard).
+  // In parts, a judge has scored an entry once they've scored it on each part they judge (see candidateMarks).
   const counted = pageant ? null : combinedBoard(board);
-  const behind = counted ? judges.filter((j) => counted.scores.filter((s) => s.judgeId === j.id).length < counted.entries.length) : [];
+  const done = container ? candidateMarks(board, container) : (counted?.scores ?? []);
+  const behind = counted ? judges.filter((j) => done.filter((s) => s.judgeId === j.id).length < counted.entries.length) : [];
   const missingWarning = missing > 0 && state === "live" && (
     <span className="mb-3 block font-semibold text-prussian">
       {missingLine}
@@ -671,10 +684,9 @@ export function SessionTab({
   const fullyScored = (e: Entry) => judges.length > 0 && scoreCount(e.id) >= judges.length;
   // Without live scoring, a fully scored session goes to the deliberation rather than straight to its end.
   const deliberateNext = !pageant && !activity.liveScoring && progress.complete;
-  // Judges scoring at their own pace (see atOwnPace): no entry to show, only how far they've got, then the deliberation.
-  const ownPace = atOwnPace(activity);
-  // At their own pace: how far the event, or the pageant sub-activity on screens, has got.
-  const paceProgress = pageant && round ? roundProgress(board, round) : progress;
+  // At their own pace: how far the event (in parts, a score per part), or the pageant sub-activity on screens, has got.
+  const paceProgress = pageant && round ? roundProgress(board, round) : ownPace && partScores ? { ...partScores, complete: progress.complete } : progress;
+  const scoreWord = ownPace && partScores ? "part score" : "score";
 
   /**
    * What moving to `target` would interrupt or skip, in the order the operator needs to hear it. Empty when the
@@ -686,8 +698,8 @@ export function SessionTab({
     if (entry && stillScoring.length > 0) {
       // Entry by entry in parts, a judge part-way through it: the parts they still have to score it on.
       const partway = stillScoring.flatMap((j) => {
-        const left = partsLeft(j.id, entry.id);
-        return left.length && left.length < entryParts.length ? [`${j.name}: ${listNames(left)} left`] : [];
+        const left = partsLeft(j, entry.id);
+        return left.length && left.length < entryParts.filter((p) => onPanel(j, p)).length ? [`${j.name}: ${listNames(left)} left`] : [];
       });
       warnings.push(
         `${listNames(stillScoring)} ${stillScoring.length === 1 ? "hasn’t" : "haven’t"} scored ${entry.name} yet${partway.length ? ` (${partway.join("; ")})` : ""}. Their screen will move to ${target.name}, and you can come back to ${entry.name} later.`,
@@ -1103,7 +1115,7 @@ export function SessionTab({
                       ? `Every judge has signed: sign off ${underReview.name}`
                       : "The judges are reviewing their scores"
                     : ownPace
-                    ? `${paceProgress.submitted} of ${paceProgress.possible} scores in`
+                    ? `${paceProgress.submitted} of ${paceProgress.possible} ${scoreWord}s in`
                     : entry
                       ? entry.name
                       : between
@@ -1252,7 +1264,7 @@ export function SessionTab({
                     <p role="status" className="min-w-48 flex-1 leading-snug font-semibold">
                       {paceProgress.complete
                         ? `Every judge has scored every ${noun}.`
-                        : `${paceProgress.possible - paceProgress.submitted} ${paceProgress.possible - paceProgress.submitted === 1 ? "score" : "scores"} to come.`}
+                        : `${paceProgress.possible - paceProgress.submitted} ${paceProgress.possible - paceProgress.submitted === 1 ? scoreWord : `${scoreWord}s`} to come.`}
                     </p>
                     {/* A pageant sub-activity's own deliberation (nextUp offers it once every score is in); an event's. */}
                     {paceProgress.complete && (pageant ? pageantNext : startDeliberation("btn bg-mint text-prussian hover:bg-white max-sm:w-full"))}

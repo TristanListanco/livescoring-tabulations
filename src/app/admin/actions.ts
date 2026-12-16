@@ -57,7 +57,7 @@ import { clientAddress, countedTry, LIMITS, TOO_MANY } from "@/lib/sign-in-limit
 import { confirmPassword, passwordMatches } from "@/lib/step-up";
 import { asShown, eventTimer, judgesLocked, showColumns, showEntryColumns, signInGap } from "@/lib/judging";
 import { canApprove, canMove, canMoveSegment, canReset, editable, pausedPageant, segmentPhase, type DeviceStatus, type ResetScope, type SegmentMove } from "@/lib/lifecycle";
-import { combinedBoard } from "@/lib/event-parts";
+import { combinedBoard, eventParts, partGap } from "@/lib/event-parts";
 import { awardTies, checkAwards } from "@/lib/awards";
 import { toLedFinish, toLedFont, toLedTheme, type LedFinish, type LedFont, type LedTheme } from "@/lib/led-style";
 import { standingsChoices } from "@/lib/led";
@@ -1328,6 +1328,11 @@ export const setLiveScoring = traced("setLiveScoring", async function setLiveSco
   const activity = await getActivity(activityId);
   if (!activity || activity.kind !== "event") return err("Only an event’s live scoring can change.");
   if (!editable(activity, "rules")) return err("Live scoring can’t change once judging has started.");
+  // Parts with their own judges: no judge has a total to show live (see ownJudges), so the results wait for a deliberation.
+  if (on) {
+    const { data: own } = await db().from("judges").select("id").eq("activity_id", activityId).not("part_ids", "is", null).limit(1);
+    if (own?.length) return err("Each part has its own judges, so the results come after a deliberation. Set every judge to score every part first.");
+  }
   const { error } = await db().from("activities").update({ live_scoring: on }).eq("id", activityId).eq("session_state", "draft");
   if (error) return /live_scoring/.test(error.message) ? needsMigration(DELIBERATION_HINT) : dbErr(error);
   // With live scoring there's no chair: only the organizer moves between entries. Turned off again, one is chosen on
@@ -1474,13 +1479,17 @@ export const setActivityOption = traced("setActivityOption", async function setA
     if (!editable(activity, "judgeOptions")) return err("Judging has ended, so this can’t change.");
     // How judges move through the entries is set before judging starts.
     if (option === "independentScoring" && !editable(activity, "rules")) return err("Judging has started, so this can’t change.");
-    // In parts, judges score as each entry (or part) is shown (see checkEventParts).
-    if (option === "independentScoring" && on && (await getRounds(activityId)).length) return err("Judges score an event in parts as you show each entry, not at their own pace.");
   }
   const column = columns[option];
   const { error } = await db().from("activities").update({ [column]: on }).eq("id", activityId);
   const hint = option === "independentScoring" ? OWN_PACE_HINT : OPTIONS_HINT;
   if (error) return new RegExp(column).test(error.message) ? needsMigration(hint) : dbErr(error);
+  // In parts, its parts follow it (see roundAtOwnPace): at their own pace each judge picks the part, so none goes
+  // entry by entry (see checkEventParts), and turned off again it's judged part by part.
+  if (option === "independentScoring" && (await getRounds(activityId)).length) {
+    const parts = await db().from("rounds").update(on ? { independent_scoring: true, candidate_order: false } : { independent_scoring: false }).eq("activity_id", activityId);
+    if (parts.error) return /independent_scoring|candidate_order/.test(parts.error.message) ? needsMigration(ROUND_OWN_PACE_HINT) : dbErr(parts.error);
+  }
   changed();
   if (option === "judgesSeeRanking") return ok(on ? "Judges see the ranking while they deliberate." : "Judges see only their own scores while they deliberate.");
   if (option === "independentScoring") return ok(on ? "Judges score at their own pace." : "Judges score the entry on screen.");
@@ -1673,6 +1682,9 @@ export const setSessionState = traced("setSessionState", async function setSessi
     if (board?.activity.kind === "event" && !board.activity.liveScoring && !board.judges.some((j) => j.isChair)) {
       return err("Choose the chair of the board of judges on the Judges tab first.");
     }
+    // Parts with their own judges: each part has someone to judge it.
+    const nobody = board && partGap(board);
+    if (nobody) return err(nobody);
     // Every judge whose screen opens is signed in first: a pageant's preliminary board, or an event's every judge.
     const notIn = board && signInGap(board.judges, await listActivityDevices(activityId), board.activity.kind === "pageant" ? "preliminary" : "session");
     if (notIn) return err(notIn);
@@ -2190,6 +2202,41 @@ export const setJudgePanel = traced("setJudgePanel", async function setJudgePane
   if (error) return /panel/.test(error.message) ? needsMigration(PANELS_HINT) : dbErr(error);
   changed();
   return ok(panel === "preliminary" ? "Judges the preliminary only." : panel === "proper" ? "Judges pageant proper only." : "Judges both segments.");
+});
+
+const PART_JUDGES_HINT = "Parts with their own judges need a database update. Run supabase/migrations/055_part_judges.sql in the Supabase SQL editor.";
+
+/**
+ * The parts of an event judged in parts that a judge scores (null: every part), until judging starts. Parts with their
+ * own judges (see ownJudges) only come with a deliberation. At least one part; all of them is kept as null.
+ */
+export const setJudgeParts = traced("setJudgeParts", async function setJudgeParts(judgeId: string, partIds: string[] | null): Promise<ActionResult> {
+  if (partIds !== null && (!Array.isArray(partIds) || partIds.some((id) => typeof id !== "string"))) return err("Choose the parts this judge scores.");
+  const activityId = await parentActivity("judges", judgeId);
+  if (!activityId || !(await manage(activityId))) return err("Judge not found.");
+  if (await panelLocked(activityId)) return JUDGES_LOCKED;
+  const [activity, rounds] = await Promise.all([getActivity(activityId), getRounds(activityId)]);
+  const parts = activity ? eventParts({ activity, rounds }) : [];
+  if (!activity || !parts.length) return err("Only an event judged in parts has parts to choose.");
+  if (activity.liveScoring) return err("Parts with their own judges come with a deliberation. Turn live scoring off first.");
+  if (partIds?.some((id) => !parts.some((p) => p.id === id))) return err("That part isn’t in this event. Reload the page.");
+  const chosen = partIds === null ? parts : parts.filter((p) => partIds.includes(p.id));
+  if (!chosen.length) return err("A judge scores at least one part.");
+  const every = chosen.length === parts.length;
+  const { error } = await db().from("judges").update({ part_ids: every ? null : chosen.map((p) => p.id) }).eq("id", judgeId);
+  if (error) return /part_ids/.test(error.message) ? needsMigration(PART_JUDGES_HINT) : dbErr(error);
+  changed();
+  return ok(every ? "Scores every part." : `Scores ${listNames(chosen)}.`);
+});
+
+/** Every judge of an event judged in parts scores every part again (see setJudgeParts), until judging starts. */
+export const everyJudgeEveryPart = traced("everyJudgeEveryPart", async function everyJudgeEveryPart(activityId: string): Promise<ActionResult> {
+  if (!(await manage(activityId))) return NOT_FOUND;
+  if (await panelLocked(activityId)) return JUDGES_LOCKED;
+  const { error } = await db().from("judges").update({ part_ids: null }).eq("activity_id", activityId).not("part_ids", "is", null);
+  if (error) return /part_ids/.test(error.message) ? needsMigration(PART_JUDGES_HINT) : dbErr(error);
+  changed();
+  return ok("Every judge scores every part.");
 });
 
 /**

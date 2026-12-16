@@ -119,6 +119,7 @@ type JudgeRow = {
   position: number;
   is_chair?: boolean;
   panel?: string;
+  part_ids?: string[] | null;
 };
 type EntryRow = { id: string; name: string; photo_path?: string | null; position: number; withdrawn_at?: string | null; withdrawn_reason?: string | null };
 type ScoreRow = { entry_id: string; judge_id: string; value: number | string; round_id?: string | null };
@@ -289,6 +290,8 @@ const toJudge = (row: JudgeRow): Judge => ({
   isChair: row.is_chair ?? false,
   // "all" on databases without migration 013.
   panel: row.panel === "preliminary" || row.panel === "proper" ? row.panel : "all",
+  // Every part on databases without migration 055.
+  parts: row.part_ids?.length ? row.part_ids : null,
 });
 const toEntry = (row: EntryRow): Entry => ({
   id: row.id,

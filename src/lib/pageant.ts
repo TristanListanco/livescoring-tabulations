@@ -93,19 +93,24 @@ export function roundPool(board: Pick<Board, "entries" | "rounds">, roundId: str
   return { entries: all, blockedBy: null };
 }
 
-/** Whether a judge judges this sub-activity (or part): their panel is both segments, or its segment. */
-export const onPanel = (judge: Pick<Judge, "panel">, round: Pick<Round, "segment">) => judge.panel === "all" || judge.panel === round.segment;
+/**
+ * Whether a judge judges this sub-activity (or part): their panel is both segments, or its segment; and in an event whose
+ * parts have their own judges, it's one of their parts (the parts' container, with no parent, is everyone's).
+ */
+type PanelOf = Pick<Round, "segment"> & Partial<Pick<Round, "id" | "parentId">>;
+export const onPanel = (judge: Pick<Judge, "panel" | "parts">, round: PanelOf) =>
+  (judge.panel === "all" || judge.panel === round.segment) && (!judge.parts || !round.parentId || judge.parts.includes(round.id ?? ""));
 
 /**
  * The judges of a sub-activity (or part): every judge for an event, and for a pageant those on its segment's panel,
  * since the preliminary can have its own set of judges.
  */
-export function judgesFor(board: Pick<Board, "activity" | "judges">, round: Pick<Round, "segment">): Judge[] {
-  return board.activity.kind === "pageant" ? board.judges.filter((j) => onPanel(j, round)) : board.judges;
+export function judgesFor(board: Pick<Board, "activity" | "judges">, round: PanelOf): Judge[] {
+  return board.judges.filter((j) => onPanel(j, round));
 }
 
 /** The judges of any of these sub-activities, in panel order: who signs a standings sheet that counts them. */
-export function judgesForRounds(board: Pick<Board, "activity" | "judges">, rounds: Pick<Round, "segment">[]): Judge[] {
+export function judgesForRounds(board: Pick<Board, "activity" | "judges">, rounds: PanelOf[]): Judge[] {
   return board.judges.filter((j) => rounds.some((r) => judgesFor(board, r).includes(j)));
 }
 
@@ -229,32 +234,40 @@ const scoreMarks = (board: Board) => [...(board.scored ?? []), ...board.scores];
  * they score the next, or the first while none is finished. With no candidate shown, the first.
  */
 export function partFor(board: Board, unit: Round, judgeId: string | null): Round {
-  const parts = partsOf(board.rounds, unit.id);
+  // A judge's own parts, where the parts have their own judges (see onPanel).
+  const judge = judgeId ? board.judges.find((j) => j.id === judgeId) : undefined;
+  const all = partsOf(board.rounds, unit.id);
+  const own = judge ? all.filter((p) => onPanel(judge, p)) : all;
+  const parts = own.length ? own : all;
   const entryId = board.activity.currentEntryId;
   if (!entryId) return parts[0];
   const marks = scoreMarks(board);
-  const judges = judgeId ? [judgeId] : judgesFor(board, unit).map((j) => j.id);
-  const done = (part: Round) => judges.every((j) => marks.some((s) => s.roundId === part.id && s.entryId === entryId && s.judgeId === j));
+  // Each part done by its own judges: the judge's, or (for the audience) everyone on it.
+  const done = (part: Round) =>
+    (judgeId ? [judgeId] : judgesFor(board, part).map((j) => j.id)).every((j) => marks.some((s) => s.roundId === part.id && s.entryId === entryId && s.judgeId === j));
   const next = parts.findIndex((p) => !done(p));
   if (next === -1) return parts[parts.length - 1];
   return judgeId ? parts[next] : parts[Math.max(next - 1, 0)];
 }
 
 /**
- * In a sub-activity judged candidate by candidate: a mark for each judge and candidate once that judge has scored
- * them on every part. What the desk counts as "scored".
+ * In a sub-activity judged candidate by candidate (or an event in parts): a mark for each judge and candidate once that
+ * judge has scored them on every part they judge (see onPanel). What the desk counts as "scored".
  */
 export function candidateMarks(board: Board, unit: Round): { entryId: string; judgeId: string }[] {
-  const parts = new Set(partsOf(board.rounds, unit.id).map((p) => p.id));
+  const parts = partsOf(board.rounds, unit.id);
+  const ids = new Set(parts.map((p) => p.id));
+  // How many parts each judge scores in it.
+  const owed = new Map(board.judges.map((j) => [j.id, parts.filter((p) => onPanel(j, p)).length]));
   const counts = new Map<string, { entryId: string; judgeId: string; n: number }>();
   for (const s of scoreMarks(board)) {
-    if (!s.roundId || !parts.has(s.roundId)) continue;
+    if (!s.roundId || !ids.has(s.roundId)) continue;
     const key = `${s.judgeId}:${s.entryId}`;
     const mark = counts.get(key) ?? { entryId: s.entryId, judgeId: s.judgeId, n: 0 };
     mark.n++;
     counts.set(key, mark);
   }
-  return [...counts.values()].filter((m) => m.n === parts.size).map(({ entryId, judgeId }) => ({ entryId, judgeId }));
+  return [...counts.values()].filter((m) => m.n === (owed.get(m.judgeId) ?? parts.length)).map(({ entryId, judgeId }) => ({ entryId, judgeId }));
 }
 
 /**
@@ -265,8 +278,10 @@ export function stillToScore(board: Board): Judge[] {
   const entryId = board.activity.currentEntryId;
   if (!entryId) return [];
   const { board: showing, onScreen } = showingBoard(board);
-  const marks = onScreen && byCandidate(board.rounds, onScreen) ? candidateMarks(board, onScreen) : scoreMarks(showing);
-  return showing.judges.filter((j) => !marks.some((m) => m.judgeId === j.id && m.entryId === entryId));
+  const whole = onScreen && byCandidate(board.rounds, onScreen) ? onScreen : null;
+  const marks = whole ? candidateMarks(board, whole) : scoreMarks(showing);
+  // Candidate by candidate, everyone on it: its parts can have their own judges (see onPanel).
+  return (whole ? judgesFor(board, whole) : showing.judges).filter((j) => !marks.some((m) => m.judgeId === j.id && m.entryId === entryId));
 }
 
 /**

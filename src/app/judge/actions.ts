@@ -162,9 +162,9 @@ export const moveToEntry = traced("moveToEntry", async function moveToEntry(entr
     if (board.activity.currentEntryId === entryId) return { ok: true };
     return { ok: false, error: "The organizer moved judges on meanwhile. Check who’s on screen now." };
   }
-  // In a pageant, only a chair on the panel of the sub-activity being judged moves it.
+  // In a pageant, only a chair on the panel of the sub-activity being judged moves it. An event's chair moves every part.
   const round = board.rounds.find((r) => r.id === board.activity.currentRoundId);
-  if (round && !onPanel(context.judge, round)) return { ok: false, error: "You aren’t judging this part of the pageant." };
+  if (board.activity.kind === "pageant" && round && !onPanel(context.judge, round)) return { ok: false, error: "You aren’t judging this part of the pageant." };
   // Judges move on together: the chair shows a later entry only once every judge has scored the one on screen. (The
   // organizer can move on without them, from the desk.)
   const order = showingBoard(board).board.entries.filter((e) => !isWithdrawn(e)).map((e) => e.id);
@@ -287,7 +287,10 @@ export const submitScore = traced("submitScore", async function submitScore(entr
     if ("error" in target) return refuse(target.error);
     const { round, onScreen } = target;
     // The preliminary can have its own judges: only the sub-activity's panel scores it.
-    if (!onPanel(context.judge, round)) return { ok: false, error: "You aren’t judging this part of the pageant. Wait for your part." };
+    // An event's parts can have their own judges too (see ownJudges).
+    if (!onPanel(context.judge, round)) {
+      return { ok: false, error: activity.kind === "pageant" ? "You aren’t judging this part of the pageant. Wait for your part." : `You don’t judge ${round.name}.` };
+    }
     // Only the segment running now scores (the database holds to it too).
     const closed = segmentClosed(activity, round);
     if (closed) return refuse(`${closed} Wait for the organizer.`);
@@ -453,6 +456,7 @@ export const requestCorrection = traced("requestCorrection", async function requ
     // An event judged in parts: the part whose score the judge's screen showed (see event-parts.ts).
     const part = (await getRounds(activity.id)).find((r) => r.id === sentRoundId && r.parentId !== null);
     if (!part) return { ok: false, error: "Your screen is out of date. Reload it and try again." };
+    if (!onPanel(context.judge, part)) return { ok: false, error: `You don’t judge ${part.name}.` };
     rules = withRoundRules(activity, part);
     roundId = part.id;
   }

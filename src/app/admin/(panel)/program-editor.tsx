@@ -479,7 +479,7 @@ export function PartsEditor({
                   name={full}
                   scoring={part.scoring}
                   timer={part.timer}
-                  untimed={event ? (round.byCandidate ? "No timer: judged entry by entry." : null) : untimedWhy(round)}
+                  untimed={event && !round.ownPace ? (round.byCandidate ? "No timer: judged entry by entry." : null) : untimedWhy(round)}
                   onScoring={(scoring) => patch(part.key, { scoring })}
                   onTimer={(timer) => patch(part.key, { timer })}
                 />

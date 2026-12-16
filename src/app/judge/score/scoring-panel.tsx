@@ -83,13 +83,19 @@ type Props = {
    * has scored them in. `round` is the part in hand. Null otherwise.
    */
   parts?: { list: { id: string; name: string; scored: boolean }[]; entryId: string } | null;
-  /** An event judged in parts, under review: its parts, and the one whose scores are shown (see the page). */
-  reviewParts?: { list: { id: string; name: string }[]; current: string } | null;
+  /**
+   * An event judged in parts, at its judges' own pace or under review: its parts, the one in hand (see the page), and at
+   * their own pace which they've scored every entry in.
+   */
+  reviewParts?: { list: { id: string; name: string; done?: boolean }[]; current: string } | null;
   /** For the chair of the board of judges: a tie at a cut, theirs to break. */
   cutTie?: CutTieView | null;
 };
 
-/** An event judged in parts, under review: its parts, a judge reviewing (and correcting) their scores in one at a time. */
+/**
+ * An event judged in parts, at its judges' own pace or under review: its parts, a judge scoring (or reviewing and
+ * correcting) their scores in one at a time.
+ */
 function ReviewPartsStrip({ parts }: { parts: NonNullable<Props["reviewParts"]> }) {
   return (
     <nav aria-label="Parts" className="mb-4 w-full">
@@ -101,11 +107,12 @@ function ReviewPartsStrip({ parts }: { parts: NonNullable<Props["reviewParts"]> 
               replace
               scroll={false}
               aria-current={p.id === parts.current ? "page" : undefined}
-              className={`flex h-9 items-center rounded-lg border px-3 text-sm font-semibold pointer-coarse:h-11 ${
+              className={`flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold pointer-coarse:h-11 ${
                 p.id === parts.current ? "border-mint bg-mint text-prussian" : "border-oxford text-powder hover:bg-oxford"
               }`}
             >
               {p.name}
+              {p.done && <ScoredTick />}
             </Link>
           </li>
         ))}
@@ -113,6 +120,12 @@ function ReviewPartsStrip({ parts }: { parts: NonNullable<Props["reviewParts"]> 
     </nav>
   );
 }
+
+const ScoredTick = () => (
+  <svg viewBox="0 0 16 16" className="size-4 shrink-0" aria-label="scored">
+    <path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
 
 /** The parts of a sub-activity judged candidate by candidate: the one in hand, the ones scored, and a way back to each. */
 function PartsStrip({ parts, current }: { parts: NonNullable<Props["parts"]>; current: string | null }) {
@@ -135,11 +148,7 @@ function PartsStrip({ parts, current }: { parts: NonNullable<Props["parts"]>; cu
               }`}
             >
               {p.name}
-              {p.scored && (
-                <svg viewBox="0 0 16 16" className="size-4 shrink-0" aria-label="scored">
-                  <path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              )}
+              {p.scored && <ScoredTick />}
             </Link>
           </li>
         ))}
@@ -410,6 +419,8 @@ export function ScoringPanel({
     : judgeView(ownPace ? { ...activity, currentEntryId: pick } : reopenedId ? { ...activity, currentEntryId: reopenedId } : activity, entries, scores);
   // Candidate by candidate: the parts still to score the candidate shown in, besides the one in hand.
   const partsLeft = parts ? parts.list.filter((p) => !p.scored && p.id !== round?.id) : null;
+  // An event in parts at their own pace: the next part they haven't scored every entry in, besides the one in hand.
+  const nextPart = ownPace && reviewParts ? (reviewParts.list.find((p) => !p.done && p.id !== reviewParts.current) ?? null) : null;
   // A short message at the top: a score saved (`entryId`), a vote cast. ToastKeeper holds it, above the panel.
   const [toast, setToast] = use(ToastContext);
   const approved = gate.status === "approved";
@@ -707,8 +718,10 @@ export function ScoringPanel({
           }} />}
 
           {approved && parts && (view.kind === "scoring" || view.kind === "scored") && view.entry.id === parts.entryId && (
-            <PartsStrip parts={parts} current={round?.id ?? null} />
+            // A judge of one part (see onPanel) has nothing to pick between.
+            parts.list.length > 1 && <PartsStrip parts={parts} current={round?.id ?? null} />
           )}
+          {approved && ownPace && reviewParts && reviewParts.list.length > 1 && !correctingEntry && <ReviewPartsStrip parts={reviewParts} />}
 
           {!approved ? (
             <DeviceGateCard gate={gate} />
@@ -736,7 +749,7 @@ export function ScoringPanel({
             })()
           ) : deliberating ? (
             <>
-              {reviewParts && <ReviewPartsStrip parts={reviewParts} />}
+              {reviewParts && reviewParts.list.length > 1 && <ReviewPartsStrip parts={reviewParts} />}
               <DeliberationView
               activity={activity}
               entries={entries}
@@ -806,6 +819,7 @@ export function ScoringPanel({
                 offPanel={offPanel}
                 segmentFresh={segmentFresh}
                 partsLeft={reopenedId ? null : partsLeft}
+                nextPart={nextPart?.name ?? null}
                 wall={wall}
                 correction={
                   corrections && view.kind === "scored" ? (
@@ -827,6 +841,12 @@ export function ScoringPanel({
                   className="btn mt-6 h-14 w-full bg-mint text-lg text-prussian hover:bg-white"
                 >
                   <span className="truncate">Next: {partsLeft[0].name}</span>
+                </Link>
+              )}
+              {/* An event in parts at their own pace: every entry scored in this part, on to the next. */}
+              {nextPart && view.kind === "waiting" && (
+                <Link href={`?part=${nextPart.id}`} replace scroll={false} className="btn mt-6 h-14 w-full bg-mint text-lg text-prussian hover:bg-white">
+                  <span className="truncate">Next: {nextPart.name}</span>
                 </Link>
               )}
               {/* At their own pace: on to the next entry they haven't scored, from one they came back to. */}
@@ -1301,6 +1321,7 @@ function WaitingCard({
   offPanel,
   segmentFresh,
   partsLeft = null,
+  nextPart = null,
   wall = null,
   correction,
   points,
@@ -1335,6 +1356,8 @@ function WaitingCard({
   segmentFresh: "preliminary" | "proper" | null;
   /** Candidate by candidate: the parts still to score the candidate shown in (none: every part is scored). */
   partsLeft?: { name: string }[] | null;
+  /** An event in parts at their own pace: the next part they haven't scored every entry in. */
+  nextPart?: string | null;
   scoredCount: number;
   entryCount: number;
   /** The chair shows the next entry themselves, so they aren't told to wait. */
@@ -1370,10 +1393,16 @@ function WaitingCard({
   // A pageant sub-activity at its judges' own pace: its candidates, and the organizer starts its deliberation.
   const noun = activity.kind === "pageant" ? "candidate" : "entry";
   const ownPaceCopy: Partial<typeof copy> = {
-    waiting: {
-      title: `You’ve scored every ${noun}`,
-      body: `${activity.kind === "pageant" ? "The organizer" : "The chair"} starts the deliberation once every judge has. Open any ${noun} in your scores to see it again.`,
-    },
+    // An event in parts: one part done, another to go.
+    waiting: nextPart
+      ? {
+          title: `You’ve scored every ${noun} in ${round?.name ?? "this part"}`,
+          body: `Next, ${nextPart}. The chair starts the deliberation once every judge has scored every part.`,
+        }
+      : {
+          title: `You’ve scored every ${noun}`,
+          body: `${activity.kind === "pageant" ? "The organizer" : "The chair"} starts the deliberation once every judge has. Open any ${noun} in your scores to see it again.`,
+        },
     scored: { title: "Your score is in", body: `Open any ${noun} in your scores to see it again.` },
   };
   // A pageant between sub-activities: nothing to score until the organizer starts the next one.
@@ -1389,7 +1418,10 @@ function WaitingCard({
     : properSoon
       ? { title: "Pageant proper starts soon", body: "Your screen opens by itself when it does. Keep this page open." }
       : offPanel
-        ? { title: "Waiting for your part of the pageant", body: `${round?.name ?? "This part"} has its own judges. Your screen opens by itself when it’s your turn.` }
+        ? {
+            title: activity.kind === "pageant" ? "Waiting for your part of the pageant" : "Waiting for your part",
+            body: `${round?.name ?? "This part"} has its own judges. Your screen opens by itself when it’s your turn.`,
+          }
         : betweenRounds
           ? {
               title: segmentFresh

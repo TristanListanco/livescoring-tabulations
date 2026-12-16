@@ -47,7 +47,7 @@ Guard columns below: **S** server action, **D** database trigger or constraint, 
 
 | Part | Phases | Notes |
 |------|--------|-------|
-| judges | setup; a pageant's pageant proper judges until pageant proper starts | **D** `judges_locked` (insert and delete; migrations 039 and 040) and `set_judge_chair`. Renames, photos and boards are **S** only; moving a judge between boards stays locked once the preliminary starts. |
+| judges | setup; a pageant's pageant proper judges until pageant proper starts | **D** `judges_locked` (insert and delete; migrations 039 and 040) and `set_judge_chair`. Renames, photos, boards and an event's parts (`setJudgeParts`) are **S** only; moving a judge between boards stays locked once the preliminary starts. |
 | rules (live scoring, timer, own pace, decimal places, an event's criteria totals) | setup | **S**; writes are conditional on still being draft |
 | running order, program, guides | setup, setup-after-reset; a pageant's pageant proper sub-activities until pageant proper starts | **D** `set_entry_order` for the order. `savePageant` keeps the preliminary's part as saved once it has started. A sub-activity's decimal places and totals can also change from Settings (`setRoundScoring`), under the same lock for its segment. |
 | entries | until ended | Each action has finer rules: no adding in deliberation, and nothing scored or on screen can be removed |
@@ -65,7 +65,7 @@ Pass the segment (`editable(activity, part, "proper")`) for a pageant's pageant 
 - a live event: scores show as they come in;
 - a deliberated event: scores stay with the judges until everyone has signed;
 - an own-pace event: a deliberated event where judges pick entries themselves;
-- an event in parts (live or deliberated, never at own pace): weighted parts, each with its own scoring, kept as a pageant's are (one container round worth 100, its parts under it; `src/lib/event-parts.ts`). Judged entry by entry (`rounds.candidate_order`: the container on judges' screens, each judge scoring the entry shown on every part, as a pageant's candidate by candidate) or part by part (the desk puts one part on screens with `setCurrentRound`, then moves through the entries). Rankings, ties, the deliberation's start, the results PDF, the tally, the live results and (entry by entry) the LED wall use `combinedBoard`: each judge's weighted total out of 100, counted once they've scored every part; beside the total, the results PDF, the live results and the tally show each part's points of its share over the same judges, and before an entry has a total over whoever has scored that part, with the results' own ranks and totals (`partPoints`); the live results count each part's score (`partProgress`);
+- an event in parts (live, deliberated, or at its judges' own pace): weighted parts, each with its own scoring, kept as a pageant's are (one container round worth 100, its parts under it; `src/lib/event-parts.ts`). Judged entry by entry (`rounds.candidate_order`: the container on judges' screens, each judge scoring the entry shown on every part, as a pageant's candidate by candidate) or part by part (the desk puts one part on screens with `setCurrentRound`, then moves through the entries), or at its judges' own pace (its parts carry `rounds.independent_scoring` as a pageant sub-activity's do, and the container never goes entry by entry: nothing is shown and there's no timer; each judge picks the part, `?part=`, the first they haven't scored every entry in unless asked, and the entry; the desk switches no part and counts a score per part, `partProgress`; the chair starts the deliberation once every part is in). With a deliberation its parts can have their own judges, judging at the same time (`judges.part_ids`, migration 055: null, every part; set on the Judges tab by `setJudgeParts` until the panel locks, and `everyJudgeEveryPart`): `onPanel` keeps a judge to their parts, so their screen lists only those and their part-by-part wait says the part has its own judges; `ownJudges` makes an entry's total each part's average over its own judges at its share, once every part's judges are in, carried by every judge (no judge has a total: no judges' columns in the results PDF, no totals in the tally or the score sheets); each part needs a judge before the start (`partGap`), and live scoring stays off while any judge has parts (`setLiveScoring`). Rankings, ties, the deliberation's start, the results PDF, the tally, the live results and (entry by entry) the LED wall use `combinedBoard`: each judge's weighted total out of 100, counted once they've scored every part; beside the total, the results PDF, the live results and the tally show each part's points of its share over the same judges, and before an entry has a total over whoever has scored that part, with the results' own ranks and totals (`partPoints`); the live results count each part's score (`partProgress`);
 - a pageant, whose scores go out live, except a sub-activity set to deliberate (see section 15), which can also be judged at its judges' own pace.
 
 **Helpers:** `scoresGoOutLive` (also "has an LED wall" and the "Live" status), `resultsReleased` (in `data.ts`), `atOwnPace` and `chairMovesEntries` (in `judging.ts`), `roundAtOwnPace` (in `pageant.ts`; `showingBoard` narrows the shown board to it, so `atOwnPace` reads it for the sub-activity on screens; a pageant's own row never sets `independent_scoring`).
@@ -76,7 +76,7 @@ Pass the segment (`editable(activity, part, "proper")`) for a pageant's pageant 
 
 **Steps:** reviewing → ties open → a correction open → every judge signed → the organizer signs, which ends the session.
 
-In parts, it starts once every judge has scored every entry on every part (**S** `deliberationGap`, **D** `check_deliberation`, migration 050). Each judge reviews their scores a part at a time (`?part=`), and a correction names its part (`requestCorrection`'s round); ties are of the totals over every part.
+In parts, it starts once every judge has scored every entry on every part (**S** `deliberationGap`, **D** `check_deliberation`, migration 050), or with parts that have their own judges, on each of their parts (migration 055). Each judge reviews their scores a part at a time (`?part=`), and a correction names its part (`requestCorrection`'s round); ties are of the totals over every part.
 
 | Guard | Where |
 |-------|-------|
@@ -132,10 +132,10 @@ In parts, it starts once every judge has scored every entry on every part (**S**
 - closed
 
 **Guards:**
-- **S** `submitScore` with `scoreWindowOpen`, `SUBMIT_GRACE_MS`; at a sub-activity's own pace, any candidate in its pool (`roundPool`), and no one else.
+- **S** `submitScore` with `scoreWindowOpen`, `SUBMIT_GRACE_MS`; at a sub-activity's (or an event's part's) own pace, any candidate (entry) in its pool (`roundPool`), and no one else.
 - A pageant's score goes in the sub-activity the judge's screen sent (`pageantScoreRound`): the candidate on screen in the one on screen, or the one moved on from (for `LATE_SCORE_MS`) in the one it was given in, never one judges were moved to meanwhile, nor any other the screen names (`previous_round_id`). A score still on its way as the screen switches sub-activity goes all the same, to the one it was given in.
 - A score for the entry moved on from keeps that entry's own timer (`lateAfterTimer`, `previous_closes_at`): one its timer turned away isn't let in by the move.
-- **D** `check_score` (only while live).
+- **D** `check_score` (only while live; an event's part only by its own judges, migration 055, as **S** `submitScore` and `requestCorrection` check with `onPanel`).
 - A score sent again after it was saved counts as saved even if the window has closed since, in a pageant too.
 
 ## 8. Pageant rounds and cuts

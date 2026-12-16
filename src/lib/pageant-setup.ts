@@ -649,7 +649,8 @@ export function checkPageant(
  * name, share of 100 and scoring, the shares adding up to 100. They're kept as a pageant's sub-activity in parts is: one
  * container (the event's whole score) with the parts under it. `byEntry`: each judge scores an entry on every part
  * before the next is shown, with no timer; otherwise the organizer shows one part at a time and goes through the
- * entries in it. `liveScoring`: the event's own.
+ * entries in it. `liveScoring`: the event's own. `ownPace` (without live scoring): no entry or part is shown, each judge
+ * picks the part and the entry, with no timer, whatever `byEntry` says.
  */
 export function checkEventParts(
   parts: PartDraft[],
@@ -657,13 +658,11 @@ export function checkEventParts(
   newId: () => string,
 ): { ok: true; round: CheckedRound } | { ok: false; error: string } {
   if (parts.length < 2) return { ok: false, error: "Add at least two parts, or score the event as a whole." };
-  // At their own pace judges pick entries themselves: an event in parts is shown one entry (or part) at a time.
-  if (options.ownPace) return { ok: false, error: "Judges score an event in parts as you show each entry, not at their own pace." };
   if (parts.length > MAX_PARTS) return { ok: false, error: `An event can have up to ${MAX_PARTS} parts.` };
   const names = new Set<string>();
   const checked: CheckedPart[] = [];
   let total = 0;
-  // In any order at their judges' pace, or entry by entry, there's no timer.
+  // At their judges' own pace (each picks the part and the entry), or entry by entry, there's no timer.
   const untimed = options.byEntry || options.ownPace;
   for (const part of parts) {
     const name = part.name.replace(/\s+/g, " ").trim().slice(0, MAX_ROUND_NAME);
