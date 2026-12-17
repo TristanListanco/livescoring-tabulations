@@ -1129,7 +1129,7 @@ async function createFromForm(formData: FormData): Promise<ActionResult | Create
   }
   const signatories = cleanSignatories(sent);
   if ("error" in signatories) return err(signatories.error);
-  // At least one signs the results under "Tabulated by": an activity is set up with them.
+  // At least one signs the results under "Certified correct", after the judges: an activity is set up with them.
   if (!signatories.length) return err("Add at least one signatory: who tabulated the results and signs them.");
   columns.signatories = signatories;
   // Written only when given, so activities without one create before migration 035.
@@ -2178,10 +2178,13 @@ export const addJudge = traced("addJudge", async function addJudge(activityId: s
   return ok(`${judgeName.name} added.`);
 });
 
+/**
+ * A judge's name, at any time until the activity is archived: a misspelt name can be put right after judging starts,
+ * and the results print it as fixed. The panel itself stays locked (judgeLocked): no one is added, removed or moved.
+ */
 export const renameJudge = traced("renameJudge", async function renameJudge(judgeId: string, _prev: FormResult, formData: FormData): Promise<FormResult> {
   const activityId = await parentActivity("judges", judgeId);
   if (!activityId || !(await manage(activityId))) return err("Judge not found.");
-  if (await judgeLocked(activityId, judgeId)) return JUDGES_LOCKED;
   const judgeName = readJudgeName(formData, "", "the judge");
   if ("error" in judgeName) return err(judgeName.error);
   const { error } = await db().from("judges").update(nameColumns(judgeName)).eq("id", judgeId);

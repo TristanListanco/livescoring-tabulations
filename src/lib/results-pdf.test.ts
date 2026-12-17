@@ -63,4 +63,22 @@ describe("the results PDF", () => {
     };
     expect(texts(ResultsDocument({ board, info: { generatedAt: "now", organizer: null }, corrections: null, details: null }))).not.toContain("Deductions");
   });
+
+  it("puts the judges, then the signatories, under one Certified correct", () => {
+    const board: Board = {
+      activity: activityFixture({ kind: "event" }),
+      judges: [judge("j1", "Ana Cruz", 0)],
+      entries: [{ id: "e1", name: "Agila", photoUrl: null, position: 0 }],
+      scores: [{ entryId: "e1", judgeId: "j1", value: 9 }],
+      rounds: [],
+    };
+    const signatories = [{ name: "Maria Reyes", designation: "Tabulator" }];
+    const printed = texts(ResultsDocument({ board, info: { generatedAt: "now", organizer: null, signatories }, corrections: null, details: null }));
+    expect(printed.filter((t) => t === "Certified correct")).toHaveLength(1);
+    expect(printed).not.toContain("Tabulated by");
+    // The sign-off comes last: the judge's name heads a column of the table before it.
+    const at = (name: string) => printed.lastIndexOf(name);
+    expect(at("Certified correct")).toBeLessThan(at("Ana Cruz"));
+    expect(at("Ana Cruz")).toBeLessThan(at("Maria Reyes"));
+  });
 });

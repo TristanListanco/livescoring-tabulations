@@ -90,7 +90,7 @@ export const SIGNATORY_ID = "signatory";
 
 /**
  * What's missing from a create form's signatories, if anything, with the field it's about: at least one, each with a
- * name. The results PDF prints them under "Tabulated by".
+ * name. The results PDF prints them under "Certified correct", after the judges.
  */
 export function signatoryProblem(rows: SignatoryRow[]): { message: string; field: string } | null {
   const filled = rows.filter((r) => !isBlank(r));

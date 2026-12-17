@@ -429,7 +429,7 @@ export function ActivityForm({ draft: openedDraft, onDirty, formRef, saveRef }: 
       </Section>
 
       {/* Who signs the results on paper (the Board of Tabulators and the like), added now so they're on the first PDF. */}
-      <Section id="results" title="Signatories" description="Who tabulated the results. They sign the results PDF under “Tabulated by”, and you need at least one.">
+      <Section id="results" title="Signatories" description="Who tabulated the results. They sign the results PDF under “Certified correct”, after the judges, and you need at least one.">
         <input type="hidden" name="signatories" value={JSON.stringify(filledSignatories(signatories))} />
         <SignatoryRows rows={signatories} setRows={setSignatories} idPrefix={SIGNATORY_ID} />
         {signatoryGap && <FieldProblem fieldId={signatoryGap.field} className="mt-3" />}

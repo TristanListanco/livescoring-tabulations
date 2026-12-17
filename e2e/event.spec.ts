@@ -238,10 +238,14 @@ test.describe.serial("a full event", () => {
     await expect(heading(judge2)).toHaveText("Waiting for the first entry", REALTIME);
     await expect(judge2.getByRole("region", { name: "Chair of the board of judges" })).toHaveCount(0);
 
-    // Judges are locked; entries can be added and renamed, but not reordered.
+    // Judges are locked, though a name can still be corrected; entries can be added and renamed, but not reordered.
     await page.goto(`${adminPath}?tab=judges`);
-    await expect(page.getByRole("note")).toHaveText("The session has started, so the panel of judges is locked.");
-    await expect(page.getByLabel("First name")).toHaveCount(0);
+    await expect(page.getByRole("note")).toHaveText("The session has started, so the panel of judges is locked. A judge’s name can still be corrected.");
+    await page.getByLabel("Last name").nth(1).fill("Santos");
+    await page.getByRole("button", { name: "Save Ben Torres" }).click();
+    await expect(page.getByText("Ben Santos saved")).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel("Last name").nth(1)).toHaveValue("Santos");
     // It scores live, so the panel has no chair.
     await expect(page.getByRole("listitem").filter({ hasText: "Chair of the board of judges" })).toHaveCount(0);
     await expect(page.getByLabel("Add a judge")).toHaveCount(0);
@@ -300,7 +304,7 @@ test.describe.serial("a full event", () => {
     await expectAccessible(live);
     // The live results call judges by their first names.
     await expect(live.getByText("Ben", { exact: true }).first()).toBeVisible();
-    await expect(live.getByText("Ben Torres")).toHaveCount(0);
+    await expect(live.getByText("Ben Santos")).toHaveCount(0);
     await expect(page.getByText("1 of 2 judges have scored. Waiting on Ana Cruz.")).toBeVisible(REALTIME);
 
     // Moving on before Ana has scored asks first, and Cancel leaves Agila on every screen.

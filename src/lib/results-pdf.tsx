@@ -73,7 +73,7 @@ const s = StyleSheet.create({
   // As the panel's section titles: a size up from the text, and regular.
   sectionTitle: { fontWeight: 400, fontSize: 14, letterSpacing: -0.2, marginTop: 30 },
   sectionNote: { marginTop: 3, color: C.muted },
-  // The sign-off: a group to a row (Certified correct, Tabulated by, Noted by), each name under its line.
+  // The sign-off: a group to a row (the judges, then the signatories, under Certified correct), each name under its line.
   signOff: { marginTop: 30 },
   signGroup: { marginTop: 18 },
   signGroupTitle: { fontWeight: 600, fontSize: 9, color: C.muted, letterSpacing: 0.3 },
@@ -193,11 +193,11 @@ function SignBlock({ signer }: { signer: Signer }) {
 }
 
 /** A group of the sign-off, its heading and its people a row at a time, kept together on one page. */
-function SignGroup({ title, signers }: { title: string; signers: Signer[] }) {
+function SignGroup({ title, signers }: { title: string | null; signers: Signer[] }) {
   if (signers.length === 0) return null;
   return (
     <View style={s.signGroup} wrap={false}>
-      <Text style={s.signGroupTitle}>{title}</Text>
+      {title && <Text style={s.signGroupTitle}>{title}</Text>}
       <View style={s.signatures}>
         {signers.map((signer) => (
           <SignBlock key={signer.key} signer={signer} />
@@ -208,8 +208,8 @@ function SignGroup({ title, signers }: { title: string; signers: Signer[] }) {
 }
 
 /**
- * Who stands behind the sheet, in two groups: Certified correct (the judges, or on a judge's own score sheet that
- * judge) and Tabulated by (the activity's signatories, who sign on paper).
+ * Who stands behind the sheet, under Certified correct: the judges (or on a judge's own score sheet that judge) on one
+ * row, then the activity's signatories, who sign on paper, on the next.
  */
 function SignOff({
   judges,
@@ -233,7 +233,8 @@ function SignOff({
   return (
     <View style={s.signOff}>
       <SignGroup title="Certified correct" signers={certified} />
-      <SignGroup title="Tabulated by" signers={tabulated} />
+      {/* One heading for both rows: the signatories' only when no judge signs. */}
+      <SignGroup title={certified.length ? null : "Certified correct"} signers={tabulated} />
     </View>
   );
 }
