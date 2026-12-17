@@ -137,7 +137,7 @@ test.describe.serial("the chair", () => {
 
     await signInAsSuperAdmin(page);
     await page.goto(`/admin/${event.id}?tab=judges`);
-    await expect(page.getByRole("note")).toHaveText("The session has started, so the panel of judges is locked.");
+    await expect(page.getByRole("note")).toHaveText("The session has started, so the panel of judges is locked. A judge’s name can still be corrected.");
     await expect(page.getByRole("button", { name: /^Make chair/ })).toHaveCount(0);
 
     // Even straight to the database, it refuses. (A database without migration 031 has only the app's check.)

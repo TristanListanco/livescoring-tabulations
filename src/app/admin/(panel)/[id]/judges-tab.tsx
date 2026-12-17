@@ -194,14 +194,6 @@ export function JudgeEditor({
   /** They can take over as chair: they're on the same segments as a chair. */
   canChair: boolean;
 }) {
-  const [state, rename] = useActionState<FormResult, FormData>(async (previous, data) => {
-    const name = [data.get("first_name"), data.get("last_name")].map((v) => String(v ?? "").trim()).filter(Boolean).join(" ");
-    return toastSaved(await renameJudge(judge.id, previous, data), `${name || judge.name} saved`);
-  }, null);
-  // Save shows only once a name has been edited.
-  const initial = nameParts(judge);
-  const [edited, setEdited] = useState(initial);
-  const dirty = edited.first.trim() !== initial.first || edited.last.trim() !== initial.last;
   const [photoPending, startPhoto] = useTransition();
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -234,14 +226,7 @@ export function JudgeEditor({
         onRemove={() => changePhoto(null, null)}
       />
       <div className="min-w-0 flex-1 space-y-2">
-        {/* The column says it's the judge: the names need no labels on show, only for screen readers. */}
-        <form action={rename} className="flex flex-wrap items-end gap-2">
-          <NameFields idPrefix={judge.id} value={edited} onChange={setEdited} quiet />
-          <SubmitButton className={`btn btn-quiet ${dirty ? "" : "hidden"}`} pendingLabel="Saving…">
-            Save<span className="sr-only"> {judge.name}</span>
-          </SubmitButton>
-        </form>
-        <FormMessage state={state?.ok ? null : state} small />
+        <JudgeName judge={judge} />
         <FormMessage state={photoError ? { ok: false, error: photoError } : null} small />
         {/* Which segments they judge: the board's section heading says it; here it can be changed until it's fixed. */}
         {pageant && !fixedPanel && <PanelSelect judge={judge} />}
@@ -283,18 +268,47 @@ export function RemoveJudge({ judge, scored }: { judge: Judge; scored: number })
   );
 }
 
-/** A judge's row once the session has started: the panel is locked, so their name and chair only. */
+/**
+ * A judge's first and last name, saved once edited. Open at any time, even once the panel is locked: a misspelt name
+ * is put right, and the results PDF prints the new one (see renameJudge).
+ */
+function JudgeName({ judge }: { judge: Judge }) {
+  const [state, rename] = useActionState<FormResult, FormData>(async (previous, data) => {
+    const name = [data.get("first_name"), data.get("last_name")].map((v) => String(v ?? "").trim()).filter(Boolean).join(" ");
+    return toastSaved(await renameJudge(judge.id, previous, data), `${name || judge.name} saved`);
+  }, null);
+  // Save shows only once a name has been edited.
+  const initial = nameParts(judge);
+  const [edited, setEdited] = useState(initial);
+  const dirty = edited.first.trim() !== initial.first || edited.last.trim() !== initial.last;
+  return (
+    <>
+      {/* The column says it's the judge: the names need no labels on show, only for screen readers. */}
+      <form action={rename} className="flex flex-wrap items-end gap-2">
+        <NameFields idPrefix={judge.id} value={edited} onChange={setEdited} quiet />
+        <SubmitButton className={`btn btn-quiet ${dirty ? "" : "hidden"}`} pendingLabel="Saving…">
+          Save<span className="sr-only"> {judge.name}</span>
+        </SubmitButton>
+      </form>
+      <FormMessage state={state?.ok ? null : state} small />
+    </>
+  );
+}
+
+/** A judge's row once the session has started: the panel is locked, so their name (which can still be fixed) and chair only. */
 export function JudgeIdentity({ judge, pageant, detail }: { judge: Judge; pageant: boolean; detail: string }) {
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex items-start gap-4">
       <Avatar name={judge.name} src={judge.photoUrl} size={48} />
-      <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className="truncate text-lg font-semibold">{judge.name}</span>
-          {judge.isChair && (pageant ? <ChairBadge judge={judge} /> : <PlainChairBadge />)}
-        </p>
-        {/* Their segments are their board's section heading (or, with one board, both). */}
-        {detail && <p className="hint tabular">{detail}</p>}
+      <div className="min-w-0 flex-1 space-y-2">
+        <JudgeName judge={judge} />
+        {(judge.isChair || detail) && (
+          <p className="hint tabular flex flex-wrap items-center gap-x-3 gap-y-1">
+            {judge.isChair && (pageant ? <ChairBadge judge={judge} /> : <PlainChairBadge />)}
+            {/* Their segments are their board's section heading (or, with one board, both). */}
+            {detail}
+          </p>
+        )}
       </div>
     </div>
   );

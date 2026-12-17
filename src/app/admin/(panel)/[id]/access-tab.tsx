@@ -171,7 +171,8 @@ export async function JudgesTab({
             ? "The scores were reset, but judging has started before: the panel of judges stays as it was, and the same judges score again."
             : properOpen
               ? "The preliminary has started, so its judges are locked. Judges of pageant proper only can still be added and changed until it starts."
-              : "The session has started, so the panel of judges is locked."}
+              : "The session has started, so the panel of judges is locked."}{" "}
+          A judge’s name can still be corrected.
         </p>
       )}
       {properShort && (

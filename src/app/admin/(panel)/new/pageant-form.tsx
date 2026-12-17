@@ -602,7 +602,7 @@ export function PageantForm({ draft: openedDraft, onDirty, formRef, saveRef }: D
             <SegmentEditor segment="proper" draft={draft} onChange={setDraft} candidates={candidates.length} />
           </Section>
 
-          <Section id="results" title="Results" description="Who tabulated the results: they sign the results PDFs under “Tabulated by”, and you need at least one.">
+          <Section id="results" title="Results" description="Who tabulated the results: they sign the results PDFs under “Certified correct”, after the judges, and you need at least one.">
             <SignatoryRows rows={signatories} setRows={setSignatories} idPrefix={SIGNATORY_ID} />
             {shownProblems.map((p) => p.field?.startsWith(`${SIGNATORY_ID}-`) && <FieldProblem key={p.field} fieldId={p.field} className="mt-3" />)}
             <div className="mt-6 border-t border-line pt-5">
